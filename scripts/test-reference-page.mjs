@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as code from "../.pi/lib/decompile.ts";
 
-const label = "vanilla fixture Game.dll hash";
+const label = "tml fixture Game.dll hash";
 const targets = ["void Game.Item.Use()", "void Game.Item.Use(int)"];
 const page = (rows, total, offset = 0) =>
   code.referencePage(label, "call", offset, { targets, rows, total });

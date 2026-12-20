@@ -20,10 +20,10 @@ test("code inspection distinguishes search and method limits", async () => {
 
 test("source, build, coverage and binary must match", () => {
   const key = {
-    source: "vanilla",
+    source: "tml",
     build: "1",
     sha256: "a",
-    coverage: ["Terraria.exe"],
+    coverage: ["tModLoader.dll"],
     probe: "v1",
   };
   assert.equal(freshness(key, null), "missing");
@@ -69,7 +69,7 @@ import {
 import { basename, join } from "node:path";
 test("UTF-8 truncation", () =>
   assert.ok(Buffer.byteLength(truncate("€".repeat(50000))) < 50000));
-test("upgrades and invalid assemblies preserve the other source", async (t) => {
+test("failed rebuilds preserve the latest tML cache", async (t) => {
   const sandbox = await mkdtemp(join(tmpdir(), "terra-code-"));
   t.after(() => rm(sandbox, { recursive: true, force: true }));
   assert.equal(defaultCacheRoot, join(homedir(), ".gamer-agent-pi/decompiled/tmodloader-mod-repo"));
@@ -80,38 +80,36 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
   await mkdir(cacheRoot, { recursive: true });
   const root = await mkdtemp(join(cacheRoot, "fixture-"));
   // Only the self-built test assembly is inspected in this disposable home.
-  const file = join(root, "Terraria.exe");
+  const file = join(root, "tModLoader.dll");
   const cwd = process.cwd();
-  const run = (source, action, build = "1") =>
+  const run = (action, build = "1") =>
     inspect(
       cwd,
       file,
       build,
-      { source, action, target: "ApiProbe" },
+      { action, target: "ApiProbe" },
       true,
       undefined,
       root,
     );
-  const manifest = (source) =>
-    readFile(join(root, source, "MANIFEST.json"), "utf8");
+  const manifest = () =>
+    readFile(join(root, "tml", "MANIFEST.json"), "utf8");
 
   // Build the bundled probe by inspecting metadata, then use that small assembly as a fixture.
   await inspect(
     cwd,
     join(cwd, "tools/api-probe/lib/System.Collections.Immutable.dll"),
     "1",
-    { source: "tml", action: "search", target: "ImmutableArray" },
+    { action: "search", target: "ImmutableArray" },
     false,
   );
   await copyFile(
     join(cwd, "tools/api-probe/bin/Release/net8.0/api-probe.dll"),
     file,
   );
-  await run("tml", "search");
-  const other = await manifest("tml");
-  await run("vanilla", "search");
+  await run("search");
   assert.match(
-    await run("tml", "search"),
+    await run("search"),
     /# search "ApiProbe": .*\n[^\n]*ApiProbe\.cs\r?\n/,
   );
   await assert.rejects(
@@ -120,7 +118,6 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
       file,
       "1",
       {
-        source: "tml",
         action: "body",
         target: "ApiProbe",
         member: "NoSuchMember",
@@ -132,14 +129,14 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
     /# members in this file: [1-9][0-9]* listed[\s\S]*Main\(/,
   );
 
-  const before = await manifest("vanilla");
+  const before = await manifest();
   await t.test("failed types invalidate a complete file count", async () => {
     const damaged = JSON.parse(before);
     damaged.summary.failed = 1;
-    const path = join(root, "vanilla", "MANIFEST.json");
+    const path = join(root, "tml", "MANIFEST.json");
     await writeFile(path, JSON.stringify(damaged));
     try {
-      assert.match(await run("vanilla", "status"), / stale/);
+      assert.match(await run("status"), / stale/);
     } finally {
       await writeFile(path, before);
     }
@@ -175,12 +172,12 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
       }
       await writeFile(
         join(root, ".gamer-agent.local.json"),
-        JSON.stringify({ gameDir: root, gameAssembly: file, gameBuild: "fixture" }),
+        JSON.stringify({ tmlDir: root, tmlAssembly: file, tmlBuild: "fixture" }),
       );
       const query = (action, target, limit = 50) =>
         tool.execute(
           "id",
-          { source: "vanilla", action, target, limit },
+          { action, target, limit },
           undefined,
           undefined,
           { cwd: root },
@@ -192,12 +189,12 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
             ok: true,
             matches: 0,
             target: "ApiProbz",
-            source: "vanilla",
+            source: "tml",
             build: "fixture",
           });
           assert.match(
             result.content[0].text,
-            /^PASS: vanilla fixture Terraria\.exe .*\nMatches: 0\nTarget: ApiProbz/,
+            /^PASS: tml fixture tModLoader\.dll .*\nMatches: 0\nTarget: ApiProbz/,
           );
           assert.doesNotMatch(result.content[0].text, /FAIL:|NEXT:|# ERROR/);
           if (action === "members")
@@ -207,7 +204,7 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
         const result = await query(action, "ApiProbz", 1);
         assert.equal(result.details.ok, false);
         assert.equal(result.details.reason, "NO_MATCH");
-        assert.match(result.content[0].text, /^FAIL:.*Terraria\.exe[\s\S]*NEXT:/);
+        assert.match(result.content[0].text, /^FAIL:.*tModLoader\.dll[\s\S]*NEXT:/);
       }
       await assert.rejects(
         query("members", ""),
@@ -219,25 +216,24 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
       );
       const damagedDir = join(root, "damaged");
       await mkdir(damagedDir);
-      const damaged = join(damagedDir, "Terraria.exe");
+      const damaged = join(damagedDir, "tModLoader.dll");
       await writeFile(damaged, "invalid");
       await writeFile(
         join(root, ".gamer-agent.local.json"),
-        JSON.stringify({ gameDir: damagedDir, gameAssembly: damaged, gameBuild: "fixture" }),
+        JSON.stringify({ tmlDir: damagedDir, tmlAssembly: damaged, tmlBuild: "fixture" }),
       );
       await assert.rejects(query("search", "ApiProbz"), /CODE_QUERY/);
     },
   );
-  await run("vanilla", "search");
-  assert.equal(await manifest("vanilla"), before);
-  await run("vanilla", "search", "2");
-  const after = await manifest("vanilla");
+  await run("search");
+  assert.equal(await manifest(), before);
+  await run("search", "2");
+  const after = await manifest();
   assert.notEqual(after, before);
   await writeFile(file, "invalid");
-  assert.match(await run("vanilla", "status", "2"), / stale/);
-  await assert.rejects(run("vanilla", "search", "2"), /Rebuild failed.*stale/);
-  assert.equal(await manifest("vanilla"), after);
-  assert.equal(await manifest("tml"), other);
+  assert.match(await run("status", "2"), / stale/);
+  await assert.rejects(run("search", "2"), /Rebuild failed.*stale/);
+  assert.equal(await manifest(), after);
 });
 
 // STS2@6a9e411 scripts/pi-lib/decompile.test.mjs adapted for node:test.
@@ -367,11 +363,4 @@ test("code search returns readable absolute paths and merges overlapping context
   assert.ok(capped.endsWith("Next page: offset=1."));
   assert.equal(capped.match(/^\d+:/gm).length, 1);
   assert.doesNotMatch(capped, /second file/);
-});
-
-test("reject unrelated source before reading assemblies", async () => {
-  await assert.rejects(
-    inspect(".", "missing.dll", "", { source: "modder", action: "search" }, true),
-    /Invalid source/,
-  );
 });

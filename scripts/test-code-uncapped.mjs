@@ -23,19 +23,19 @@ const { default: register } =
 let tool;
 register({ registerTool: (value) => (tool = value) });
 
-const dir = join(cacheRoot, "vanilla");
+const dir = join(cacheRoot, "tml");
 await mkdir(dir, { recursive: true });
 await mkdir(join(cwd, "tools/api-probe/lib"), { recursive: true });
-const gameAssembly = join(cwd, "Terraria.exe");
-await writeFile(gameAssembly, "fixture");
+const tmlAssembly = join(cwd, "tModLoader.dll");
+await writeFile(tmlAssembly, "fixture");
 await writeFile(
   join(cwd, ".gamer-agent.local.json"),
-  JSON.stringify({ gameDir: cwd, gameAssembly, gameBuild: "fixture" }),
+  JSON.stringify({ tmlDir: cwd, tmlAssembly, tmlBuild: "fixture" }),
 );
 const key = {
-  source: "vanilla",
+  source: "tml",
   build: "fixture",
-  coverage: ["Terraria.exe"],
+  coverage: ["tModLoader.dll"],
   sha256: createHash("sha256").update("fixture").digest("hex"),
   probe: [],
 };
@@ -60,7 +60,6 @@ test("registered search returns 600 hits plus path and context without line trun
   const result = await tool.execute(
     "id",
     {
-      source: "vanilla",
       action: "search",
       target: "hit",
       context: 1,
@@ -71,7 +70,7 @@ test("registered search returns 600 hits plus path and context without line trun
     { cwd },
   );
   const text = result.content[0].text;
-  assert.ok(text.startsWith("PASS: vanilla fixture"));
+  assert.ok(text.startsWith("PASS: tml fixture"));
   assert.equal(text.match(/^\d+: hit /gm).length, 600);
   assert.equal(text.match(/^\d+- /gm).length, 1200);
   assert.ok(text.includes("Path: " + join(dir, "Player.cs")));
@@ -100,7 +99,7 @@ test("exhaustion differs from a search with no matches", async () => {
 });
 
 test("byte-limited pages resume at the first undisplayed hit", async () => {
-  const prefix = "PASS: vanilla fixture files=1\n";
+  const prefix = "PASS: tml fixture files=1\n";
   let offset = 0;
   while (offset < wide.length) {
     const text = await searchCode(
@@ -131,7 +130,6 @@ for (const action of ["type", "body"]) {
       const result = await tool.execute(
         "id",
         {
-          source: "vanilla",
           action,
           target: "Player",
           member: "Run",

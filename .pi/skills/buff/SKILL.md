@@ -25,7 +25,7 @@ rg -w 'Swiftness' docs/game-data/buffs.tsv
 Use an existing buff when its effect matches the player's request.
 
 For a custom effect, find a similar vanilla buff as a reference.
-Use `inspect_game_code` with `source=tml` to check how the game applies its effects.
+Use `inspect_game_code` to check how the game applies its effects.
 
 ## Apply an existing buff
 

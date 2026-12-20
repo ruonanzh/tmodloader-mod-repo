@@ -8,12 +8,12 @@ Match the build before relying on a signature or a caller. If the code index is 
 
 | Question | Local tool | Arguments |
 |---|---|---|
-| Which hook covers this effect? | inspect_game_api | `{"source":"tml","action":"decompile","target":"Terraria.ModLoader.ModItem","member":"UpdateInventory"}` |
-| Who calls it? | inspect_game_code | `{"source":"tml","action":"search","target":"ItemLoader.UpdateInventory("}` |
-| Which conditions guard each call? | inspect_game_code | `{"source":"tml","action":"body","target":"Terraria.Player","member":"UpdateEquips"}` |
-| Which ID identifies the closed item? | inspect_game_code | `{"source":"tml","action":"search","target":"ClosedVoidBag = 5325"}` |
-| Which ID passes the inventory gate? | inspect_game_code | `{"source":"tml","action":"search","target":"VoidLens = 4131"}` |
-| What changes when the player toggles the item? | inspect_game_code | `{"source":"tml","action":"body","target":"Terraria.UI.ItemSlot","member":"TryItemSwap"}` |
+| Which hook covers this effect? | inspect_game_api | `{"action":"decompile","target":"Terraria.ModLoader.ModItem","member":"UpdateInventory"}` |
+| Who calls it? | inspect_game_code | `{"action":"search","target":"ItemLoader.UpdateInventory("}` |
+| Which conditions guard each call? | inspect_game_code | `{"action":"body","target":"Terraria.Player","member":"UpdateEquips"}` |
+| Which ID identifies the closed item? | inspect_game_code | `{"action":"search","target":"ClosedVoidBag = 5325"}` |
+| Which ID passes the inventory gate? | inspect_game_code | `{"action":"search","target":"VoidLens = 4131"}` |
+| What changes when the player toggles the item? | inspect_game_code | `{"action":"body","target":"Terraria.UI.ItemSlot","member":"TryItemSwap"}` |
 
 On 1.4.4.9+2026.10.3.1 the XML distinguishes information accessories. Check that distinction before choosing a hook.
 A text search can match comments. In Terraria/Player.cs, UpdateEquips calls the loader for ordinary inventory and conditionally for the Void Bag.

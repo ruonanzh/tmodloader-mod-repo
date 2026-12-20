@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import register from "../.pi/extensions/inspect-game-api.ts";
 import { inspectionInput } from "../.pi/lib/decompile.ts";
 
-const { file } = inspectionInput(process.cwd(), "vanilla");
+const { file } = inspectionInput(process.cwd());
 const test = file && existsSync(file) ? nodeTest : nodeTest.skip;
 
 let tool;
@@ -13,13 +13,13 @@ register({ registerTool: (value) => (tool = value) });
 async function query(action, limit, offset = 0, target = "Item") {
   const result = await tool.execute(
     "paging",
-    { source: "vanilla", action, target, limit, offset },
+    { action, target, limit, offset },
     undefined,
     undefined,
     { cwd: process.cwd() },
   );
   const text = result.content[0].text;
-  assert.ok(text.startsWith("PASS: vanilla "));
+  assert.ok(text.startsWith("PASS: tml "));
   return text.trimEnd();
 }
 

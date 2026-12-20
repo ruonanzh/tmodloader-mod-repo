@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import register from "../.pi/extensions/inspect-game-api.ts";
 import { inspectionInput } from "../.pi/lib/decompile.ts";
 
-const { file } = inspectionInput(process.cwd(), "vanilla");
+const { file } = inspectionInput(process.cwd());
 const test = file && existsSync(file) ? nodeTest : nodeTest.skip;
 let tool;
 register({ registerTool: (value) => (tool = value) });
@@ -18,20 +18,20 @@ async function query(action, limit, offset = 0, small = false) {
   const member = !small && action !== "members" ? "GetData" : undefined;
   const result = await tool.execute(
     "lines",
-    { source: "vanilla", action, target, member, limit, offset },
+    { action, target, member, limit, offset },
     undefined,
     undefined,
     { cwd: process.cwd() },
   );
   const text = result.content[0].text;
   const [label, header, ...rows] = text.split(/\r?\n/);
-  assert.ok(label.startsWith("PASS: vanilla "));
+  assert.ok(label.startsWith("PASS: tml "));
   const kind = { members: "members of", decompile: "decompile", il: "IL" }[
     action
   ];
   assert.ok(
     header.startsWith(
-      `## Terraria.exe - ${kind} ${target}${member ? "." + member : ""}`,
+      `## tModLoader.dll - ${kind} ${target}${member ? "." + member : ""}`,
     ),
   );
   const next = rows.at(-1)?.match(/^Next page: offset=(\d+)\.$/);

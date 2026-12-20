@@ -10,13 +10,14 @@ test('Creator reaches the offline hook investigation and task map', () => {
   const guide = read('docs/tml.md')
   assert.match(guide, /tmodloader-wiki\/INDEX.md/)
   const calls = [...guide.matchAll(/`(\{.*?\})`/g)].map(match => JSON.parse(match[1]))
-  assert.deepEqual(calls.map(c => [c.source, c.action, c.member ?? c.target]), [
-    ['tml', 'decompile', 'UpdateInventory'],
-    ['tml', 'search', 'ItemLoader.UpdateInventory('],
-    ['tml', 'body', 'UpdateEquips'],
-    ['tml', 'search', 'ClosedVoidBag = 5325'],
-    ['tml', 'search', 'VoidLens = 4131'],
-    ['tml', 'body', 'TryItemSwap']
+  assert.ok(calls.every(c => !("source" in c)))
+  assert.deepEqual(calls.map(c => [c.action, c.member ?? c.target]), [
+    ['decompile', 'UpdateInventory'],
+    ['search', 'ItemLoader.UpdateInventory('],
+    ['body', 'UpdateEquips'],
+    ['search', 'ClosedVoidBag = 5325'],
+    ['search', 'VoidLens = 4131'],
+    ['body', 'TryItemSwap']
   ])
   assert.equal(calls[2].target, 'Terraria.Player')
   assert.equal(calls[5].target, 'Terraria.UI.ItemSlot')

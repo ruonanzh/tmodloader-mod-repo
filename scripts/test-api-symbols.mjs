@@ -6,13 +6,13 @@ import { inspectionInput } from "../.pi/lib/decompile.ts";
 
 let tool;
 register({ registerTool: (value) => (tool = value) });
-const { file } = inspectionInput(process.cwd(), "vanilla");
+const { file } = inspectionInput(process.cwd());
 const live = file && existsSync(file) ? test : test.skip;
 
 async function query(args) {
   const result = await tool.execute(
     "symbols",
-    { source: "vanilla", ...args },
+    args,
     undefined,
     undefined,
     { cwd: process.cwd() },
@@ -29,18 +29,17 @@ live(
         /^ +METHOD System\.Int32 Terraria\.Item\.NewItem\(Terraria\.DataStructures\.IEntitySource source, .*\)$/gm,
       ) ?? [];
     assert.ok(new Set(signatures).size >= 2);
+    const hooks = await query({ action: "search", target: "ModifyTooltips" });
     assert.ok(
-      signatures.some((s) =>
-        s.includes("System.Nullable<Microsoft.Xna.Framework.Vector2> velocity"),
-      ),
+      hooks.includes("System.Collections.Generic.List<Terraria.ModLoader.TooltipLine> tooltips"),
     );
   },
 );
 
 live("members qualifies fields with the declaring type", async () => {
-  const target = "Terraria.DataStructures.EntitySource_ItemUse";
-  const text = await query({ action: "members", target });
-  assert.ok(text.includes("FIELD Terraria.Item " + target + ".Item"));
+  const target = "Terraria.Player";
+  const text = await query({ action: "members", target, limit: 600 });
+  assert.ok(text.split("\n").some((line) => line.trim() === "FIELD System.Int32 Terraria.Player.statLife"));
 });
 
 for (const [target, member, access, expected] of [

@@ -28,7 +28,7 @@ rg -w 'SwiftnessPotion' docs/game-data/items.tsv
 
 Use the [game data index](../../../docs/game-data/INDEX.md) for equipment, food, buffs, projectiles and tiles.
 
-When an item's behavior depends on game code, use `inspect_game_api` or `inspect_game_code` with `source=tml`.
+When an item's behavior depends on game code, use `inspect_game_api` or `inspect_game_code`.
 
 ## Create a new item
 

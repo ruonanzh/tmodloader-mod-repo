@@ -37,7 +37,7 @@ test("failed automatic dumps remember errors only for the same cache and inputs"
       cwd,
       file,
       build,
-      { source: "vanilla", action, target: "ApiProbe" },
+      { action, target: "ApiProbe" },
       true,
       signal,
       join(cwd, cache),

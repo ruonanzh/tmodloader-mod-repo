@@ -153,7 +153,6 @@ async function probe(
   return stdout;
 }
 export interface Query {
-  source: "vanilla" | "tml";
   action: string;
   target?: string;
   member?: string;
@@ -229,15 +228,9 @@ export const cacheRoot = join(
   ".gamer-agent-pi/decompiled/tmodloader-mod-repo",
 );
 
-export function inspectionInput(cwd: string, source: string) {
-  if (source !== "vanilla" && source !== "tml")
-    throw Error("INVALID_SOURCE: Invalid source");
+export function inspectionInput(cwd: string) {
   const p = readPaths(cwd);
-  if (source === "tml") return { file: p.tmlAssembly, build: p.tmlBuild };
-  return {
-    file: p.gameAssembly,
-    build: [p.gameBuild, p.gameVersion].filter(Boolean).join(" ") || undefined,
-  };
+  return { file: p.tmlAssembly, build: p.tmlBuild };
 }
 
 export async function inspect(
@@ -250,14 +243,13 @@ export async function inspect(
   root = cacheRoot,
 ) {
   const {
-    source,
     action,
     target = "",
     member = "",
     offset = 0,
     limit = cached && action === "search" ? 50 : 200,
   } = q;
-  if (source !== "vanilla" && source !== "tml") throw Error("Invalid source");
+  const source = "tml";
   const project = join(cwd, "tools/api-probe");
   const key = {
     source,

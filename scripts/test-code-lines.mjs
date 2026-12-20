@@ -9,13 +9,13 @@ import { inspect } from "../.pi/lib/decompile.ts";
 const cwd = await mkdtemp(join(tmpdir(), "terraria-code-lines-"));
 after(() => rm(cwd, { recursive: true, force: true }));
 const root = join(cwd, "cache");
-const dir = join(root, "vanilla");
+const dir = join(root, "tml");
 const file = join(cwd, "Fixture.exe");
 await mkdir(join(cwd, "tools/api-probe/lib"), { recursive: true });
 await mkdir(dir, { recursive: true });
 await writeFile(file, "fixture");
 const key = {
-  source: "vanilla",
+  source: "tml",
   build: "fixture",
   coverage: ["Fixture.exe"],
   sha256: createHash("sha256").update("fixture").digest("hex"),
@@ -53,7 +53,7 @@ const query = (action, options = {}) =>
     cwd,
     file,
     "fixture",
-    { source: "vanilla", action, target: "Fixture", ...options },
+    { action, target: "Fixture", ...options },
     true,
     undefined,
     root,

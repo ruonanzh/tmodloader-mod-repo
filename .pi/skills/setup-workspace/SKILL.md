@@ -14,7 +14,7 @@ Terraria supplies the original Content directory. tModLoader supplies the gamepl
 | Item | Default |
 |---|---|
 | Game directory | Run `try_set_game_dir` with no arguments. It searches Steam libraries for Terraria (105600) and tModLoader (1281930). |
-| Runtime | Run `check_runtime` after `check_game_paths` returns PASS. Use `tml` for mod development. Use `code` only for inspecting Terraria without tModLoader. |
+| Runtime | Run `check_runtime` with `target=tml` after `check_game_paths` returns PASS. |
 
 ## 2. Steps
 

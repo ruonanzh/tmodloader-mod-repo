@@ -9,13 +9,13 @@ export default function register(pi: ExtensionAPI) {
     name: "inspect_game_api",
     label: "Inspect game API",
     description:
-      "Read full member signatures with search or members. For Terraria or tModLoader, find static IL references, decompile C#, read IL or find string literals. Each query reads one assembly without running game code or building a full cache.",
+      "Inspect Terraria and ModLoader APIs in tModLoader.dll. Read member signatures, find static IL references, decompile C#, read IL or find string literals. Queries do not run game code or require a full cache.",
     promptSnippet:
-      "Find Terraria and tModLoader signatures or trace static references in the selected assembly.",
+      "Find Terraria and ModLoader signatures or trace static references in tModLoader.dll.",
     promptGuidelines: [
       "Call inspect_game_api before using an unfamiliar type or member. Use search with a short substring. Then use members with the declaring type as target.",
       "Use inspect_game_api for IL, string literals or a known type without building a full cache.",
-      "For inspect_game_api, zero matches mean the query found nothing in the selected source. Do not conclude that a name is unused outside that scope.",
+      "For inspect_game_api, zero matches mean the query found nothing in tModLoader.dll.",
       "Use inspect_game_api with action=references for callers, constructor calls, field reads or writes, property accesses, field addresses and method pointers. Pass the full declaring type as target and the member name separately.",
       "For inspect_game_api references, groups_returned counts groups. sites_returned counts IL instructions on this page. Reflection, dynamic dispatch and indirect calls may be missed. Zero references do not prove a member is unused. Inspect caller implementations before inferring behavior.",
       "For inspect_game_api, continue only when the result shows Next page. Use the exact offset shown. Do not calculate it from limit.",
@@ -23,7 +23,6 @@ export default function register(pi: ExtensionAPI) {
     ],
     parameters: Type.Object(
       {
-        source: Type.Union([Type.Literal("vanilla"), Type.Literal("tml")]),
         action: Type.Union([
           Type.Literal("search"),
           Type.Literal("members"),
@@ -81,23 +80,21 @@ export default function register(pi: ExtensionAPI) {
     ),
     async execute(_id, q, signal, _update, ctx) {
       validateInspectArgs("api", q);
-      const { file, build } = inspectionInput(ctx.cwd, q.source);
+      const { file, build } = inspectionInput(ctx.cwd);
       if (!file)
         return {
           content: [
             {
               type: "text" as const,
               text:
-                "FAIL: Missing " +
-                q.source +
-                " assembly.\nNEXT: Follow the setup-workspace skill to locate the installation.",
+                "FAIL: Missing tModLoader.dll.\nNEXT: Follow the setup-workspace skill to locate tModLoader.",
             },
           ],
           details: {},
         };
       try {
         const result = await inspect(ctx.cwd, file, build, q, false, signal);
-        const details = { source: q.source, build };
+        const details = { source: "tml", build };
         if (typeof result === "string") {
           return {
             content: [

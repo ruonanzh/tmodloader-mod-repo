@@ -45,7 +45,7 @@ for (const tool of tools) {
   const run = (target, member) =>
     tool.execute(
       "bytes",
-      { source: "vanilla", action: "search", target, member },
+      { action: "search", target, member },
       undefined,
       undefined,
       { cwd: process.cwd() },

@@ -4,7 +4,7 @@ import test from "node:test";
 import register from "../.pi/extensions/inspect-game-api.ts";
 import { inspectionInput } from "../.pi/lib/decompile.ts";
 
-const { file, build } = inspectionInput(process.cwd(), "vanilla");
+const { file, build } = inspectionInput(process.cwd());
 const live = file && existsSync(file) ? test : test.skip;
 let tool;
 register({ registerTool: (value) => (tool = value) });
@@ -12,13 +12,13 @@ register({ registerTool: (value) => (tool = value) });
 async function query(args) {
   const result = await tool.execute(
     "uncapped",
-    { source: "vanilla", ...args },
+    args,
     undefined,
     undefined,
     { cwd: process.cwd() },
   );
   const text = result.content[0].text;
-  assert.ok(text.startsWith("PASS: vanilla "));
+  assert.ok(text.startsWith("PASS: tml "));
   assert.ok(Buffer.byteLength(text) <= 48000);
   assert.ok(!/more lines truncated|--offset|output truncated/.test(text));
   return text.split("\n");
@@ -31,10 +31,12 @@ test("the API schema accepts a 600-record request", () => {
 
 for (const action of ["search", "strings"]) {
   live(`${action} returns 600 short records without a probe cap`, async () => {
-    const rows = (await query({ action, target: "a", limit: 600 })).slice(2);
-    assert.ok(rows.pop() === "Next page: offset=600.");
+    // The first tML search page contains long signatures. Use a page of short fields.
+    const offset = action === "search" ? 20000 : 0;
+    const rows = (await query({ action, target: "a", offset, limit: 600 })).slice(2);
+    assert.ok(rows.pop() === `Next page: offset=${offset + 600}.`);
     assert.equal(rows.length, 600);
-    const overlap = await query({ action, target: "a", offset: 499, limit: 2 });
+    const overlap = await query({ action, target: "a", offset: offset + 499, limit: 2 });
     assert.ok(rows[499] === overlap[2] && rows[500] === overlap[3]);
   });
 }
@@ -51,19 +53,19 @@ live("long signatures resume at the actual UTF-8 page boundary", async () => {
 });
 
 live(
-  "NPC.AI reports every IL position in its Main.player read group",
-  { skip: !build?.includes("27049944") },
+  "Chest.VanillaSetupShop reports every IL position in its Main.player read group",
+  { skip: !build?.includes("27054496") },
   async () => {
     const lines = await query({
       action: "references",
       target: "Terraria.Main",
       member: "player",
       access: "read",
-      offset: 174,
+      offset: 7,
       limit: 1,
     });
     const row = lines.find((line) =>
-      line.startsWith("READ System.Void Terraria.NPC.AI() "),
+      line.startsWith("READ System.Void Terraria.Chest.VanillaSetupShop(System.Int32 type) "),
     );
     assert.ok(row);
     const count = Number(row.match(/ count=(\d+) /)?.[1]);

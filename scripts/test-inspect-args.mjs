@@ -1,30 +1,38 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import registerApi from "../.pi/extensions/inspect-game-api.ts";
 import registerCode from "../.pi/extensions/inspect-game-code.ts";
 
-// With no assembly configured, only valid calls should reach the missing-file result.
+// With only Terraria configured, only valid calls should reach the missing-file result.
 const cwd = await mkdtemp(join(tmpdir(), "terraria-inspect-args-"));
 after(() => rm(cwd, { recursive: true, force: true }));
+const gameAssembly = join(cwd, "Terraria.exe");
+await writeFile(gameAssembly, "fixture");
+await writeFile(
+  join(cwd, ".gamer-agent.local.json"),
+  JSON.stringify({ gameDir: cwd, gameAssembly }),
+);
 
 for (const register of [registerApi, registerCode]) {
   let tool;
   register({ registerTool: (value) => (tool = value) });
   const code = register === registerCode;
   const execute = (args) =>
-    tool.execute("id", { source: "vanilla", ...args }, undefined, undefined, {
+    tool.execute("id", args, undefined, undefined, {
       cwd,
     });
   const search = { action: "search", target: "Item" };
 
   test(tool.name + " rejects unsupported arguments before lookup", async () => {
-    await assert.rejects(
-      execute({ ...search, source: "other" }),
-      /INVALID_ARGUMENT: .*source/i,
-    );
+    assert.ok(!("source" in (tool.parameters.properties ?? tool.parameters)));
+    for (const source of ["vanilla", "tml", "other"])
+      await assert.rejects(
+        execute({ ...search, source }),
+        /INVALID_ARGUMENT: Unknown parameter "source"/,
+      );
     await assert.rejects(
       execute({ action: "export" }),
       /INVALID_ARGUMENT: Unsupported action "export"\./,
@@ -39,7 +47,7 @@ for (const register of [registerApi, registerCode]) {
     for (const action of unsupported) {
       await assert.rejects(
         execute({ source: "modder", action, target: "Item", member: "Use" }),
-        { message: `INVALID_ARGUMENT: Unsupported source "modder".` },
+        { message: `INVALID_ARGUMENT: Unknown parameter "source".` },
       );
     }
     if (!code)
@@ -150,19 +158,18 @@ for (const register of [registerApi, registerCode]) {
       },
     ]) {
       const result = await execute(args);
-      assert.match(result.content[0].text, /^FAIL: Missing vanilla assembly/);
+      assert.match(result.content[0].text, /^FAIL: Missing tModLoader\.dll/);
     }
   });
 }
 
-test("references validates vanilla member names and access before lookup", async () => {
+test("references validates tML member names and access before lookup", async () => {
   let tool;
   registerApi({ registerTool: (value) => (tool = value) });
   const execute = (args) =>
     tool.execute(
       "id",
       {
-        source: "vanilla",
         action: "references",
         target: "Terraria.Item",
         member: "NewItem",
@@ -183,21 +190,21 @@ test("references validates vanilla member names and access before lookup", async
   ]) {
     assert.match(
       (await execute({ access })).content[0].text,
-      /^FAIL: Missing vanilla assembly/,
+      /^FAIL: Missing tModLoader\.dll/,
     );
   }
   assert.match(
     (await execute({ member: ".ctor" })).content[0].text,
-    /^FAIL: Missing vanilla assembly/,
+    /^FAIL: Missing tModLoader\.dll/,
   );
   for (const target of ["Sample.Box<T, U>", "Sample.Box<T, U>.Nested"]) {
     assert.match(
       (await execute({ target })).content[0].text,
-      /^FAIL: Missing vanilla assembly/,
+      /^FAIL: Missing tModLoader\.dll/,
     );
   }
   for (const [args, message] of [
-    [{ source: "modder" }, 'Unsupported source "modder".'],
+    [{ source: "modder" }, 'Unknown parameter "source".'],
     [{ target: undefined }, "target is required for references."],
     [{ member: " " }, "member is required for references."],
     [{ access: "bad" }, 'Unsupported access "bad".'],

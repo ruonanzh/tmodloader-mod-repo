@@ -14,7 +14,7 @@ const search = (cwd) =>
     cwd,
     join(project(cwd), "lib/System.Collections.Immutable.dll"),
     "fixture",
-    { source: "vanilla", action: "search", target: "ImmutableArray" },
+    { action: "search", target: "ImmutableArray" },
     false,
   );
 
@@ -84,7 +84,7 @@ if (process.argv[2] === "--cold") {
         cwd,
         join(output, "api-probe.dll"),
         "fixture",
-        { source: "vanilla", action },
+        { action },
         true,
         undefined,
         join(cwd, "cache"),

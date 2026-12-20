@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { searchCode } from "../.pi/lib/decompile.ts";
 
-const prefix = "PASS: vanilla build=27049944 files=1\n";
+const prefix = "PASS: tml build=27054496 files=1\n";
 
 async function fixture(t, name, source) {
   const dir = await mkdtemp(join(tmpdir(), "code paging "));

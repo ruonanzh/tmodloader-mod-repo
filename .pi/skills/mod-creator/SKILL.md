@@ -36,16 +36,18 @@ For a Void Bag question, distinguish closing the storage window from toggling th
    - For hooks, examples and in-game checks, read the matching row in the [tModLoader task map](../../../reference/tmodloader-wiki/INDEX.md).
    - For textures, use `find_game_asset`. For mod-created content, read the bound source.
    - If the build differs or the tables leave a question open, check the installed game with the tools below.
-3. For a known type, use `inspect_game_api` with `source=vanilla` for Terraria or `source=tml` for tModLoader. Check the relevant build and method.
+3. For a known type, use `inspect_game_api` to check signatures and references.
 4. If ownership or behavior remains unclear, use `inspect_game_code` to find callers and read the relevant method. Record the build and relevant paths.
+
+Both tools inspect `tModLoader.dll`, which includes Terraria game code with tModLoader's patches and ModLoader APIs.
 
 Use vanilla textures as references. Check the tModLoader drawing code before choosing a frame layout.
 
 | Question | Tool and arguments |
 |---|---|
 | Where is the original texture? | `find_game_asset` with `{"action":"search","query":"Images/Inventory_Back"}` |
-| How does the game check its size? | `inspect_game_api` with `{"source":"vanilla","action":"decompile","target":"Terraria.GameContent.VanillaContentValidator"}` |
-| Which code assigns the validator? | `inspect_game_code` with `{"source":"vanilla","action":"search","target":"VanillaContentValidator"}` |
+| How does the game check its size? | `inspect_game_api` with `{"action":"decompile","target":"Terraria.GameContent.VanillaContentValidator"}` |
+| Which code assigns the validator? | `inspect_game_code` with `{"action":"search","target":"VanillaContentValidator"}` |
 | Which previews belong together? | Use `find_game_asset` with `action=preview` and the returned IDs. |
 | Which texture should the mod reference? | Check the source, path, dimensions and case before extraction. |
 

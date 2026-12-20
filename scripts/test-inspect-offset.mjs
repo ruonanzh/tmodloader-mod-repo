@@ -10,7 +10,7 @@ async function lines(action, options) {
     process.cwd(),
     file,
     "fixture",
-    { source: "vanilla", action, target, ...options },
+    { action, target, ...options },
     false,
   );
   return result.split(/\r?\n/);

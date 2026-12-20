@@ -9,19 +9,18 @@ export default function register(pi: ExtensionAPI) {
     name: "inspect_game_code",
     label: "Inspect game code",
     description:
-      "For Terraria or tModLoader, use status to check cache coverage. Use dump to rebuild the cache. Use search to find literal text in file paths and lines. Use type to read a type. Use body to read a method body. Queries rebuild a missing or stale cache. If a rebuild fails, fix the cause and use action=dump to retry.",
+      "Search decompiled Terraria and ModLoader code from tModLoader.dll. Use search to find literal text in file paths and lines, type to read a type and body to read a method body. Use status to check cache coverage and dump to rebuild it. Queries rebuild a missing or stale cache. If a rebuild fails, fix the cause and use action=dump to retry.",
     promptSnippet:
-      "Search local Terraria or tModLoader code and read a type or member",
+      "Search decompiled tModLoader code and read a type or method body.",
     promptGuidelines: [
       "For callers, use inspect_game_api with action=references first. Use inspect_game_code with action=search for text matches and action=body to verify callers. Check action=status for coverage before you interpret empty results.",
       "Use inspect_game_code with the qualified type name if a short name is ambiguous. After a failed rebuild, repeating the same query returns the previous error. Use action=dump after fixing the cause.",
-      "For inspect_game_code, zero matches mean the query found nothing in the selected source. Do not conclude that a name is unused outside that scope.",
+      "For inspect_game_code, zero matches mean the query found nothing in the indexed code. Check action=status for cache coverage.",
       "For inspect_game_code, continue only when the result shows Next page. Use the exact offset shown. Do not calculate it from limit.",
       "When inspect_game_code search already shows the requested code and context, use that evidence directly. Avoid paging through an entire file to confirm it.",
     ],
     parameters: Type.Object(
       {
-        source: Type.Union([Type.Literal("vanilla"), Type.Literal("tml")]),
         action: Type.Union([
           Type.Literal("status"),
           Type.Literal("dump"),
@@ -67,16 +66,14 @@ export default function register(pi: ExtensionAPI) {
     ),
     async execute(_id, q, signal, _update, ctx) {
       validateInspectArgs("code", q);
-      const { file, build } = inspectionInput(ctx.cwd, q.source);
+      const { file, build } = inspectionInput(ctx.cwd);
       if (!file)
         return {
           content: [
             {
               type: "text" as const,
               text:
-                "FAIL: Missing " +
-                q.source +
-                " assembly.\nNEXT: Follow the setup-workspace skill to locate the installation.",
+                "FAIL: Missing tModLoader.dll.\nNEXT: Follow the setup-workspace skill to locate tModLoader.",
             },
           ],
           details: {},
@@ -97,7 +94,7 @@ export default function register(pi: ExtensionAPI) {
               ),
             },
           ],
-          details: { source: q.source, build },
+          details: { source: "tml", build },
         };
       } catch (e) {
         throw Error(

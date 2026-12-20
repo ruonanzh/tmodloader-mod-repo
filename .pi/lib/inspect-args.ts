@@ -15,14 +15,12 @@ export function validateInspectArgs(kind: "api" | "code", q: unknown): void {
   if (!q || typeof q !== "object" || Array.isArray(q))
     invalid("Parameters must be an object.");
   const args = q as Record<string, unknown>;
-  const fields = ["source", "action", "target", "member", "limit", "offset"];
+  const fields = ["action", "target", "member", "limit", "offset"];
   fields.push(kind === "code" ? "context" : "access");
   for (const key of Object.keys(args))
     if (!fields.includes(key)) invalid(`Unknown parameter "${key}".`);
 
-  const { source, action, access } = args;
-  if (source !== "vanilla" && source !== "tml")
-    invalid(`Unsupported source "${source}".`);
+  const { action, access } = args;
   if (typeof action !== "string" || !actions[kind].includes(action))
     invalid(`Unsupported action "${action}".`);
 

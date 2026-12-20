@@ -47,34 +47,18 @@ test("static references distinguish access, overloads and generated methods", as
     ["build", dir, "-c", "Release", "-p:NuGetAudit=false"],
     { cwd: dir, env: { ...process.env, ...dotnetToolPathEnv } },
   );
-  const file = join(dir, "Terraria.exe");
+  const file = join(dir, "tModLoader.dll");
   await copyFile(join(dir, "bin/Release/net8.0/Sample.dll"), file);
   const refs = (member, access = "all", target = "Sample.Target") =>
     inspect(
       process.cwd(),
       file,
       "fixture",
-      { source: "vanilla", action: "references", target, member, access },
+      { action: "references", target, member, access },
       false,
     );
-  const loader = join(dir, "tModLoader.dll");
-  await copyFile(file, loader);
-  const loaderWrites = await inspect(
-    process.cwd(),
-    loader,
-    "fixture",
-    {
-      source: "tml",
-      action: "references",
-      target: "Sample.Target",
-      member: "Counter",
-      access: "write",
-    },
-    false,
-  );
-  assert.match(loaderWrites, /^tml fixture tModLoader\.dll/);
-  assert.match(loaderWrites, /groups_returned=2, sites_returned=3/);
   const writes = await refs("Counter", "write");
+  assert.match(writes, /^tml fixture tModLoader\.dll/);
   assert.match(writes, /groups_returned=2, sites_returned=3/);
   assert.match(writes, /WRITE .*Twice.*count=2.*IL_\w+,IL_\w+/);
   assert.match(writes, /WRITE .*Later/);
