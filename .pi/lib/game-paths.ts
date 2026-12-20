@@ -28,7 +28,7 @@ export interface Paths {
   tmlWorkshopDir?: string;
   modInstallDir?: string;
   tmlRoot?: string;
-  runtime?: unknown;
+  runtime?: Record<string, unknown>;
 }
 const file = (cwd: string) => join(cwd, ".gamer-agent.local.json");
 export function readPaths(cwd: string): Paths {
@@ -246,7 +246,7 @@ export function paths(
   cwd: string,
   mode: "auto" | "set" | "check",
   params: { gameDir?: string; tmlDir?: string } = {},
-  options: { steamRoots?: string[]; save?: string } = {},
+  options: { steamRoots?: string[]; save?: string; target?: "tml" | "code" } = {},
 ) {
   const old = readPaths(cwd),
     warnings: string[] = [];
@@ -286,6 +286,12 @@ export function paths(
         (!a ? "Terraria.exe" : "tModLoader.dll") +
         ".\nNEXT: Follow the setup-workspace skill to check the installation.",
     };
+  if (mode === "check" && options.target === "tml") {
+    if (!b)
+      return { ok: false, text: "FAIL: Missing tModLoader.dll.\nNEXT: Run try_set_game_dir. If needed, use set_game_dir with tmlDir." };
+    if (!isDir(vanillaContentDir(a.dir, a.assembly)))
+      return { ok: false, text: "FAIL: Missing Terraria Content directory.\nNEXT: Verify the Terraria installation and gameDir." };
+  }
   const save = options.save ?? saveRoot();
   const tmlBranch = b?.version?.split("|")[2];
   const tmlRoot = b ? join(save, "tModLoader", "Mods") : undefined;

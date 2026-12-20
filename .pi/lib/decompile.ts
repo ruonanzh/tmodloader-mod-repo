@@ -1,20 +1,24 @@
 import { homedir } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { readPaths } from "./game-paths.ts";
 import { dotnetToolPathEnv, dotnetPath } from "./runtime.ts";
+import { inspectPage } from "./inspect-page.ts";
 const run = promisify(execFile);
 export function freshness(key: object, manifest: any) {
   return !manifest
@@ -27,36 +31,118 @@ const hash = async (path: string) =>
   createHash("sha256")
     .update(await readFile(path))
     .digest("hex");
+const failedRebuilds = new Map<string, { key: object; message: string }>();
 const compiling = new Map<string, Promise<unknown>>();
+
+function probeInputs(project: string) {
+  return [
+    ...readdirSync(project).filter((name) => /\.(cs|csproj)$/i.test(name)),
+    ...readdirSync(join(project, "lib"), { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => "lib/" + entry.name),
+  ].sort();
+}
+
+// Adapted from escape-from-duckov-mod/.pi/lib/probe.ts.
+function probeUpToDate(project: string, dll: string) {
+  const output = dirname(dll);
+  const stem = dll.slice(0, -4);
+  try {
+    const built = statSync(dll).mtimeMs;
+    const config = JSON.parse(
+      readFileSync(stem + ".runtimeconfig.json", "utf8"),
+    );
+    if (config.runtimeOptions?.tfm !== basename(output)) return false;
+    const deps = JSON.parse(readFileSync(stem + ".deps.json", "utf8"));
+    const assets = deps.targets[deps.runtimeTarget.name] as Record<
+      string,
+      { runtime?: object }
+    >;
+    for (const asset of Object.values(assets)) {
+      for (const name of Object.keys(asset.runtime ?? {})) {
+        if (!existsSync(join(output, name))) return false;
+      }
+    }
+    return probeInputs(project).every(
+      (name) => statSync(join(project, name)).mtimeMs <= built,
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Separate Node processes can compile the same project during a cold start.
+// Adapt the exclusive file used by pi-desktop's toolchain installer.
+async function buildProbe(
+  project: string,
+  dll: string,
+  dotnet: string,
+  cwd: string,
+) {
+  const lock = join(project, "obj", "probe.lock");
+  await mkdir(dirname(lock), { recursive: true });
+  const deadline = Date.now() + 180_000;
+  for (;;) {
+    try {
+      await writeFile(lock, String(process.pid), { flag: "wx" });
+      break;
+    } catch (error) {
+      if (
+        (error as NodeJS.ErrnoException).code !== "EEXIST" ||
+        Date.now() > deadline
+      )
+        throw error;
+      // A killed process can leave its lock behind. The build times out first.
+      const info = await stat(lock).catch((e) => {
+        if (e.code !== "ENOENT") throw e;
+      });
+      if (info && Date.now() - info.mtimeMs > 180_000)
+        await rm(lock, { force: true });
+      await delay(100);
+    }
+  }
+  try {
+    if (probeUpToDate(project, dll)) return;
+    await run(
+      dotnet,
+      ["build", project, "-c", "Release", "-p:NuGetAudit=false"],
+      {
+        cwd,
+        timeout: 120_000,
+        env: { ...process.env, ...dotnetToolPathEnv },
+        windowsHide: true,
+      },
+    );
+  } finally {
+    await rm(lock, { force: true });
+  }
+}
+
 async function probe(
   project: string,
   file: string,
   args: string[],
   signal?: AbortSignal,
 ) {
-  const dotnet = await dotnetPath();
-  if (!compiling.has(project)) {
+  const cwd = dirname(dirname(project));
+  const dotnet = await dotnetPath(cwd);
+  const dll = join(project, "bin/Release/net8.0/api-probe.dll");
+  if (
+    !compiling.has(project) &&
+    (existsSync(join(project, "obj", "probe.lock")) ||
+      !probeUpToDate(project, dll))
+  ) {
     compiling.set(
       project,
-      run(dotnet, ["build", project, "-c", "Release", "-p:NuGetAudit=false"], {
-        env: { ...process.env, ...dotnetToolPathEnv },
-        windowsHide: true,
-      }).finally(() => compiling.delete(project)),
+      buildProbe(project, dll, dotnet, cwd).finally(() =>
+        compiling.delete(project),
+      ),
     );
   }
   await compiling.get(project);
   const { stdout } = await run(
     dotnet,
-    [
-      "--roll-forward",
-      "Major",
-      join(project, "bin/Release/net8.0/api-probe.dll"),
-      "--managed",
-      dirname(file),
-      "--dll",
-      basename(file),
-      ...args,
-    ],
+    [dll, "--managed", dirname(file), "--dll", basename(file), ...args],
     {
       env: { ...process.env, ...dotnetToolPathEnv },
       signal,
@@ -71,14 +157,89 @@ export interface Query {
   action: string;
   target?: string;
   member?: string;
+  access?: string;
   context?: number;
   offset?: number;
   limit?: number;
 }
+interface ReferenceResult {
+  targets: string[];
+  total: number;
+  rows: { text: string; sites: number }[];
+}
+
+export function referencePage(
+  label: string,
+  access: string,
+  offset: number,
+  { targets, total, rows }: ReferenceResult,
+) {
+  return inspectPage(
+    offset,
+    rows.length,
+    offset + rows.length < total,
+    (shown, capped, compact) => {
+      const visible = rows.slice(0, shown);
+      const sites = visible.reduce((sum, row) => sum + row.sites, 0);
+      const next = capped ? offset + shown : "none";
+      const lines = [
+        label,
+        ...targets.map((signature) => "# Target: " + signature),
+        "# Access: " + access,
+        `# References: groups_returned=${shown}, sites_returned=${sites} (sum of count on this page)`,
+        `# Page: returned=${shown}, total=${total}, offset=${offset}, next_offset=${next}`,
+        ...visible.map((row) => row.text),
+      ];
+      if (total === 0)
+        lines.push(
+          "NOTE: Zero static references do not prove the member is unused.",
+        );
+      else if (offset >= total)
+        lines.push(`No more results at offset=${offset}.`);
+      else if (compact) {
+        // A single group exceeds the page. Keep whole offsets and both signatures.
+        const row = lines.pop()!;
+        const note =
+          "NOTE: IL offsets for this group were truncated to fit the output limit.";
+        const tail = capped ? `\nNext page: offset=${next}.` : "";
+        const available =
+          48000 -
+          Buffer.byteLength("PASS: " + lines.join("\n") + "\n\n" + note + tail);
+        lines.push(
+          row.replace(/IL_[0-9A-F]+(?:,IL_[0-9A-F]+)+/, (positions) => {
+            const end =
+              available - (Buffer.byteLength(row) - positions.length) - 4;
+            return (
+              positions.slice(0, Math.max(0, positions.lastIndexOf(",", end))) +
+              ",..."
+            );
+          }),
+          note,
+        );
+      }
+      return lines.join("\n");
+    },
+    "PASS: ",
+    Infinity,
+  );
+}
+
 export const cacheRoot = join(
   homedir(),
   ".gamer-agent-pi/decompiled/tmodloader-mod-repo",
 );
+
+export function inspectionInput(cwd: string, source: string) {
+  if (source !== "vanilla" && source !== "tml")
+    throw Error("INVALID_SOURCE: Invalid source");
+  const p = readPaths(cwd);
+  if (source === "tml") return { file: p.tmlAssembly, build: p.tmlBuild };
+  return {
+    file: p.gameAssembly,
+    build: [p.gameBuild, p.gameVersion].filter(Boolean).join(" ") || undefined,
+  };
+}
+
 export async function inspect(
   cwd: string,
   file: string,
@@ -94,9 +255,9 @@ export async function inspect(
     target = "",
     member = "",
     offset = 0,
-    limit = 50,
+    limit = cached && action === "search" ? 50 : 200,
   } = q;
-  if (!["vanilla", "tml"].includes(source)) throw Error("Invalid source");
+  if (source !== "vanilla" && source !== "tml") throw Error("Invalid source");
   const project = join(cwd, "tools/api-probe");
   const key = {
     source,
@@ -104,32 +265,60 @@ export async function inspect(
     coverage: [basename(file)],
     sha256: await hash(file),
     probe: await Promise.all(
-      [
-        "Program.cs",
-        "api-probe.csproj",
-        ...readdirSync(join(project, "lib"))
-          .filter((f) => f.endsWith(".dll"))
-          .sort()
-          .map((f) => "lib/" + f),
-      ].map((f) => hash(join(project, f))),
+      probeInputs(project).map((name) => hash(join(project, name))),
     ),
   };
   const label = [source, key.build, basename(file), key.sha256].join(" ");
   if (!cached) {
-    if (!["search", "members", "decompile", "il", "strings"].includes(action))
+    if (
+      ![
+        "search",
+        "members",
+        "decompile",
+        "il",
+        "strings",
+        "references",
+      ].includes(action)
+    )
       throw Error("Invalid API action");
+    const paged = action === "search" || action === "strings";
+    // Even empty lines need a separator. Bound the probe request before converting to Int32.
+    const capacity = Math.min(limit, 48000);
+    const probeLimit =
+      paged || action === "references" ? capacity : capacity + 1;
     const args = [
       "--action",
       action,
       "--limit",
-      String(limit),
+      String(probeLimit),
       "--offset",
       String(offset),
     ];
     if (target) args.push("--target", target);
     if (member) args.push("--member", member);
+    const access = q.access ?? "all";
+    if (action === "references") args.push("--access", access);
     if (args.some((a, i) => i % 2 && a.startsWith("--")))
       throw Error("Invalid option value");
+    if (action === "references") {
+      const result = JSON.parse(await probe(project, file, args, signal));
+      switch (result.status) {
+        case "ok":
+          return referencePage(label, access, offset, result);
+        case "missing":
+          return { missingReference: true as const };
+        case "ambiguous":
+          throw Error(
+            "INVALID_ARGUMENT: Use the full declaring type name and a separate member name for references.",
+          );
+        case "invalid":
+          throw Error(
+            "INVALID_ARGUMENT: The requested access does not apply to this member.",
+          );
+        default:
+          throw Error("Invalid probe reference response");
+      }
+    }
     // STS2@6a9e411 inspect-game-api.ts: preserve stdout on a normal type miss.
     const query = async () => {
       try {
@@ -146,7 +335,7 @@ export async function inspect(
     const emptySearch = /^# (search|strings): 0 match\(es\)/.test(output);
     if (missingTarget || emptySearch) {
       // The probe prints the spelling hint on line four, even for a one-line query.
-      if (missingTarget && limit < 4) {
+      if (missingTarget && probeLimit < 4) {
         args[3] = "4";
         output = await query();
       }
@@ -155,10 +344,32 @@ export async function inspect(
         .filter((line) => line.startsWith("#   did you mean:"))
         .map((line) => line.replace("#   did you mean:", "").trim())
         .slice(0, 2);
-      return { label, suggestions, emptyList: emptySearch || action === "members" };
+      return {
+        label,
+        suggestions,
+        emptyList: emptySearch || action === "members",
+      };
     }
     if (output.includes("# ERROR:")) throw Error(output);
-    return label + "\n" + output;
+    const [header, ...rows] = output.replace(/\r?\n$/, "").split(/\r?\n/);
+    let remaining = rows.length;
+    if (paged) {
+      const match = header.match(/\((\d+) (?:match\(es\)|string\(s\))\)$/);
+      if (!match) throw Error("Invalid probe page header");
+      remaining = Math.max(0, Number(match[1]) - offset);
+    }
+    if (offset > 0 && remaining === 0)
+      return [label, header, `No more results at offset=${offset}.`].join("\n");
+    const count = Math.min(capacity, rows.length, remaining);
+    // The API already limits body rows. Only the byte budget can shorten a page.
+    return inspectPage(
+      offset,
+      count,
+      count < remaining,
+      (shown) => [label, header, ...rows.slice(0, shown)].join("\n"),
+      "PASS: ",
+      Infinity,
+    );
   }
 
   const dir = join(root, source);
@@ -176,6 +387,14 @@ export async function inspect(
     return label + " " + state + "\n" + JSON.stringify(manifest ?? null);
   if (action !== "dump" && !target.trim()) throw Error("Provide target");
   if (action === "body" && !member.trim()) throw Error("Provide member");
+  const cache = resolve(dir);
+  const rebuildKey = { file: resolve(file), key };
+  const failure = failedRebuilds.get(cache);
+  if (failure) {
+    if (state === "fresh" || !isDeepStrictEqual(failure.key, rebuildKey))
+      failedRebuilds.delete(cache);
+    else if (action !== "dump") throw Error(failure.message);
+  }
   if (action === "dump" || state !== "fresh") {
     await mkdir(root, { recursive: true });
     const tmp = await mkdtemp(join(root, source + "-"));
@@ -215,10 +434,13 @@ export async function inspect(
         throw e;
       }
       await rm(backup, { recursive: true, force: true });
+      failedRebuilds.delete(cache);
     } catch (e) {
-      throw Error(
-        "Rebuild failed. Previous cache: " + state + ". " + String(e),
-      );
+      const message =
+        "Rebuild failed. Previous cache: " + state + ". " + String(e);
+      if (!signal?.aborted && !(e instanceof Error && e.name === "AbortError"))
+        failedRebuilds.set(cache, { key: rebuildKey, message });
+      throw Error(message);
     } finally {
       await rm(tmp, { recursive: true, force: true });
     }
@@ -226,15 +448,29 @@ export async function inspect(
   if (action === "dump") return JSON.stringify(manifest);
   const header = label + " files=" + manifest.summary.files + "\n";
   if (action === "search") {
-    return header + (await searchCode(dir, target, limit, q.context, signal));
+    return (
+      header +
+      (await searchCode(
+        dir,
+        target,
+        limit,
+        q.context,
+        signal,
+        offset,
+        "PASS: " + header,
+      ))
+    );
   }
   const path = findTypeFile(dir, target);
-  if (!path) throw Error("The tool could not identify a unique type. Run inspect_game_code with action=search.");
+  if (!path)
+    throw Error(
+      "The tool could not identify a unique type. Run inspect_game_code with action=search.",
+    );
   const code = await readFile(join(dir, path), "utf8");
   let title = path,
     body = code;
   if (action === "body") {
-    const { hits, capped } = takeCapped(extractMethod(code, member, 21), 20);
+    const hits = extractMethod(code, member);
     if (!hits.length) {
       const listed = takeCapped(listMembers(code, 61), 60);
       throw Error(
@@ -244,16 +480,28 @@ export async function inspect(
           listed.hits.join("\n"),
       );
     }
-    title = bodyHeader(path, member, hits.length, capped);
+    title = bodyHeader(path, member, hits.length);
     body = hits.map((h) => h.text).join("\n\n");
   }
-  return (
-    header +
-    title +
-    " offset=" +
-    offset +
-    "\n" +
-    body.split("\n").slice(offset).join("\n")
+  const lines = body.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  if (offset > 0 && offset >= lines.length)
+    return (
+      header + title + ` offset=${offset}\nNo more results at offset=${offset}.`
+    );
+  const count = Math.min(limit, lines.length - offset);
+  return inspectPage(
+    offset,
+    count,
+    offset + count < lines.length,
+    (shown) =>
+      header +
+      [
+        title + " offset=" + offset,
+        ...lines.slice(offset, offset + shown),
+      ].join("\n"),
+    "PASS: ",
+    Infinity,
   );
 }
 // STS2 decompile.ts: top-level type lookup and declaration extraction.
@@ -291,12 +539,8 @@ const DECL_START =
  * brace. Only declarations are matched, never call sites, so asking for a method
  * name does not return the places that call it. Overloads all come back.
  */
-export function extractMethod(
-  source: string,
-  member: string,
-  limit = 20,
-): MethodBlock[] {
-  const lines = source.split("\n");
+export function extractMethod(source: string, member: string): MethodBlock[] {
+  const lines = source.split(/\r?\n/);
   const needle = member.toLowerCase();
   // A plain identifier must match as a word, so "Capacity" does not match
   // "CapacityHash". Anything with spaces or punctuation stays a substring test.
@@ -308,7 +552,7 @@ export function extractMethod(
       ? matcher.test(text.toLowerCase())
       : text.toLowerCase().includes(needle);
   const blocks: MethodBlock[] = [];
-  for (let i = 0; i < lines.length && blocks.length < limit; i++) {
+  for (let i = 0; i < lines.length; i++) {
     if (!DECL_START.test(lines[i].trim())) continue;
     // A signature may wrap; look a few lines ahead for the name before giving up.
     let head = "";
@@ -353,7 +597,7 @@ export function extractMethod(
   return blocks;
 }
 
-export { truncate } from "./tool-output.ts";
+export { truncateInspect as truncate } from "./tool-output.ts";
 
 // STS2@6a9e411 dump reader, with asynchronous, cancellable tree search.
 export interface TreeHit {
@@ -370,15 +614,21 @@ export async function searchTree(
   limit = 50,
   signal?: AbortSignal,
   context = 0,
-): Promise<TreeHit[]> {
+  offset = 0,
+) {
   const needle = query.toLowerCase();
   const hits: TreeHit[] = [];
+  let skipped = 0;
   const files = listTree(dir);
   for (const rel of files) {
     signal?.throwIfAborted();
     if (rel.toLowerCase().includes(needle)) {
+      if (skipped < offset) {
+        skipped++;
+        continue;
+      }
       hits.push({ file: rel, line: 0, text: "" });
-      if (hits.length >= limit) return hits;
+      if (hits.length >= limit) return { hits, skipped };
     }
   }
   for (const rel of files) {
@@ -387,6 +637,10 @@ export async function searchTree(
     if (lines.at(-1) === "") lines.pop();
     for (let i = 0; i < lines.length; i++) {
       if (!lines[i].toLowerCase().includes(needle)) continue;
+      if (skipped < offset) {
+        skipped++;
+        continue;
+      }
       const hit: TreeHit = {
         file: rel,
         line: i + 1,
@@ -400,10 +654,10 @@ export async function searchTree(
         };
       }
       hits.push(hit);
-      if (hits.length >= limit) return hits;
+      if (hits.length >= limit) return { hits, skipped };
     }
   }
-  return hits;
+  return { hits, skipped };
 }
 
 /** Group by absolute path. Context never consumes a hit or repeats overlapping lines. */
@@ -413,11 +667,39 @@ export async function searchCode(
   limit: number,
   context = 0,
   signal?: AbortSignal,
+  offset = 0,
+  prefix = "",
 ): Promise<string> {
-  const { hits, capped } = takeCapped(
-    await searchTree(dir, target, limit + 1, signal, context),
-    limit,
+  // Each hit needs at least "\n1: " or a longer path line, even without context.
+  const capacity = Math.min(limit, Math.floor(48000 / 4));
+  const page = await searchTree(
+    dir,
+    target,
+    capacity + 1,
+    signal,
+    context,
+    offset,
   );
+  if (!page.hits.length && page.skipped)
+    return `No more results at offset=${offset}.`;
+  const { hits, capped } = takeCapped(page.hits, capacity);
+  return inspectPage(
+    offset,
+    hits.length,
+    capped,
+    (shown, _cut, compact) =>
+      renderSearch(dir, target, hits.slice(0, shown), compact),
+    prefix,
+    Infinity,
+  );
+}
+
+function renderSearch(
+  dir: string,
+  target: string,
+  hits: TreeHit[],
+  compact = false,
+): string {
   const files = new Map<string, Map<number, string>>();
   for (const hit of hits) {
     let rows = files.get(hit.file);
@@ -426,7 +708,7 @@ export async function searchCode(
       files.set(hit.file, rows);
     }
     if (!hit.line) continue;
-    if (hit.nearby) {
+    if (hit.nearby && !compact) {
       const { first, lines } = hit.nearby;
       for (let i = 0; i < lines.length; i++) {
         const n = first + i;
@@ -435,7 +717,7 @@ export async function searchCode(
     }
     rows.set(hit.line, hit.line + ": " + hit.text);
   }
-  const output = [searchHeader(target, hits.length, files.size, capped, limit)];
+  const output = [searchHeader(target, hits.length, files.size)];
   if (!hits.length) output.push("0 matches");
   for (const [file, rows] of files) {
     output.push("Path: " + resolve(dir, file), ...rows.values());
@@ -459,11 +741,8 @@ export function searchHeader(
   target: string,
   matches: number,
   files: number,
-  capped: boolean,
-  limit = 50,
 ): string {
-  const cut = capped ? ` - capped at ${limit} hits, so more may match` : "";
-  return `# search "${target}": ${matches} match(es) in ${files} file(s)${cut}`;
+  return `# search "${target}": ${matches} match(es) in ${files} file(s)`;
 }
 
 /** First line of one member's bodies. */
@@ -471,13 +750,8 @@ export function bodyHeader(
   rel: string,
   member: string | undefined,
   blocks: number,
-  capped: boolean,
-  limit = 20,
 ): string {
-  const cut = capped
-    ? ` - capped at ${limit} blocks, so more overloads may match`
-    : "";
-  return `# ${rel}${member ? ` :: ${member}` : ""}: ${blocks} block(s)${cut}`;
+  return `# ${rel}${member ? ` :: ${member}` : ""}: ${blocks} block(s)`;
 }
 
 /** Heading of the member list a failed body lookup returns. */

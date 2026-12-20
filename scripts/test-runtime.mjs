@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { assess, runtime } from "../.pi/lib/runtime.ts";
 import { paths, readPaths, savePaths } from "../.pi/lib/game-paths.ts";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 test("direct builds require matching .NET runtime, vanilla has no tML dependency", () => {
@@ -71,6 +71,7 @@ for (const target of ["tml", "code"]) {
 test("all targets check .NET before reporting stale game paths", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "runtime-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "Content"));
   writeFileSync(join(cwd, "Terraria.exe"), "");
   writeFileSync(join(cwd, "tModLoader.dll"), "");
   assert(
@@ -124,6 +125,7 @@ test("all targets require Terraria and only tml requires the loader", async (t) 
     assert(!missing.ok);
     assert.match(missing.text, /"missing":\["tModLoader"\]/);
   }
+  mkdirSync(join(cwd, "Content"));
   writeFileSync(loader, "");
   assert(paths(cwd, "set", { tmlDir: cwd }, { steamRoots: [] }).ok);
   assert((await runtime(cwd, "tml", false, ready)).ok);
@@ -138,4 +140,45 @@ test("all targets require Terraria and only tml requires the loader", async (t) 
   assert.equal(paths(cwd, "check").ok, false);
   assert(paths(cwd, "set", { gameDir: cwd }, { steamRoots: [] }).ok);
   assert((await runtime(cwd, "tml", false, ready)).ok);
+});
+
+test("setup tries another dotnet when the selected SDK cannot build and run", async () => {
+  const { probeDotnet } = await import("../.pi/lib/runtime.ts");
+  const tried = [];
+  const selected = await probeDotnet(
+    ["no8", "old", "broken", "working"],
+    async (bin, option) => {
+      if (option === "--list-runtimes")
+        return "Microsoft.NETCore.App " + (bin === "no8" ? "9" : "8") + ".0.1 [root]";
+      assert.equal(option, "--version");
+      return bin === "old" ? "7.0.400" : "9.0.319";
+    },
+    async (bin) => {
+      tried.push(bin);
+      return bin === "working";
+    },
+  );
+  assert.deepEqual(tried, ["broken", "working"]);
+  assert.equal(selected.path, "working");
+});
+
+test("a missing Terraria Content directory invalidates tML readiness", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "tml-assets-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const gameDir = join(cwd, "game");
+  const tmlDir = join(cwd, "loader");
+  const resources = join(gameDir, "Terraria.app/Contents/Resources");
+  mkdirSync(join(resources, "Content"), { recursive: true });
+  mkdirSync(tmlDir);
+  writeFileSync(join(resources, "Terraria.exe"), "");
+  writeFileSync(join(tmlDir, "tModLoader.dll"), "");
+  const ready = async () => ({ path: "dotnet", rt: [8], sdk: [9] });
+  assert(paths(cwd, "set", { gameDir, tmlDir }, { steamRoots: [] }).ok);
+  assert.ok((await runtime(cwd, "tml", false, ready)).ok);
+  rmSync(join(resources, "Content"), { recursive: true });
+  assert.match((await runtime(cwd, "tml", false, ready)).text, /FAIL:.*Content/);
+  assert.equal(readPaths(cwd).runtime.ready, false);
+  assert.ok((await runtime(cwd, "code", false, ready)).ok);
+  mkdirSync(join(resources, "Content"));
+  assert.ok((await runtime(cwd, "tml", false, ready)).ok);
 });

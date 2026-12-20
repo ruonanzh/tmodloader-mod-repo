@@ -1,20 +1,20 @@
 ---
 name: setup-workspace
-description: 'Use before creating or revising a Terraria mod, after a path or machine change, or when the player asks whether the workspace is ready.'
+description: 'Use before creating or revising a tModLoader mod, after a path or machine change, or when the player asks whether the workspace is ready.'
 ---
 
 # Get the workspace ready
 
-**Goal**. Record the game path and check the prerequisites for installing mods.
+**Goal**. Verify both Terraria and tModLoader before creating a gameplay mod.
 
 ## 1. Required input
 
-Reuse a recorded path when available. If the location is unknown, try automatic discovery before asking the player for a directory.
+Terraria supplies the original Content directory. tModLoader supplies the gameplay assembly and loads the mod. They can use different Steam libraries.
 
 | Item | Default |
 |---|---|
-| Game directory | Run `try_set_game_dir` with no arguments. It scans the Steam libraries. |
-| Runtime | Run `check_runtime` after `check_game_paths` returns PASS. Choose `tml` for builds or `code` for inspection. A path check can pass with Terraria alone. A build requires both Terraria and tModLoader. |
+| Game directory | Run `try_set_game_dir` with no arguments. It searches Steam libraries for Terraria (105600) and tModLoader (1281930). |
+| Runtime | Run `check_runtime` after `check_game_paths` returns PASS. Use `tml` for mod development. Use `code` only for inspecting Terraria without tModLoader. |
 
 ## 2. Steps
 
@@ -22,16 +22,16 @@ Run each step separately. Wait for its result before starting the next step. Thi
 
 Reuse successful checks only for the same workspace and target in the current session. Reuse requires unchanged paths, game build and prerequisites. Repeat the affected checks after a change or a failed lookup.
 
-1. If a path is already recorded, go to step 2. Otherwise, run `try_set_game_dir`. If discovery fails, ask for the missing directory and record it with `set_game_dir`. Use `gameDir` for Terraria and `tmlDir` for tModLoader. They can be in different Steam libraries.
-2. Once the path is recorded or confirmed, run `check_game_paths` without arguments. Check the reported paths and any fallback warnings.
-3. If the path check fails, stop. For a missing or stale path, repeat discovery and then run `check_game_paths` again. If discovery cannot find the installation, ask for the missing path. Do not continue until the check returns PASS.
-4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. For missing prerequisites, run `install_runtime` with the same target. It provides guidance only. Recommend only components in the missing list. The .NET 8 runtime and an SDK at version 8 or later can have different versions. After the player finishes setup, run `check_runtime` again.
+1. Reuse recorded paths only when all required directories are present. Otherwise, run `try_set_game_dir` before asking the player.
+2. Run `check_game_paths` with the selected target. Check the reported directories, versions and fallback warnings.
+3. If recorded paths are stale, repeat discovery. Ask only for directories that discovery could not locate. Record them with `set_game_dir`. Use `gameDir` for Terraria and `tmlDir` for tModLoader. Repeat the path check before continuing.
+4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. For missing prerequisites, run `install_runtime` with the same target. It provides guidance only. Recommend only components in the missing list. The current loader requires the .NET 8 runtime. Use a working .NET SDK 8 or later. After the player finishes setup, run `check_runtime` again.
 
 Keep the two game directories separate. Never install a loader into Terraria. Check each Workshop separately. A missing Workshop directory does not establish subscription status or prevent local work.
 
 ## 3. Acceptance
 
-- The game directory and derived mod install directory are recorded.
+- For a build, both game directories and the Terraria Content directory are verified. Check the installation directory separately before deployment.
 - `check_game_paths` returns PASS for the recorded paths.
 - `check_runtime` returns PASS for the selected target. Only a successful build verifies compilation.
 
@@ -39,7 +39,7 @@ Keep the two game directories separate. Never install a loader into Terraria. Ch
 
 | Symptom | Action |
 |---|---|
-| Discovery finds no game | Ask the player for the install directory. Record it with `set_game_dir`. |
+| Discovery misses an installation | Ask for the missing directory. Record it with `set_game_dir`. |
 | The runtime is incomplete | Run `install_runtime`. Check the result with `check_runtime`. |
 | The selected location differs from the supplied path | Check the fallback warning and confirm the intended installation before deploying. |
 

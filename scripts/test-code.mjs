@@ -11,7 +11,7 @@ test("code inspection distinguishes search and method limits", async () => {
     registerTool: (value) => (tool = value),
   });
   const fields = tool.parameters.properties ?? tool.parameters;
-  assert.match((fields.limit.inner ?? fields.limit).description, /search hits.*50.*body.*20/);
+  assert.match((fields.limit.inner ?? fields.limit).description, /search.*50.*body.*200/);
   assert.ok(fields.context);
   const context = fields.context.inner ?? fields.context;
   assert.equal(context.minimum, 0);
@@ -107,7 +107,9 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
     join(cwd, "tools/api-probe/bin/Release/net8.0/api-probe.dll"),
     file,
   );
-  for (const s of ["tml", "vanilla"]) await run(s, "search");
+  await run("tml", "search");
+  const other = await manifest("tml");
+  await run("vanilla", "search");
   assert.match(
     await run("tml", "search"),
     /# search "ApiProbe": .*\n[^\n]*ApiProbe\.cs\r?\n/,
@@ -129,7 +131,7 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
     ),
     /# members in this file: [1-9][0-9]* listed[\s\S]*Main\(/,
   );
-  const other = await manifest("tml");
+
   const before = await manifest("vanilla");
   await t.test("failed types invalidate a complete file count", async () => {
     const damaged = JSON.parse(before);
@@ -207,10 +209,13 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
         assert.equal(result.details.reason, "NO_MATCH");
         assert.match(result.content[0].text, /^FAIL:.*Terraria\.exe[\s\S]*NEXT:/);
       }
-      await assert.rejects(query("members", ""), /CODE_QUERY/);
+      await assert.rejects(
+        query("members", ""),
+        /INVALID_ARGUMENT: target is required for members/,
+      );
       assert.match(
         (await query("members", "ApiProbe", 1)).content[0].text,
-        /PASS:[\s\S]*more lines truncated/,
+        /^PASS: [^\n]+\n## [^\n]+\n[^\n]+\nNext page: offset=1\.$/,
       );
       const damagedDir = join(root, "damaged");
       await mkdir(damagedDir);
@@ -262,25 +267,21 @@ test("takeCapped separates the end of a list from a cut list", () => {
   assert.equal(more.hits.at(-1), 49);
 });
 
-test("searchHeader says when the list was cut", () => {
+test("searchHeader reports only this page", () => {
   assert.equal(
-    searchHeader("Item", 12, 4, false),
+    searchHeader("Item", 12, 4),
     '# search "Item": 12 match(es) in 4 file(s)',
   );
   assert.equal(
-    searchHeader("Item", 50, 37, true),
-    '# search "Item": 50 match(es) in 37 file(s) - capped at 50 hits, so more may match',
+    searchHeader("Item", 50, 37),
+    '# search "Item": 50 match(es) in 37 file(s)',
   );
 });
 
-test("bodyHeader says when the overload list was cut", () => {
+test("bodyHeader reports the total number of matching blocks", () => {
   assert.equal(
-    bodyHeader("A/B.cs", "Show", 2, false),
-    "# A/B.cs :: Show: 2 block(s)",
-  );
-  assert.equal(
-    bodyHeader("A/B.cs", "Show", 20, true),
-    "# A/B.cs :: Show: 20 block(s) - capped at 20 blocks, so more overloads may match",
+    bodyHeader("A/B.cs", "Show", 25),
+    "# A/B.cs :: Show: 25 block(s)",
   );
 });
 
@@ -299,11 +300,11 @@ test("searchTree reports one hit past the limit, so the caller can tell", async 
     writeFileSync(join(dir, "Game", "A.cs"), "hit\nhit\nhit\n");
     writeFileSync(join(dir, "Game", "B.cs"), "hit\nhit\n");
 
-    const cut = takeCapped(await searchTree(dir, "hit", 5), 4);
+    const cut = takeCapped((await searchTree(dir, "hit", 5)).hits, 4);
     assert.equal(cut.hits.length, 4);
     assert.equal(cut.capped, true);
 
-    const whole = takeCapped(await searchTree(dir, "hit", 6), 6);
+    const whole = takeCapped((await searchTree(dir, "hit", 6)).hits, 6);
     assert.equal(whole.hits.length, 5);
     assert.equal(whole.capped, false);
   } finally {
@@ -311,16 +312,13 @@ test("searchTree reports one hit past the limit, so the caller can tell", async 
   }
 });
 
-test("extractMethod reports one block past the limit, so the caller can tell", () => {
+test("extractMethod returns every overload by default", () => {
   const one = (i) => `\tpublic int Foo(int a${i})\n\t{\n\t\treturn ${i};\n\t}`;
   const src = `public class T\n{\n${Array.from({ length: 25 }, (_, i) => one(i)).join("\n")}\n}`;
 
-  const cut = takeCapped(extractMethod(src, "Foo", 21), 20);
-  assert.equal(cut.hits.length, 20);
-  assert.equal(cut.capped, true);
-
-  const few = takeCapped(extractMethod(src, "Foo", 21).slice(0, 3), 20);
-  assert.equal(few.capped, false);
+  const blocks = extractMethod(src, "Foo");
+  assert.equal(blocks.length, 25);
+  assert.match(blocks.at(-1).text, /return 24;/);
 });
 
 test("code search returns readable absolute paths and merges overlapping context", async (t) => {
@@ -328,7 +326,10 @@ test("code search returns readable absolute paths and merges overlapping context
   const dir = await mkdtemp(join(tmpdir(), "game code "));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, "Player.cs");
-  await writeFile(file, "hit first\r\n  shared\r\n  hit again\r\ncontext\r\nskip\r\nbefore\r\nhit last\r\n");
+  await writeFile(
+    file,
+    "hit first\r\n  shared\r\n  hit again\r\ncontext\r\nskip\r\nbefore\r\nhit last\r\n",
+  );
   const plain = await searchCode(dir, "hit", 50);
   assert.ok(plain.includes("Path: " + file + "\n"));
   assert.equal(plain, await searchCode(dir, "hit", 50, 0));
@@ -337,19 +338,40 @@ test("code search returns readable absolute paths and merges overlapping context
   const nearby = await searchCode(dir, "hit", 50, 1);
   assert.deepEqual(nearby.split("\n").slice(1), [
     "Path: " + file,
-    "1: hit first", "2-   shared", "3:   hit again", "4- context",
-    "6- before", "7: hit last",
+    "1: hit first",
+    "2-   shared",
+    "3:   hit again",
+    "4- context",
+    "6- before",
+    "7: hit last",
   ]);
-  assert.equal(await searchCode(dir, "missing", 50, 2),
-    '# search "missing": 0 match(es) in 0 file(s)\n0 matches');
+  assert.equal(
+    await searchCode(dir, "missing", 50, 2),
+    '# search "missing": 0 match(es) in 0 file(s)\n0 matches',
+  );
   const byPath = await searchCode(dir, "Player.cs", 50, 2);
   assert.ok(byPath.endsWith("Path: " + file));
-  assert.equal(await readFile(byPath.split("Path: ")[1], "utf8"), await readFile(file, "utf8"));
+  assert.equal(
+    await readFile(byPath.split("Path: ")[1], "utf8"),
+    await readFile(file, "utf8"),
+  );
   await writeFile(join(dir, "Z.cs"), "other\nhit second file");
   const both = await searchCode(dir, "hit", 50, 1);
-  assert.ok(both.includes("Path: " + join(dir, "Z.cs") + "\n1- other\n2: hit second file"));
+  assert.ok(
+    both.includes(
+      "Path: " + join(dir, "Z.cs") + "\n1- other\n2: hit second file",
+    ),
+  );
   const capped = await searchCode(dir, "hit", 1, 1);
-  assert.match(capped, /capped at 1 hits/);
+  assert.doesNotMatch(capped, /capped/);
+  assert.ok(capped.endsWith("Next page: offset=1."));
   assert.equal(capped.match(/^\d+:/gm).length, 1);
   assert.doesNotMatch(capped, /second file/);
+});
+
+test("reject unrelated source before reading assemblies", async () => {
+  await assert.rejects(
+    inspect(".", "missing.dll", "", { source: "modder", action: "search" }, true),
+    /Invalid source/,
+  );
 });

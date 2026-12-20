@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { paths, readPaths, savePaths } from "./game-paths.ts";
-import { join, isAbsolute } from "node:path";
+import { delimiter, join, isAbsolute } from "node:path";
 import os from "node:os";
 const run = promisify(execFile);
 
@@ -14,7 +15,12 @@ export const dotnetToolPathEnv = {
 // Candidate discovery adapted from sts2-mod-repo@6a9e411 .pi/lib/dotnet.ts.
 export function dotnetCandidates(): string[] {
   const bin = process.platform === "win32" ? "dotnet.exe" : "dotnet";
-  const out = ["dotnet"];
+  const out = (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((dir) => isAbsolute(dir))
+    .map((dir) => join(dir, bin));
+  if (process.env.DOTNET_ROOT && isAbsolute(process.env.DOTNET_ROOT))
+    out.push(join(process.env.DOTNET_ROOT, bin));
   out.push(join(os.homedir(), ".dotnet", bin));
   if (process.platform === "win32") {
     out.push("C:\\Program Files\\dotnet\\dotnet.exe");
@@ -27,27 +33,11 @@ export function dotnetCandidates(): string[] {
   }
   return [...new Set(out)];
 }
-export function resolveOnPath(name: string): string | null {
-  const dirs = (process.env.PATH ?? "").split(
-    process.platform === "win32" ? ";" : ":",
-  );
-  const exts =
-    process.platform === "win32"
-      ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean)
-      : [""];
-  for (const dir of dirs) {
-    if (!isAbsolute(dir)) continue;
-    for (const ext of exts) {
-      const p = join(dir, name + ext);
-      if (existsSync(p)) return p;
-    }
-  }
-  return null;
-}
 
-async function query(bin: string, arg: string) {
+async function query(bin: string, arg: string, cwd: string) {
   try {
     const { stdout } = await run(bin, [arg], {
+      cwd,
       windowsHide: true,
       timeout: 10000,
       env: { ...process.env, ...dotnetToolPathEnv },
@@ -65,42 +55,72 @@ function installed(output: string, pattern: RegExp) {
   });
 }
 
-export async function probeDotnet(
-  candidates = [
-    ...new Set(
-      dotnetCandidates()
-        .map((bin) => (bin === "dotnet" ? resolveOnPath(bin) : bin))
-        .filter((bin): bin is string => !!bin && existsSync(bin)),
-    ),
-  ],
-  list = query,
-) {
-  const results = await Promise.all(
-    candidates.map(async (path) => {
-      const [runtime, sdks] = await Promise.all([
-        list(path, "--list-runtimes"),
-        list(path, "--list-sdks"),
-      ]);
-      return {
-        path,
-        rt: installed(runtime, /^Microsoft\.NETCore\.App (\d+)\./),
-        sdk: installed(sdks, /^(\d+)\./),
-      };
-    }),
-  );
-  const score = (p: (typeof results)[number]) =>
-    (p.rt.includes(8) ? 1000 : 0) + Math.max(0, ...p.sdk);
-  return (
-    results.sort((a, b) => score(b) - score(a))[0] ?? {
-      path: "dotnet",
-      rt: [],
-      sdk: [],
-    }
-  );
+async function canBuildAndRun(path: string, major: number, cwd: string) {
+  const dir = await mkdtemp(join(os.tmpdir(), "terraria-sdk-"));
+  const options = {
+    cwd,
+    windowsHide: true,
+    timeout: 60000,
+    env: { ...process.env, ...dotnetToolPathEnv },
+  };
+  try {
+    const project = join(dir, "probe.csproj");
+    await writeFile(
+      project,
+      `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+      <TargetFramework>net${major}.0</TargetFramework><OutputType>Exe</OutputType>
+      <RollForward>Major</RollForward><UseAppHost>false</UseAppHost></PropertyGroup></Project>`,
+    );
+    await writeFile(join(dir, "Program.cs"), 'System.Console.Write("ok");');
+    await run(
+      path,
+      ["build", project, "-o", join(dir, "out"), "-p:NuGetAudit=false"],
+      options,
+    );
+    const { stdout } = await run(path, [join(dir, "out/probe.dll")], options);
+    return stdout.trim() === "ok";
+  } catch {
+    return false;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
-export async function dotnetPath() {
-  return (await probeDotnet()).path;
+export async function probeDotnet(
+  candidates = dotnetCandidates().filter((path) => existsSync(path)),
+  list = query,
+  verify?: typeof canBuildAndRun,
+  cwd = process.cwd(),
+) {
+  let fallback = { path: "dotnet", rt: [] as number[], sdk: [] as number[] };
+  for (const path of candidates) {
+    const [runtime, version] = await Promise.all([
+      list(path, "--list-runtimes", cwd),
+      list(path, "--version", cwd),
+    ]);
+    const rt = installed(runtime, /^Microsoft\.NETCore\.App (\d+)\./);
+    const sdk = installed(version, /^(\d+)\.\d+\.\d+/);
+    // The stable tModLoader server still targets .NET 8, even when the SDK is newer.
+    if (missingDotnet(rt, sdk).length) {
+      if (rt.includes(8) || !fallback.rt.length) fallback = { path, rt, sdk };
+      continue;
+    }
+    if (!verify || (await verify(path, sdk[0], cwd))) return { path, rt, sdk };
+  }
+  return fallback;
+}
+
+// Recheck SDK selection on every call, but only compile during setup checks.
+export async function selectDotnet(cwd = process.cwd()) {
+  const preferred = readPaths(cwd).runtime?.dotnet;
+  const candidates = dotnetCandidates().filter((path) => existsSync(path));
+  candidates.sort((a, b) => Number(b === preferred) - Number(a === preferred));
+  const { path, sdk } = await probeDotnet(candidates, query, undefined, cwd);
+  return { path, major: sdk[0] ?? 0 };
+}
+
+export async function dotnetPath(cwd = process.cwd()) {
+  return (await selectDotnet(cwd)).path;
 }
 function missingDotnet(runtimes: number[], sdks: number[]) {
   const missing: string[] = [];
@@ -166,16 +186,18 @@ export async function runtime(
   cwd: string,
   target: "tml" | "code",
   guide: boolean,
-  probe = probeDotnet,
+  probe = () =>
+    probeDotnet(undefined, query, (path) => canBuildAndRun(path, 8, cwd), cwd),
   steamRoots?: string[],
 ) {
   const { rt, sdk, path } = await probe();
   if (guide && target === "tml" && !readPaths(cwd).tmlAssembly)
     paths(cwd, "auto", {}, { steamRoots });
   const p = readPaths(cwd);
+  // With no loader recorded, let assess report the missing dependency and setup steps.
   const checked = missingDotnet(rt, sdk).length
     ? undefined
-    : paths(cwd, "check");
+    : paths(cwd, "check", {}, { target: p.tmlAssembly ? target : undefined });
   const result =
     checked && !checked.ok
       ? checked

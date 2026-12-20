@@ -89,6 +89,10 @@ test("setup checks paths before the selected runtime and rechecks after guidance
   assert.match(text, /wait for its result/i);
   assert.match(text, /Repeat the affected checks after a change or a failed lookup/i);
   assert.match(text, /tml[\s\S]*code/);
+  assert.match(text, /105600/);
+  assert.match(text, /1281930/);
+  assert.match(text, /Terraria Content/);
+  assert.match(skill("mod-page"), /required tModLoader version, isolated test saves and how to disable/);
   assert.doesNotMatch(text, /`pack`/);
 });
 

@@ -49,9 +49,10 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
   const file = join(cwd, ".gamer-agent.local.json"),
     before = readFileSync(file);
   assert.match(
-    tool("check-game-paths", "check_game_paths"),
+    tool("check-game-paths", "check_game_paths", { target: "code" }),
     /PASS[\s\S]*subscription status unknown/i,
   );
+  assert.match(tool("check-game-paths", "check_game_paths"), /FAIL:.*tModLoader/);
   assert.deepEqual(readFileSync(file), before);
   assert.match(
     tool("set-game-dir", "set_game_dir", { gameDir: dir }),
@@ -72,7 +73,7 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
     const raw = JSON.stringify(state);
     writeFileSync(file, raw);
     assert.match(
-      tool("check-game-paths", "check_game_paths"),
+      tool("check-game-paths", "check_game_paths", { target: "code" }),
       /FAIL:.*NEXT:.*try_set_game_dir/s,
     );
     assert.equal(readFileSync(file, "utf8"), raw);
@@ -82,7 +83,7 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
       join(manual, "Terraria.exe"),
     );
     assert.match(
-      tool("check-game-paths", "check_game_paths"),
+      tool("check-game-paths", "check_game_paths", { target: "code" }),
       /PASS[\s\S]*subscription status unknown/i,
     );
     assert.match(
@@ -97,6 +98,10 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
   const loader = join(cwd, "steamapps/common/tModLoader");
   mkdirSync(loader);
   writeFileSync(join(loader, "tModLoader.dll"), "");
+  assert.match(tool("runtime-install", "install_runtime"), /FAIL:.*Content/);
+  assert.match(tool("check-game-paths", "check_game_paths"), /FAIL:.*Content/);
+  mkdirSync(join(manual, "Content"));
+  assert.match(tool("check-game-paths", "check_game_paths"), /PASS:/);
   assert.match(tool("runtime-install", "install_runtime"), /PASS:.*"target":"tml"/);
   assert.equal(JSON.parse(readFileSync(file)).tmlDir, loader);
 });
