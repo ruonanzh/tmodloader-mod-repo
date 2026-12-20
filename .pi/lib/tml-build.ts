@@ -5,14 +5,17 @@ import {
   type ChildProcess,
   type SpawnOptions,
 } from "node:child_process";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   appendFileSync,
+  constants,
+  copyFileSync,
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   readdirSync,
   writeFileSync,
 } from "node:fs";
@@ -120,10 +123,21 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
       continue;
     cpSync(join(tmlDir, entry), join(cwd, entry), {
       recursive: true,
-      filter(path) {
+      filter(path, dest) {
         signal?.throwIfAborted();
-        assert.ok(!lstatSync(path).isSymbolicLink(), "Loader link: " + path);
-        return true;
+        if (!lstatSync(path).isSymbolicLink()) return true;
+        // Steam's LaunchUtils/EnvironmentFix.sh creates this alias on macOS.
+        // Materialize it without copying a link back into the player's installation.
+        const sdl = join(dirname(path), "libSDL2-2.0.0.dylib");
+        assert.ok(
+          process.platform === "darwin" &&
+            path === join(tmlDir, "Libraries", "Native", "OSX", "libSDL2.dylib") &&
+            resolve(dirname(path), readlinkSync(path)) === sdl &&
+            lstatSync(sdl).isFile(),
+          "Loader link: " + path,
+        );
+        copyFileSync(sdl, dest, constants.COPYFILE_EXCL);
+        return false;
       },
     });
   }

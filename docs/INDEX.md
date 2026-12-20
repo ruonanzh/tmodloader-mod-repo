@@ -1,4 +1,4 @@
-# Terraria references
+# tModLoader references
 
 ## Game data
 
@@ -24,5 +24,4 @@ These tables cover base content loaded by tModLoader without player mods.
 ## Examples and tests
 
 - [Gameplay mod](../reference/example_mod/clay_recipe/src/EarthToClay/) for a recipe with DirtBlock and ClayBlock.
-- [Vanilla pack](../reference/example_mod/resource_pack/pack/) for an English menu label.
 - [Server tests](../tools/headless-test/README.md) for recipe registration and world state.

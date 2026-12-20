@@ -58,9 +58,10 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
     /already correct/,
   );
   assert.match(
-    tool("runtime-check", "check_runtime", { target: "pack" }),
+    tool("runtime-check", "check_runtime", { target: "code" }),
     /PASS/,
   );
+  assert.match(tool("runtime-check", "check_runtime"), /FAIL:.*tModLoader/);
   const manual = join(cwd, "Manual Terraria");
   mkdirSync(manual);
   writeFileSync(join(manual, "Terraria.exe"), "");
@@ -85,12 +86,17 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
       /PASS[\s\S]*subscription status unknown/i,
     );
     assert.match(
-      tool("runtime-check", "check_runtime", { target: "pack" }),
+      tool("runtime-check", "check_runtime", { target: "code" }),
       /PASS/,
     );
   }
   assert.match(
-    tool("runtime-install", "install_runtime", { target: "tml" }),
+    tool("runtime-install", "install_runtime"),
     /1281930/,
   );
+  const loader = join(cwd, "steamapps/common/tModLoader");
+  mkdirSync(loader);
+  writeFileSync(join(loader, "tModLoader.dll"), "");
+  assert.match(tool("runtime-install", "install_runtime"), /PASS:.*"target":"tml"/);
+  assert.equal(JSON.parse(readFileSync(file)).tmlDir, loader);
 });

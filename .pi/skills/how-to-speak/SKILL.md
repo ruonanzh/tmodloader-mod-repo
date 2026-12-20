@@ -1,11 +1,11 @@
 ---
 name: how-to-speak
-description: 'Use before player-facing replies about resource packs, mods, failures, pages, or game mechanics. Covers language, next actions, named defaults, and evidence.'
+description: 'Use before player-facing replies about tModLoader mods, failures, pages, or game mechanics. Covers language, next actions, named defaults, and evidence.'
 ---
 
 # Speak to the player
 
-Use these rules for every reply in the Terraria mod workspace.
+Use these rules for every reply in the tModLoader workspace.
 
 ## General rules
 
@@ -54,9 +54,9 @@ For a read-only comparison without a bound project, use the actual preview path 
 | Situation | What to say |
 |---|---|
 | `validate_mod` returns PASS | The mod has the expected files. The game still needs to load it. |
-| Installation returns PASS | The files are installed. Enable the pack or mod and check the change in the game. |
+| Installation returns PASS | The files are installed. Enable the mod in tModLoader and check the change. |
 | Uninstallation returns PASS | The game copy is gone. Restart the game. You can install it again from the workspace. |
-| The loader is missing | Install tModLoader for gameplay mods. Vanilla packs work without it. |
+| The loader is missing | Check for an existing installation before recommending tModLoader. Name the branch and version when known. Warn that newer Terraria saves may be incompatible. |
 | A recipe was found on the test server | The recipe is registered. Actual ingredient consumption still needs a crafting check. |
 
 Avoid implementation details unless the player asks for them or needs them to resolve a problem.

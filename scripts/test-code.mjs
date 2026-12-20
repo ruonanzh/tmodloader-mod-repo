@@ -54,8 +54,8 @@ test("truncation preserves complete UTF-8 characters and reports omitted lines",
 });
 test("extract method", () =>
   assert.equal(extractMethod("public void Load()\n{\n}\n", "Load").length, 1));
-import { tmpdir } from "node:os";
-import { inspect, truncate } from "../.pi/lib/decompile.ts";
+import { homedir, tmpdir } from "node:os";
+import { cacheRoot as defaultCacheRoot, inspect, truncate } from "../.pi/lib/decompile.ts";
 import {
   mkdir,
   mkdtemp,
@@ -72,14 +72,15 @@ test("UTF-8 truncation", () =>
 test("upgrades and invalid assemblies preserve the other source", async (t) => {
   const sandbox = await mkdtemp(join(tmpdir(), "terra-code-"));
   t.after(() => rm(sandbox, { recursive: true, force: true }));
+  assert.equal(defaultCacheRoot, join(homedir(), ".gamer-agent-pi/decompiled/tmodloader-mod-repo"));
   const cacheRoot = join(
     sandbox,
-    ".gamer-agent-pi/decompiled/terraria-mod-repo",
+    ".gamer-agent-pi/decompiled/tmodloader-mod-repo",
   );
   await mkdir(cacheRoot, { recursive: true });
   const root = await mkdtemp(join(cacheRoot, "fixture-"));
   // Only the self-built test assembly is inspected in this disposable home.
-  const file = join(root, "Fixture.exe");
+  const file = join(root, "Terraria.exe");
   const cwd = process.cwd();
   const run = (source, action, build = "1") =>
     inspect(
@@ -172,7 +173,7 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
       }
       await writeFile(
         join(root, ".gamer-agent.local.json"),
-        JSON.stringify({ gameAssembly: file, gameBuild: "fixture" }),
+        JSON.stringify({ gameDir: root, gameAssembly: file, gameBuild: "fixture" }),
       );
       const query = (action, target, limit = 50) =>
         tool.execute(
@@ -194,7 +195,7 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
           });
           assert.match(
             result.content[0].text,
-            /^PASS: vanilla fixture Fixture\.exe .*\nMatches: 0\nTarget: ApiProbz/,
+            /^PASS: vanilla fixture Terraria\.exe .*\nMatches: 0\nTarget: ApiProbz/,
           );
           assert.doesNotMatch(result.content[0].text, /FAIL:|NEXT:|# ERROR/);
           if (action === "members")
@@ -204,18 +205,20 @@ test("upgrades and invalid assemblies preserve the other source", async (t) => {
         const result = await query(action, "ApiProbz", 1);
         assert.equal(result.details.ok, false);
         assert.equal(result.details.reason, "NO_MATCH");
-        assert.match(result.content[0].text, /^FAIL:.*Fixture\.exe[\s\S]*NEXT:/);
+        assert.match(result.content[0].text, /^FAIL:.*Terraria\.exe[\s\S]*NEXT:/);
       }
       await assert.rejects(query("members", ""), /CODE_QUERY/);
       assert.match(
         (await query("members", "ApiProbe", 1)).content[0].text,
         /PASS:[\s\S]*more lines truncated/,
       );
-      const damaged = join(root, "Damaged.dll");
+      const damagedDir = join(root, "damaged");
+      await mkdir(damagedDir);
+      const damaged = join(damagedDir, "Terraria.exe");
       await writeFile(damaged, "invalid");
       await writeFile(
         join(root, ".gamer-agent.local.json"),
-        JSON.stringify({ gameAssembly: damaged, gameBuild: "fixture" }),
+        JSON.stringify({ gameDir: damagedDir, gameAssembly: damaged, gameBuild: "fixture" }),
       );
       await assert.rejects(query("search", "ApiProbz"), /CODE_QUERY/);
     },

@@ -1,3 +1,4 @@
+import { tmodBytes } from "../fixtures/tmod.mjs";
 import { dotnetToolPathEnv } from "../../.pi/lib/runtime.ts";
 import assert from "node:assert/strict";
 import { join, resolve, dirname, basename } from "node:path";
@@ -38,19 +39,19 @@ const tmlDir = resolve(loader);
 const paths = {
   gameDir: dirname(gameAssembly),
   gameAssembly,
-  packRoot,
   tmlRoot,
   tmlDir,
+  tmlBranch: "stable",
   tmlAssembly: join(tmlDir, "tModLoader.dll"),
 };
 const state = join(root, ".gamer-agent.local.json");
 const events = join(root, "events.jsonl");
-const pack = join(root, "your_mods", "Players");
+const pack = join(root, "vanilla-workspace", "your_mods", "Worlds");
 const code = join(root, "your_mods", "Worlds");
 const manifest = join(pack, "pack", "pack.json");
 const src = join(code, "src", "EarthToClay");
 const cs = join(src, "EarthToClay.cs");
-const packTarget = join(packRoot, "Players");
+const packTarget = join(packRoot, "Worlds");
 const oldTarget = join(tmlRoot, "EarthToClay.tmod");
 const newTarget = join(tmlRoot, "ClayEight.tmod");
 const receipt = (mod) => join(mod, ".pi-mod.json");
@@ -71,17 +72,35 @@ for (const v of ["TEMP", "TMP", "TMPDIR", "DOTNET_CLI_HOME"]) {
 mkdirSync(paths.gameDir);
 copyFileSync(resolve(exe), gameAssembly);
 write(state, JSON.stringify(paths));
-for (const [mod, example] of [
-  [pack, "resource_pack"],
-  [code, "clay_recipe"],
-]) {
-  cpSync(
-    join(import.meta.dirname, "../../reference/example_mod", example),
-    mod,
-    { recursive: true },
-  );
-}
-mkdirSync(packRoot, { recursive: true });
+
+cpSync(
+  join(import.meta.dirname, "../../reference/example_mod/clay_recipe"),
+  code,
+  { recursive: true },
+);
+write(
+  manifest,
+  JSON.stringify({
+    Name: "Worlds",
+    Author: "Test",
+    Description: "Test",
+    Version: { major: 1, minor: 0 },
+  }),
+);
+cpSync(join(pack, "pack"), packTarget, { recursive: true });
+write(
+  receipt(pack),
+  JSON.stringify({
+    kind: "pack",
+    project: "Worlds",
+    name: "Worlds",
+    installedDir: "Worlds",
+    hash: treeHash(packTarget),
+  }),
+);
+const unrelated = join(tmlRoot, "Unrelated.tmod");
+write(unrelated, tmodBytes("Unrelated"));
+assert.equal(readTmod(unrelated).name, "Unrelated");
 write(join(tmlRoot, "enabled.json"), '["Unrelated"]');
 const protectedPaths = [
   "Players",
@@ -92,6 +111,9 @@ const protectedPaths = [
 ];
 for (const path of protectedPaths) write(join(save, path, "original"), path);
 const guards = () => [
+  treeHash(pack),
+  treeHash(packRoot),
+  sha(unrelated),
   ...protectedPaths.map((p) => treeHash(join(save, p))),
   sha(join(tmlRoot, "enabled.json")),
   sha(gameAssembly),
@@ -145,26 +167,20 @@ async function action(mod, label, op = "install", failure) {
     return;
   }
   assert.equal(error, "");
-  const other = mod === pack ? 1 : 0;
-  assert.deepEqual(after[other], before[other]);
   assert.equal(existsSync(receipt(mod)), op === "install");
   if (op === "install") {
     const target = await verified(mod);
     const meta = JSON.parse(read(receipt(mod)));
     assert.equal(meta.hash, target.artifactHash);
-    if (mod === pack) {
-      assert.equal(meta.installedDir, "Players");
-      assert.equal(treeHash(packTarget), meta.hash);
-    } else {
-      const file = join(tmlRoot, target.name + ".tmod");
-      assert.equal(meta.installedDir, basename(file));
-      assert.equal(sha(file), meta.hash);
-      assert.equal(readTmod(file).name, target.name);
-    }
+    const file = join(tmlRoot, target.name + ".tmod");
+    assert.equal(meta.installedDir, basename(file));
+    assert.equal(sha(file), meta.hash);
+    assert.equal(readTmod(file).name, target.name);
   }
 }
 const reject = (mod, label, reason) => action(mod, label, "install", reason);
-for (const mod of [pack, code]) {
+{
+  const mod = code;
   await action(
     mod,
     "uninstalled " + basename(mod),
@@ -173,25 +189,16 @@ for (const mod of [pack, code]) {
   );
   await reject(mod, "no validation " + basename(mod), /ENOENT/);
 }
-const initialManifest = read(manifest);
-write(manifest, "{");
-await check(pack, "broken manifest", false);
-write(manifest, initialManifest);
-await check(pack, "pack initial");
-write(join(packTarget, "external"), "existing");
-await reject(pack, "pack occupied", /occupied/);
-renameSync(packTarget, join(root, "external-pack"));
-await action(pack, "pack install");
 const seven = await check(code, "seven build");
 copyFileSync(seven.artifact, join(tmlRoot, "Foreign.tmod"));
 await reject(code, "same internal name", /Internal name taken/);
 unlinkSync(join(tmlRoot, "Foreign.tmod"));
 await action(code, "seven install");
 
-for (const [mod, file, field] of [
-  [pack, manifest, "gameBuild"],
-  [code, cs, "tmlBuild"],
-]) {
+{
+  const mod = code,
+    file = cs,
+    field = "tmlBuild";
   const prefix = basename(mod);
   const text = read(file);
   write(file, text + " ");
@@ -201,18 +208,6 @@ for (const [mod, file, field] of [
   await reject(mod, prefix + " changed build", /Build changed/);
   write(state, JSON.stringify(paths));
 }
-write(
-  manifest,
-  JSON.stringify({ ...JSON.parse(initialManifest), Name: "New title" }),
-);
-await check(pack, "pack display name");
-const changedManifest = read(manifest);
-write(manifest, initialManifest);
-await reject(pack, "swapped pack", /changed input/);
-write(manifest, changedManifest);
-await reject(pack, "pack rollback", "rollback");
-await action(pack, "pack rename");
-assert.equal(JSON.parse(read(join(packTarget, "pack.json"))).Name, "New title");
 
 const build = join(src, "build.txt");
 write(
@@ -223,7 +218,6 @@ const renamed = await check(code, "tml display name");
 assert.equal(renamed.name, seven.name);
 assert.notEqual(renamed.artifactHash, seven.artifactHash);
 await action(code, "tml rename");
-await action(pack, "pack reinstall");
 assert.ok(read(cs).includes("DirtBlock, 7"));
 write(cs, read(cs).replace("DirtBlock, 7", "DirtBlock, 8"));
 const eight = await check(code, "eight build");
@@ -252,13 +246,13 @@ await action(code, "internal rename success");
 assert.ok(!existsSync(oldTarget));
 assert.deepEqual(readdirSync(tmlRoot).sort(), [
   "ClayEight.tmod",
+  "Unrelated.tmod",
   "enabled.json",
 ]);
 
-for (const [mod, file] of [
-  [pack, join(packTarget, "pack.json")],
-  [code, newTarget],
-]) {
+{
+  const mod = code,
+    file = newTarget;
   const prefix = basename(mod);
   const original = readFileSync(file);
   appendFileSync(file, "external");
@@ -281,20 +275,15 @@ for (const [mod, file] of [
   write(r, prior);
   await action(mod, prefix + " uninstall rollback", "uninstall", "rollback");
   await action(mod, prefix + " uninstall", "uninstall");
-  assert.ok(!existsSync(mod === pack ? packTarget : newTarget));
+  assert.ok(!existsSync(file));
   write(file, "replacement");
   await action(mod, prefix + " repeat", "uninstall", /No installation receipt/);
   assert.equal(read(file), "replacement");
-  if (mod === pack) {
-    renameSync(packTarget, join(root, "replacement-pack"));
-    assert.equal(readTmod(newTarget).name, "ClayEight");
-    await action(pack, "restore pack");
-  } else {
-    unlinkSync(file);
-    assert.equal(read(join(packTarget, "pack.json")), changedManifest);
-  }
+  unlinkSync(file);
 }
-await action(pack, "final pack uninstall", "uninstall");
-assert.deepEqual(readdirSync(packRoot), []);
-assert.deepEqual(readdirSync(tmlRoot), ["enabled.json"]);
+assert.deepEqual(readdirSync(packRoot), ["Worlds"]);
+assert.deepEqual(readdirSync(tmlRoot).sort(), [
+  "Unrelated.tmod",
+  "enabled.json",
+]);
 record("PASS", { after: snapshot(), guards: guards() });

@@ -88,7 +88,8 @@ test("setup checks paths before the selected runtime and rechecks after guidance
   );
   assert.match(text, /wait for its result/i);
   assert.match(text, /Repeat the affected checks after a change or a failed lookup/i);
-  assert.match(text, /pack[\s\S]*tml[\s\S]*code/);
+  assert.match(text, /tml[\s\S]*code/);
+  assert.doesNotMatch(text, /`pack`/);
 });
 
 test("creation separates questions, proposals, implementation and game evidence", () => {
@@ -98,12 +99,28 @@ test("creation separates questions, proposals, implementation and game evidence"
   assert.match(text, /disposable proposal images locally under the bound project's `\.preview\/`/i);
   assert.match(
     text,
-    /Until confirmation, prohibit paid generation, implementation, writes to `pack\/` or `src\/`, and installation/i,
+    /Until confirmation, prohibit paid generation, implementation, writes to `src\/`, and installation/i,
   );
   assert.match(text, /Run `validate_mod` again\. Repeat the failed probe/i);
   assert.match(text, /save and load paths/i);
   assert.match(text, /recipe 7[\s\S]*world/);
-  assert.match(text, /never start tModLoader to test a vanilla pack/i);
+  assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
+  assert.match(text, /Test in tModLoader.*Never copy player saves/i);
+  assert.doesNotMatch(text, /resource_pack|pack\/pack\.json/);
+});
+
+test("only the tModLoader project is advertised and shipped", () => {
+  const config = JSON.parse(readFileSync("mod-repo.json", "utf8"));
+  assert.equal(config.modType, "tmodloader");
+  assert.equal(config.game.steamAppId, "1281930");
+  assert.equal(config.terraria.steamAppId, "105600");
+  assert.deepEqual(config.artifacts, { tml: "src/<name>/build.txt" });
+  assert.deepEqual(
+    readdirSync("reference/example_mod", { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name),
+    ["clay_recipe"],
+  );
 });
 
 test("installation distinguishes loader counts, project identity and behavior after removal", () => {

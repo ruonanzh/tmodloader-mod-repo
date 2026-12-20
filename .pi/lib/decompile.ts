@@ -77,7 +77,7 @@ export interface Query {
 }
 export const cacheRoot = join(
   homedir(),
-  ".gamer-agent-pi/decompiled/terraria-mod-repo",
+  ".gamer-agent-pi/decompiled/tmodloader-mod-repo",
 );
 export async function inspect(
   cwd: string,

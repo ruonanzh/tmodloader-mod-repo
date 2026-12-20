@@ -14,14 +14,13 @@ export default function register(pi: ExtensionAPI) {
     parameters: Type.Object({
       target: Type.Optional(
         Type.Union([
-          Type.Literal("pack"),
           Type.Literal("tml"),
           Type.Literal("code"),
         ]),
       ),
     }),
     async execute(_id, p, signal, _update, ctx) {
-      const result = await runtime(ctx.cwd, p.target ?? "pack", true);
+      const result = await runtime(ctx.cwd, p.target ?? "tml", true);
       return {
         content: [{ type: "text" as const, text: result.text }],
         details: result,

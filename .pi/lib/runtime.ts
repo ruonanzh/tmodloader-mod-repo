@@ -110,7 +110,7 @@ function missingDotnet(runtimes: number[], sdks: number[]) {
 }
 
 export function assess(
-  target: string,
+  target: "tml" | "code",
   game: boolean,
   tml: boolean,
   runtimes: number[],
@@ -164,11 +164,14 @@ export function assess(
 }
 export async function runtime(
   cwd: string,
-  target: string,
+  target: "tml" | "code",
   guide: boolean,
   probe = probeDotnet,
+  steamRoots?: string[],
 ) {
   const { rt, sdk, path } = await probe();
+  if (guide && target === "tml" && !readPaths(cwd).tmlAssembly)
+    paths(cwd, "auto", {}, { steamRoots });
   const p = readPaths(cwd);
   const checked = missingDotnet(rt, sdk).length
     ? undefined

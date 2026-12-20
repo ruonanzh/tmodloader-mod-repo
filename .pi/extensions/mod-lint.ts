@@ -6,9 +6,9 @@ export default function register(pi: ExtensionAPI) {
     name: "validate_mod",
     label: "validate mod",
     description:
-      "Validate the bound project. Compile tModLoader sources in isolation and record artifact hashes under obj.",
+      "Validate one tModLoader project under src/<InternalName>/. Compile in isolation and record artifact hashes under obj.",
     promptSnippet:
-      "Check a vanilla pack or build a tModLoader mod in isolation",
+      "Check and build a tModLoader mod in isolation",
     promptGuidelines: [
       "Run validate_mod on the mod directory before install_mod.",
     ],

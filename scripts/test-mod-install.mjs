@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
-  cpSync,
   symlinkSync,
   readdirSync,
   mkdirSync,
@@ -13,9 +12,9 @@ import {
   readFileSync,
   existsSync,
 } from "node:fs";
-import { createHash, randomUUID } from "node:crypto";
+import { tmodBytes } from "./fixtures/tmod.mjs";
+import { randomUUID } from "node:crypto";
 import {
-  validate,
   verified,
   toolFailure,
   sha,
@@ -36,84 +35,172 @@ test("system faults retain the underlying error code", () => {
       /TOOL_FAILURE/,
     );
 });
-test("pack validation and transaction boundaries", async (t) => {
-  const { cwd, mod, save, file, target, state } = setup(t);
-  const first = readFileSync(file, "utf8");
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), "{}");
-  assert.match((await validate(mod)).text, /^PARTIAL: .*Terraria assembly\.\nNEXT: Run try_set_game_dir/);
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), JSON.stringify(state));
-  assert.equal((await validate(mod)).ok, true);
-  mkdirSync(join(cwd, "moved"));
-  writeFileSync(join(cwd, "moved", "Terraria.exe"), "second build");
-  writeFileSync(
-    join(cwd, ".gamer-agent.local.json"),
-    JSON.stringify({ ...state, gameDir: join(cwd, "moved") }),
-  );
-  await assert.rejects(verified(mod));
-  assert.match((await validate(mod)).text, /^PARTIAL/);
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), JSON.stringify(state));
-  assert.equal((await validate(mod)).ok, true);
-  writeFileSync(state.gameAssembly, "upgrade");
-  await assert.rejects(verified(mod));
-  assert.equal((await validate(mod)).ok, true);
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), "{");
-  await assert.rejects(validate(mod));
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), JSON.stringify(state));
-  await assert.rejects(verified(mod));
-  const run = (action = "install", fail = false) =>
-    install(mod, action, {
-      save,
-      beforeReceipt: () => {
-        if (fail) throw Error("injected");
-      },
-    });
-  await assert.rejects(verified(mod));
-  assert.equal((await validate(mod)).ok, true);
-  await run();
-  assert.equal(readFileSync(target, "utf8"), first);
-  writeFileSync(file, first + " ");
-  await assert.rejects(run());
-  assert.equal((await validate(mod)).ok, true);
-  await assert.rejects(run("install", true));
-  assert.equal(readFileSync(target, "utf8"), first);
-  await run();
-  assert.equal(readFileSync(target, "utf8"), first + " ");
-  writeFileSync(target, "external");
-  await assert.rejects(run("uninstall"));
-  assert.equal(readFileSync(target, "utf8"), "external");
-  writeFileSync(target, first + " ");
-  await run("uninstall");
-  assert.ok(!existsSync(target));
-  await assert.rejects(run("uninstall"));
-  writeFileSync(file, "{");
-  assert.equal((await validate(mod)).ok, false);
-  writeFileSync(file, first + " ");
-  await assert.rejects(verified(mod));
-});
-
 function setup(t) {
   const cwd = fs.realpathSync.native(
-    mkdtempSync(join(tmpdir(), "Pack – test ")),
+    mkdtempSync(join(tmpdir(), "tML – test ")),
   );
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const mod = join(cwd, "your_mods", "my_pack"),
+
+  const mod = join(cwd, "your_mods", "coast"),
     save = join(cwd, "save"),
-    packRoot = join(save, "ResourcePacks");
-  cpSync(resolve("reference/example_mod/resource_pack"), mod, {
-    recursive: true,
+    src = join(mod, "src", "Coast"),
+    tmlRoot = join(save, "tModLoader", "Mods"),
+    target = join(tmlRoot, "Coast.tmod"),
+    tmlAssembly = join(cwd, "tModLoader.dll");
+  const state = join(cwd, ".gamer-agent.local.json");
+  const paths = { tmlDir: cwd, tmlRoot, tmlAssembly, tmlBranch: "stable" };
+  writeFileSync(state, JSON.stringify(paths));
+  mkdirSync(src, { recursive: true });
+  writeFileSync(tmlAssembly, "loader");
+  writeFileSync(join(src, "build.txt"), "version = 1.0");
+
+  function build(version = "1") {
+    const id = randomUUID();
+    const validation = join(mod, "obj", "validation");
+    const output = join(validation, id, "save", "Mods");
+    const artifact = join(output, "Coast.tmod");
+
+    mkdirSync(output, { recursive: true });
+    const bytes = tmodBytes("Coast", version);
+    writeFileSync(artifact, bytes);
+    writeFileSync(
+      join(validation, "current.json"),
+      JSON.stringify({
+        ok: true,
+        id,
+        kind: "tml",
+        name: "Coast",
+        mod,
+        artifact,
+        tmlDir: cwd,
+        loaderHash: sha(tmlAssembly),
+        artifactHash: sha(artifact),
+        inputHash: treeHash(src),
+      }),
+    );
+
+    return artifact;
+  }
+  const file = build();
+  return { cwd, mod, save, src, tmlRoot, target, state, paths, file, build };
+}
+for (const fault of [
+  "source",
+  "artifact",
+  "loader",
+  "build",
+  "branch",
+  "missing branch",
+  "unknown branch",
+  "pack",
+  "mixed",
+  "validation",
+]) {
+  test("reject stale or incompatible " + fault, async (t) => {
+    const s = registered(t);
+    await verified(s.mod);
+    assertPass(await s.install());
+    const record = join(s.mod, ".pi-mod.json"),
+      prior = readFileSync(record),
+      bytes = readFileSync(s.target);
+    if (fault === "source") writeFileSync(join(s.src, "build.txt"), "changed");
+    if (fault === "artifact") writeFileSync(s.file, "changed");
+    if (fault === "loader") writeFileSync(s.paths.tmlAssembly, "changed");
+    if (fault === "build")
+      writeFileSync(
+        s.state,
+        JSON.stringify({ ...s.paths, tmlBuild: "changed" }),
+      );
+    if (fault.endsWith("branch"))
+      writeFileSync(
+        s.state,
+        JSON.stringify({
+          ...s.paths,
+          tmlBranch:
+            fault === "branch"
+              ? "preview"
+              : fault === "unknown branch"
+                ? "unknown"
+                : undefined,
+        }),
+      );
+    if (fault === "pack" || fault === "mixed") {
+      mkdirSync(join(s.mod, "pack"));
+      writeFileSync(join(s.mod, "pack", "pack.json"), "{}");
+      if (fault === "pack") rmSync(join(s.mod, "src"), { recursive: true });
+      assertFail(await s.validate());
+    }
+    if (fault === "validation") {
+      const r = join(s.mod, "obj", "validation", "current.json");
+      writeFileSync(
+        r,
+        JSON.stringify({ ...JSON.parse(readFileSync(r)), kind: "pack" }),
+      );
+    }
+    if (!fault.endsWith("branch")) await assert.rejects(verified(s.mod));
+    assertFail(await s.install());
+    if (fault.endsWith("branch") || fault === "mixed" || fault === "pack")
+      assertFail(await s.uninstall());
+    assert.deepEqual(readFileSync(record), prior);
+    assert.deepEqual(readFileSync(s.target), bytes);
   });
-  const file = join(mod, "pack/pack.json"),
-    target = join(packRoot, "my_pack/pack.json");
-  const state = {
-    packRoot,
-    gameDir: cwd,
-    gameAssembly: join(cwd, "Terraria.exe"),
-  };
-  writeFileSync(state.gameAssembly, "test");
-  writeFileSync(join(cwd, ".gamer-agent.local.json"), JSON.stringify(state));
-  return { cwd, mod, save, file, target, state, packRoot };
 }
 
+test("registered update rolls back a receipt failure and can be retried", async (t) => {
+  const s = registered(t);
+  assertPass(await s.install());
+  const record = join(s.mod, ".pi-mod.json"),
+    prior = readFileSync(record);
+  const second = s.build("2");
+  await assert.rejects(
+    install(s.mod, "install", {
+      save: s.save,
+      beforeReceipt() {
+        throw Error("injected");
+      },
+    }),
+    /injected/,
+  );
+  assert.deepEqual(readFileSync(record), prior);
+  assert.deepEqual(readFileSync(s.target), readFileSync(s.file));
+  assertPass(await s.install());
+  assert.deepEqual(readFileSync(s.target), readFileSync(second));
+  assertPass(await s.uninstall());
+  assertFail(await s.uninstall());
+  assert.deepEqual(readdirSync(s.tmlRoot), []);
+});
+for (const fault of ["pack receipt", "external change"]) {
+  test("preserve " + fault, async (t) => {
+    const s = registered(t);
+    assertPass(await s.install());
+    const r = join(s.mod, ".pi-mod.json");
+    const other = join(s.save, "ResourcePacks", "coast");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, "pack.json"), "{}");
+    const hash = treeHash(other);
+    writeFileSync(
+      s.state,
+      JSON.stringify({ ...s.paths, packRoot: join(s.save, "ResourcePacks") }),
+    );
+    if (fault === "pack receipt")
+      writeFileSync(
+        r,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(r)),
+          kind: "pack",
+          hash,
+          name: "coast",
+          installedDir: "coast",
+        }),
+      );
+    else writeFileSync(s.target, "external");
+    const before = [readFileSync(r), readFileSync(s.target)];
+    assertFail(await s.install());
+    assertFail(await s.uninstall());
+    assert.deepEqual([readFileSync(r), readFileSync(s.target)], before);
+    assert.equal(treeHash(other), hash);
+  });
+}
 // Adapted from AOTA 4d2fb22 scripts/test-mod-install.mjs.
 for (const conflict of [
   "invalid receipt",
@@ -122,9 +209,9 @@ for (const conflict of [
   "wrong identity",
 ]) {
   test(`install preserves files after a conflict: ${conflict}`, async (t) => {
-    const { mod, save, target, packRoot } = setup(t);
+    const { mod, save, target, tmlRoot } = setup(t);
     const record = join(mod, ".pi-mod.json");
-    assert.ok((await validate(mod)).ok);
+    await verified(mod);
     if (conflict === "invalid receipt") {
       writeFileSync(record, "null");
       await assert.rejects(install(mod, "install", { save }), /record/);
@@ -145,10 +232,10 @@ for (const conflict of [
     const beforeReceipt = () => {
       if (conflict === "changed receipt") writeFileSync(record, "external");
       if (conflict === "changed backup") {
-        const backup = readdirSync(packRoot).find((f) =>
+        const backup = readdirSync(tmlRoot).find((f) =>
           f.startsWith(".previous-"),
         );
-        writeFileSync(join(packRoot, backup, "extra"), "external");
+        writeFileSync(join(tmlRoot, backup), "external");
       }
     };
     await assert.rejects(
@@ -157,20 +244,17 @@ for (const conflict of [
     );
     assert.ok(existsSync(target));
     if (conflict === "changed backup")
-      assert.equal(
-        readFileSync(join(packRoot, "my_pack", "extra"), "utf8"),
-        "external",
-      );
+      assert.equal(readFileSync(target, "utf8"), "external");
     if (conflict === "changed receipt")
       assert.equal(readFileSync(record, "utf8"), "external");
     else assert.deepEqual(readFileSync(record), receipt);
-    assert.deepEqual(readdirSync(packRoot), ["my_pack"]);
+    assert.deepEqual(readdirSync(tmlRoot), ["Coast.tmod"]);
   });
 }
 
 test("a concurrent uninstall cannot remove a project being updated", async (t) => {
   const { mod, save, target } = setup(t);
-  assert.ok((await validate(mod)).ok);
+  await verified(mod);
   await install(mod, "install", { save });
   const updating = install(mod, "install", { save });
   const results = await Promise.allSettled([
@@ -214,7 +298,7 @@ function registered(t) {
   };
   registerInstall(pi);
   registerLint(pi);
-  const invoke = async (tool, modDir = "your_mods/my_pack", action) => {
+  const invoke = async (tool, modDir = "your_mods/coast", action) => {
     const out = await tools
       .get(tool)
       .execute("test", { modDir, action }, undefined, undefined, {
@@ -230,26 +314,21 @@ function registered(t) {
   };
 }
 
-test("validate and install the resource pack through the registered tools", async (t) => {
+test("a conflicting panel path cannot redirect an install or uninstall", async (t) => {
   const s = registered(t);
-  assertPass(await s.validate());
   assertPass(await s.install());
-  assert.deepEqual(readFileSync(s.target), readFileSync(s.file));
-  const record = join(s.mod, ".pi-mod.json");
-  const receipt = readFileSync(record);
-  writeFileSync(s.file, "{");
-  assertFail(await s.validate());
-  const failed = await s.install();
-  assertFail(failed);
-  assert.match(failed.content, /NEXT: .*validate_mod/);
-  assert.deepEqual(readFileSync(record), receipt);
-  assertPass(await s.uninstall());
+  const original = readFileSync(s.target);
+  const modInstallDir = join(s.save, "ResourcePacks");
+  writeFileSync(s.state, JSON.stringify({ ...s.paths, modInstallDir }));
+  assertFail(await s.install());
   assertFail(await s.uninstall());
+  assert.deepEqual(readFileSync(s.target), original);
+  assert(!existsSync(modInstallDir));
 });
 
-test("an invalid action cannot uninstall a registered pack", async (t) => {
+test("an invalid action cannot uninstall a registered mod", async (t) => {
   const s = registered(t);
-  assertPass(await s.validate());
+  await verified(s.mod);
   assertPass(await s.install());
   await assert.rejects(s.install(undefined, "remove"), /INVALID_ACTION/);
   assert.ok(existsSync(s.target));
@@ -257,7 +336,7 @@ test("an invalid action cannot uninstall a registered pack", async (t) => {
 
 test("an unrecorded game returns NO_TARGET and creates no installation", async (t) => {
   const s = registered(t);
-  assertPass(await s.validate());
+  await verified(s.mod);
   rmSync(join(s.cwd, ".gamer-agent.local.json"));
   const result = await s.install();
   assertFail(result);
@@ -276,11 +355,11 @@ test("reject symlinked artifacts and destinations without writing through them",
     for (const path of ["your_mods/missing", outside, "", link, null, 1])
       await assert.rejects(tool(path), /PROJECT|LINK/);
   }
-  assertPass(await s.validate());
-  mkdirSync(s.save);
-  symlinkSync(outside, s.packRoot, "junction");
+  await verified(s.mod);
+  mkdirSync(join(s.save, "tModLoader"), { recursive: true });
+  symlinkSync(outside, s.tmlRoot, "junction");
   assertFail(await s.install());
-  symlinkSync(outside, join(s.mod, "pack", "escape"), "junction");
+  symlinkSync(outside, join(s.src, "escape"), "junction");
   assertFail(await s.validate());
   assert.deepEqual(readdirSync(outside), []);
 });
@@ -292,26 +371,25 @@ for (const action of ["install", "uninstall"]) {
   for (const fault of ["cleanup", "restore", "occupied"]) {
     test(`${action} reports ${fault} failure and preserves the previous copy`, async (t) => {
       const s = registered(t);
-      assertPass(await s.validate());
+      await verified(s.mod);
       assertPass(await s.install());
       const record = join(s.mod, ".pi-mod.json");
       const previous = readFileSync(s.target, "utf8");
       const receipt = readFileSync(record);
-      const dir = join(s.packRoot, "my_pack");
-      writeFileSync(s.file, previous + " ");
-      assertPass(await s.validate());
+      const dir = s.target;
+      const updated = s.build("2");
+      await verified(s.mod);
       const { renameSync: rename, rmSync: remove } = fs;
       const deny = () => {
         throw Object.assign(Error("access denied"), { code: "EACCES" });
       };
       const failReceipt = () => {
         if (fault === "occupied") {
-          mkdirSync(dir, { recursive: true });
           writeFileSync(s.target, "external");
         }
         deny();
       };
-      const backupPrefix = join(s.packRoot, ".previous-");
+      const backupPrefix = join(s.tmlRoot, ".previous-");
       const mocks = [
         t.mock.method(fs, "rmSync", (path, opts) => {
           if (fault === "cleanup" && path.startsWith(backupPrefix)) deny();
@@ -332,23 +410,29 @@ for (const action of ["install", "uninstall"]) {
         for (const m of mocks) m.mock.restore();
         syncBuiltinESMExports();
       }
-      const backup = readdirSync(s.packRoot).find((f) =>
+      const backup = readdirSync(s.tmlRoot).find((f) =>
         f.startsWith(".previous-"),
       );
       assert.ok(backup);
-      const path = join(s.packRoot, backup);
-      assert.equal(readFileSync(join(path, "pack.json"), "utf8"), previous);
+      const path = join(s.tmlRoot, backup);
+      assert.equal(readFileSync(path, "utf8"), previous);
       assert.ok(result.content.includes(path));
       assert.equal(result.details.ok, false);
       if (fault === "cleanup") {
         assert.match(result.content, /^PARTIAL:.*\nNEXT:/);
-        assert.match(result.content, /NEXT: Check write access.*reported path.*before cleanup/);
+        assert.match(
+          result.content,
+          /NEXT: Check write access.*reported path.*before cleanup/,
+        );
         assert.equal(result.details.reason, action.toUpperCase() + "_CLEANUP");
         assert.equal(result.details.installed, action === "install");
         assert.equal(existsSync(record), action === "install");
         assert.equal(existsSync(s.target), action === "install");
         if (action === "install") {
-          assert.equal(readFileSync(s.target, "utf8"), previous + " ");
+          assert.equal(
+            readFileSync(s.target, "utf8"),
+            readFileSync(updated, "utf8"),
+          );
           assert.notDeepEqual(readFileSync(record), receipt);
         }
       } else {
@@ -368,53 +452,29 @@ for (const fault of [
   "receipt collision",
   "stage reused",
   "receipt reused",
-  "stage extra",
-  "nested junction",
 ]) {
   test(`rollback preserves unrelated files after ${fault}`, async (t) => {
     const s = registered(t);
-    assertPass(await s.validate());
-    const { writeFileSync: write, mkdirSync: mkdir } = fs;
+    await verified(s.mod);
+
+    const { writeFileSync: write, copyFileSync: copy } = fs;
     let external;
     const mocks = [
-      t.mock.method(fs, "mkdirSync", (path, opts) => {
+      t.mock.method(fs, "copyFileSync", (from, path, flags) => {
         if (
           fault === "stage collision" &&
-          path.startsWith(join(s.packRoot, ".stage-")) &&
-          !external
+          path.startsWith(join(s.tmlRoot, ".stage-"))
         ) {
-          mkdir(path);
-          external = join(path, "foreign");
-          write(external, "external");
+          external = path;
+          write(path, "external");
         }
-        return mkdir(path, opts);
+        return copy(from, path, flags);
       }),
       t.mock.method(fs, "writeFileSync", (path, data, opts) => {
         if (path.startsWith(join(s.mod, ".pi-mod.json."))) {
           if (fault === "receipt collision") {
             external = path;
             write(path, "external");
-          }
-          if (fault === "nested junction") {
-            const content = join(
-              s.packRoot,
-              readdirSync(s.packRoot).find((f) => f.startsWith(".stage-")),
-              "Content",
-            );
-            const outside = join(s.cwd, "moved");
-            fs.renameSync(content, outside);
-            fs.symlinkSync(outside, content, "junction");
-            external = join(outside, "Localization", "en-US.json");
-            throw Error("injected");
-          }
-          if (fault === "stage extra") {
-            external = join(
-              s.packRoot,
-              readdirSync(s.packRoot).find((f) => f.startsWith(".stage-")),
-              "foreign",
-            );
-            write(external, "external");
-            throw Error("injected");
           }
         }
         return write(path, data, opts);
@@ -428,11 +488,11 @@ for (const fault of [
         );
         if (fault === "stage reused") {
           const stage = join(
-            s.packRoot,
+            s.tmlRoot,
             ".stage-" + name.slice(".pi-mod.json.".length),
           );
-          mkdir(stage);
-          external = join(stage, "foreign");
+
+          external = stage;
         } else if (fault === "receipt reused") {
           external = join(s.mod, name);
           fs.renameSync(external, external + ".moved");
@@ -448,36 +508,29 @@ for (const fault of [
       syncBuiltinESMExports();
     }
     assert.ok(external);
-    assert.equal(
-      readFileSync(external, "utf8"),
-      fault === "nested junction"
-        ? readFileSync(
-            join(s.mod, "pack/Content/Localization/en-US.json"),
-            "utf8",
-          )
-        : "external",
-    );
+
+    assert.equal(readFileSync(external, "utf8"), "external");
     assert.ok(!existsSync(join(s.mod, ".pi-mod.json")));
   });
 }
 
 test("workspace aliases share the installation lock", async (t) => {
   const s = registered(t);
-  assertPass(await s.validate());
+  await verified(s.mod);
   assertPass(await s.install());
   const alias = mkdtempSync(join(tmpdir(), "workspace-alias-"));
   t.after(() => rmSync(alias, { recursive: true, force: true }));
   symlinkSync(s.cwd, join(alias, "workspace"), "junction");
   const updating = s.install();
   const result = await install(
-    join(alias, "workspace", "your_mods", "my_pack"),
+    join(alias, "workspace", "your_mods", "coast"),
     "uninstall",
     { save: s.save },
   ).catch((e) => String(e));
   const updated = await updating;
   assert.match(String(result), /in progress/);
   assertPass(updated);
-  assert.match(updated.content, /did not change which mods or resource packs the player enabled/);
+  assert.match(updated.content, /did not change which mods the player enabled/);
 });
 
 test(
@@ -487,8 +540,8 @@ test(
   },
   async (t) => {
     const s = setup(t);
-    const alias = join(s.cwd, "your_mods", "MY_PACK");
-    assert((await validate(s.mod)).ok);
+    const alias = join(s.cwd, "your_mods", "COAST");
+    await verified(s.mod);
     assert((await install(s.mod, "install", { save: s.save })).ok);
     assert((await install(alias, "uninstall", { save: s.save })).ok);
     assert(!existsSync(s.target));
@@ -505,14 +558,12 @@ test(
   async (t) => {
     const s = setup(t);
     const receipt = join(s.mod, ".pi-mod.json");
-    assert((await validate(s.mod)).ok);
+    await verified(s.mod);
     assert((await install(s.mod, "install", { save: s.save })).ok);
     const original = JSON.parse(readFileSync(receipt, "utf8"));
     const legacy = {
       ...original,
-      project: "MY_PACK",
-      name: "MY_PACK",
-      installedDir: "MY_PACK",
+      project: "COAST",
     };
     writeFileSync(receipt, JSON.stringify(legacy));
     assert((await install(s.mod, "install", { save: s.save })).ok);
@@ -541,49 +592,10 @@ test(
 
 test("registered install explains a duplicate internal name under a different filename", async (t) => {
   const s = registered(t);
-  const mod = join(s.cwd, "your_mods", "coast");
-  const src = join(mod, "src", "Coast");
-  const tmlRoot = join(s.save, "tModLoader", "Mods");
-  const tmlAssembly = join(s.cwd, "tModLoader.dll");
-  const id = randomUUID();
-  const validation = join(mod, "obj", "validation");
-  const output = join(validation, id, "save", "Mods");
-  const artifact = join(output, "Coast.tmod");
-  for (const dir of [src, tmlRoot, output]) mkdirSync(dir, { recursive: true });
-  writeFileSync(tmlAssembly, "loader");
-  writeFileSync(join(src, "build.txt"), "version = 1.0");
-  writeFileSync(
-    join(s.cwd, ".gamer-agent.local.json"),
-    JSON.stringify({ tmlDir: s.cwd, tmlRoot, tmlAssembly }),
-  );
 
-  // Header-only fixture for readTmod. No compiler or game process.
-  const body = Buffer.from("\x05Coast");
-  const size = Buffer.alloc(4);
-  size.writeUInt32LE(body.length);
-  const bytes = Buffer.concat([
-    Buffer.from("TMOD\x051.0.0"),
-    createHash("sha1").update(body).digest(),
-    Buffer.alloc(256),
-    size,
-    body,
-  ]);
-  writeFileSync(artifact, bytes);
-  writeFileSync(
-    join(validation, "current.json"),
-    JSON.stringify({
-      ok: true,
-      id,
-      kind: "tml",
-      name: "Coast",
-      mod,
-      artifact,
-      tmlDir: s.cwd,
-      loaderHash: sha(tmlAssembly),
-      artifactHash: sha(artifact),
-      inputHash: treeHash(src),
-    }),
-  );
+  const { mod, tmlRoot } = s;
+  mkdirSync(tmlRoot, { recursive: true });
+  const bytes = readFileSync(s.file);
   const other = join(tmlRoot, "Sunset.tmod");
   writeFileSync(other, bytes);
   const result = await s.install("your_mods/coast");

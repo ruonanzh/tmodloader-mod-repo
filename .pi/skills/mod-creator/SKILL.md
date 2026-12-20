@@ -1,6 +1,6 @@
 ---
 name: mod-creator
-description: "Use to investigate Terraria mechanics, design a resource pack, write C# gameplay mods or revise a bound project."
+description: "Use to investigate tModLoader mechanics, write C# gameplay mods or revise a bound project."
 ---
 
 # Make a mod
@@ -16,13 +16,13 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 
 1. Read [the documentation index](../../../docs/INDEX.md) and open the entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
 2. For a research-only question, use the lookup steps below. Answer in the player's language and stop without creating a project. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
-3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. Follow `setup-workspace` first. Use `pack` for a vanilla resource pack or `tml` for a gameplay mod. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
+3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
    If a bug prevents the confirmed design from working, proceed directly to implementation in the bound project. Validate the fix. Test the fix. Skip the maintainer directory `scripts/` during mod sessions.
 5. Show the proposal. End the turn. Before confirmation, the proposal page is the only authored deliverable. For art proposals only, make disposable proposal images locally under the bound project's `.preview/`. Use extracted originals and offline tools for those images.
 
-   Until confirmation, prohibit paid generation, implementation, writes to `pack/` or `src/`, and installation. If the player changes the request, update the same page. Wait for confirmation of the revised design. Ask about the design alone. Never include installation in that question. Never write another project.
+   Until confirmation, prohibit paid generation, implementation, writes to `src/`, and installation. If the player changes the request, update the same page. Wait for confirmation of the revised design. Ask about the design alone. Never include installation in that question. Never write another project.
 
 ## Look up an open question
 
@@ -39,7 +39,7 @@ For a Void Bag question, distinguish closing the storage window from toggling th
 3. For a known type, use `inspect_game_api` with `source=vanilla` for Terraria or `source=tml` for tModLoader. Check the relevant build and method.
 4. If ownership or behavior remains unclear, use `inspect_game_code` to find callers and read the relevant method. Record the build and relevant paths.
 
-For example, investigate how Terraria checks a replacement texture.
+Use vanilla textures as references. Check the tModLoader drawing code before choosing a frame layout.
 
 | Question | Tool and arguments |
 |---|---|
@@ -47,19 +47,19 @@ For example, investigate how Terraria checks a replacement texture.
 | How does the game check its size? | `inspect_game_api` with `{"source":"vanilla","action":"decompile","target":"Terraria.GameContent.VanillaContentValidator"}` |
 | Which code assigns the validator? | `inspect_game_code` with `{"source":"vanilla","action":"search","target":"VanillaContentValidator"}` |
 | Which previews belong together? | Use `find_game_asset` with `action=preview` and the returned IDs. |
-| Which file should the pack use? | Check the source, path, dimensions and case before extraction. |
+| Which texture should the mod reference? | Check the source, path, dimensions and case before extraction. |
 
-Distinguish vanilla results from Workshop results. A preview can be enlarged. Use the original dimensions for the replacement. Check the exact `tableKey` and `caseMismatch` before claiming the game enforces a size. A matching filename alone cannot establish a table entry.
+Distinguish vanilla results from Workshop results. A preview can be enlarged. Check the original dimensions before reusing a texture. Check the exact `tableKey` and `caseMismatch` before claiming the game enforces a size. A matching filename alone cannot establish a table entry.
 
 ## Implement the confirmed proposal
 
-1. Adapt the closest example from `reference/example_mod/`. For a resource pack, use `resource_pack` and write `pack/pack.json` and changed files under `pack/Content/`. For a gameplay mod, use `clay_recipe` and write `build.txt` and real C# under `src/<InternalName>/`.
+1. Adapt `reference/example_mod/clay_recipe/`. Write `build.txt` and C# under `src/<InternalName>/`.
 2. Implement in the bound mod directory. Copy shared arrays or nested resources before changing them for one owner. For persisted changes, trace the save and load paths. Preserve existing save IDs when extending a mod. Keep the internal name stable when changing the display name.
 3. Run `validate_mod` on the mod directory. Fix reported issues and repeat until it passes. A skipped build is incomplete.
 
 ## Test before delivery
 
-For vanilla packs, verify the affected client. Never start tModLoader to test a vanilla pack. Check the active language or asset, an unaffected case and restoration after disabling the pack.
+Test in tModLoader. Use disposable test worlds and characters. Never copy player saves from Terraria. Check the changed behavior, an unaffected case and restoration after disabling the mod.
 
 1. For tModLoader, immediately after validation follow the [runner instructions](../../../tools/headless-test/README.md). Keep all probes and test data outside the delivery tree.
 2. Exercise the game action the player would use. Check loading, the changed behavior, and an unaffected case.

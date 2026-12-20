@@ -108,7 +108,7 @@ for (const action of ["recolor", "animate"]) {
 
 test("an existing card stays intact and a packaged PNG keeps its card outside the package", async (t) => {
   const { cwd, file, reference, call, bytes } = await fixture(t, "process");
-  const target = "your_mods/Star/pack/Content/Images/Item_75.png";
+  const target = "your_mods/Star/src/Star/Items/Item_75.png";
   const previous = file("Item_75.modpage.html");
   writeFileSync(join(cwd, previous), "prior card");
   const params = {
@@ -124,7 +124,7 @@ test("an existing card stays intact and a packaged PNG keeps its card outside th
   assert.equal(bytes(previous).toString(), "prior card");
   assert.match(result.card, /\.preview\/Item_75_[\da-f-]{36}\.modpage\.html$/);
   assert.deepEqual(
-    readdirSync(join(cwd, "your_mods/Star/pack/Content/Images")),
+    readdirSync(join(cwd, "your_mods/Star/src/Star/Items")),
     ["Item_75.png"],
   );
 });

@@ -1,6 +1,6 @@
 ---
 name: mod-page
-description: 'Use for mod designs, comparisons, mechanic explanations, and finished-mod summaries. Creates one HTML page with choices, comments, and pack or recipe previews.'
+description: 'Use for mod designs, comparisons, mechanic explanations, and finished-mod summaries. Creates one HTML page with choices, comments, and item or recipe previews.'
 ---
 
 # Make a mod page
@@ -17,7 +17,7 @@ Do not mix these states on one page. Label a proposal as not implemented. Label 
 
 ## When to use a page
 
-Create a proposal page for each new pack or gameplay change. Use it for a comparison or an explanation longer than a short paragraph.
+Create a proposal page for each new tModLoader mod or gameplay change. Use it for a comparison or an explanation longer than a short paragraph.
 
 Do not use a page for a one-sentence answer. Do not use it as proof of compilation, installation, loading, or gameplay.
 

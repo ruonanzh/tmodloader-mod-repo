@@ -55,7 +55,7 @@ For simple effects, animate a single approved icon.
 For distinct poses, use [sprite sheets](../2d-sheet/SKILL.md).
 
 For a new vertical item animation, add two transparent pixel rows after each frame.
-For a Resource Pack, preserve the original layout and playback.
+For a reused texture, verify the layout and playback in tModLoader.
 
 Use `process_2d_asset` to animate one approved PNG offline.
 

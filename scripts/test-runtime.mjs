@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 test("direct builds require matching .NET runtime, vanilla has no tML dependency", () => {
-  assert.equal(assess("pack", true, false, [8], [8]).ok, true);
+  assert.equal(assess("code", true, false, [8], [8]).ok, true);
   assert.equal(assess("tml", true, true, [9], [9]).ok, false);
   assert.equal(assess("tml", true, true, [8], [9]).ok, true);
   assert.equal(assess("tml", true, true, [8], []).ok, false);
@@ -47,12 +47,12 @@ test("only missing prerequisites produce installation instructions", () => {
   assert.match(runtime.text, /\.NET 8 runtime/);
   assert.doesNotMatch(runtime.text, /1281930/);
   assert.doesNotMatch(
-    assess("pack", true, false, [8], [9], true).text,
+    assess("code", true, false, [8], [9], true).text,
     /NEXT:/,
   );
 });
 
-for (const target of ["pack", "tml", "code"]) {
+for (const target of ["tml", "code"]) {
   test("setup guidance retains target=" + target, () => {
     const { text } = assess(target, false, false, [], [], true);
     assert.match(text, /^FAIL:.*\nNEXT:/);
@@ -77,7 +77,7 @@ test("all targets check .NET before reporting stale game paths", async (t) => {
     paths(cwd, "set", { gameDir: cwd, tmlDir: cwd }, { steamRoots: [] }).ok,
   );
   const ready = async () => ({ path: "dotnet", rt: [8], sdk: [9] });
-  for (const target of ["pack", "code", "tml"]) {
+  for (const target of ["code", "tml"]) {
     assert((await runtime(cwd, target, false, ready)).ok);
     for (const [rt, sdk, reason] of [
       [[], [9], ".NET 8 runtime"],
@@ -91,10 +91,10 @@ test("all targets check .NET before reporting stale game paths", async (t) => {
       }
     }
   }
-  savePaths(cwd, { packRoot: join(cwd, "stale") });
+  savePaths(cwd, { tmlRoot: join(cwd, "stale") });
   const expected = paths(cwd, "check");
   assert(!expected.ok);
-  for (const target of ["pack", "code", "tml"]) {
+  for (const target of ["code", "tml"]) {
     const missing = async () => ({ path: "dotnet", rt: [], sdk: [] });
     assert.match(
       (await runtime(cwd, target, false, missing)).text,
@@ -119,9 +119,8 @@ test("all targets require Terraria and only tml requires the loader", async (t) 
   writeFileSync(game, "");
   assert(paths(cwd, "set", { gameDir: cwd }, { steamRoots: [] }).ok);
   for (const guide of [false, true]) {
-    for (const target of ["pack", "code"])
-      assert((await runtime(cwd, target, guide, ready)).ok);
-    const missing = await runtime(cwd, "tml", guide, ready);
+    assert((await runtime(cwd, "code", guide, ready)).ok);
+    const missing = await runtime(cwd, "tml", guide, ready, []);
     assert(!missing.ok);
     assert.match(missing.text, /"missing":\["tModLoader"\]/);
   }
@@ -131,7 +130,7 @@ test("all targets require Terraria and only tml requires the loader", async (t) 
   rmSync(game);
   const expected = paths(cwd, "check");
   assert(!expected.ok);
-  for (const target of ["pack", "code", "tml"]) {
+  for (const target of ["code", "tml"]) {
     assert.deepEqual(await runtime(cwd, target, false, ready), expected);
     assert.equal(readPaths(cwd).runtime.ready, false);
   }

@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { tmodBytes } from "./fixtures/tmod.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
@@ -80,15 +82,18 @@ test("timeout stops only owned child and waits for close", async () => {
 
 import {
   cpSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { validate, verified } from "../.pi/lib/mod-artifacts.ts";
+import { sha, treeHash, validate, verified } from "../.pi/lib/mod-artifacts.ts";
 
 test("isolated loader protects the user PATH and sets the macOS native library path", (t) => {
   const root = mkdtempSync(join(tmpdir(), "loader environment "));
@@ -113,26 +118,63 @@ test("isolated loader protects the user PATH and sets the macOS native library p
     isolated.env.DYLD_LIBRARY_PATH,
     process.platform === "darwin" ? join(isolated.cwd, libraries) : undefined,
   );
+  if (process.platform === "darwin") {
+    const target = join(tmlDir, libraries, "libSDL2-2.0.0.dylib");
+    const alias = join(tmlDir, libraries, "libSDL2.dylib");
+    writeFileSync(target, "SDL");
+    symlinkSync(target, alias);
+    const copy = prepare(tmlDir, join(root, "alias"));
+    const staged = join(copy.cwd, libraries, "libSDL2.dylib");
+    assert(lstatSync(staged).isFile());
+    assert.equal(readFileSync(staged, "utf8"), "SDL");
+    assert(lstatSync(alias).isSymbolicLink());
+    rmSync(alias);
+    symlinkSync(join(tmlDir, "tModLoader.dll"), alias);
+    assert.throws(() => prepare(tmlDir, join(root, "outside")), /Loader link/);
+    rmSync(alias);
+    symlinkSync(target, join(tmlDir, libraries, "other.dylib"));
+    assert.throws(() => prepare(tmlDir, join(root, "other")), /Loader link/);
+  }
 });
 
 test("the host and the headless runner can use aliases of the same workspace", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "runner alias "));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const dir = join(cwd, "your_mods", "probe");
-  const exe = join(cwd, "Terraria.exe");
-  writeFileSync(exe, "fixture");
+  const tmlDir = process.env.TML_DIAGNOSTIC_DIR || cwd;
+  const tmlAssembly = join(tmlDir, "tModLoader.dll");
+  if (!process.env.TML_DIAGNOSTIC_DIR) writeFileSync(tmlAssembly, "fixture");
   writeFileSync(
     join(cwd, ".gamer-agent.local.json"),
-    JSON.stringify({ gameAssembly: exe }),
+    JSON.stringify({ tmlDir, tmlAssembly }),
   );
-  cpSync("reference/example_mod/resource_pack", dir, { recursive: true });
+  cpSync("reference/example_mod/clay_recipe", dir, { recursive: true });
   let alias = realpathSync.native(dir);
   if (alias === dir && process.platform === "win32")
     alias = join(cwd, "your_mods", "PROBE");
-  assert.equal((await validate(dir)).ok, true);
-  assert.equal((await verified(alias)).name, "probe");
-  assert.equal((await validate(alias)).ok, true);
-  assert.equal((await verified(dir)).name, "probe");
-  writeFileSync(join(dir, "pack", "pack.json"), "{}");
+  const name = "EarthToClay";
+  if (process.env.TML_DIAGNOSTIC_DIR) {
+    for (const [input, output] of [[dir, alias], [alias, dir]]) {
+      const result = await validate(input);
+      assert(result.ok, result.text);
+      assert.equal((await verified(output)).name, name);
+    }
+  } else {
+    const mod = realpathSync.native(dir);
+    const validation = join(mod, "obj", "validation");
+    const id = randomUUID();
+    const mods = join(validation, id, "save", "Mods");
+    const artifact = join(mods, name + ".tmod");
+    mkdirSync(mods, { recursive: true });
+    writeFileSync(artifact, tmodBytes(name));
+    writeFileSync(join(validation, "current.json"), JSON.stringify({
+      ok: true, mod, id, kind: "tml", name, tmlDir, artifact,
+      loaderHash: sha(tmlAssembly), artifactHash: sha(artifact),
+      inputHash: treeHash(join(mod, "src", name)),
+    }));
+    assert.equal((await verified(alias)).name, name);
+    assert.equal((await verified(dir)).name, name);
+  }
+  writeFileSync(join(dir, "src", name, "build.txt"), "version = 9.0");
   await assert.rejects(verified(alias), /changed input/);
 });

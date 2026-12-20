@@ -1,8 +1,11 @@
-# Terraria for pi-desktop
+# tModLoader for pi-desktop
 
-Open this workspace to design a vanilla resource pack or write a C# mod for tModLoader.
-Use the [examples](docs/INDEX.md) to compare the two layouts.
-The workspace panel may show Unknown because the two package types use different installation roots.
+Create C# gameplay mods for tModLoader. Install both Terraria and tModLoader.
+Terraria supplies the base assets. The installed tModLoader supplies the gameplay code and build tools.
+Use the [recipe example](reference/example_mod/clay_recipe/src/EarthToClay/) and the [knowledge index](docs/INDEX.md).
+Each project contains one source directory under `src/` and builds one `.tmod`.
+Installation targets the stable branch's `tModLoader/Mods/` directory. Enable the mod in tModLoader.
+Use the separate Terraria workspace for vanilla resource packs.
 
 Run `node scripts/run-tests.mjs` with Node 24 and Bun for offline checks.
 Run `node ../pi-desktop/node_modules/typescript/bin/tsc -p scripts/tsconfig.json` with the adjacent product dependencies.

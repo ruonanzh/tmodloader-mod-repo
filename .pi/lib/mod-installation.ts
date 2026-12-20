@@ -4,7 +4,6 @@ import {
   mkdirSync,
   constants,
   realpathSync,
-  rmdirSync,
   type Stats,
   readFileSync,
   writeFileSync,
@@ -14,13 +13,7 @@ import {
   readdirSync,
 } from "node:fs";
 import { readPaths, saveRoot } from "./game-paths.ts";
-import {
-  requirePlain,
-  sha,
-  treeHash,
-  verified,
-  project,
-} from "./mod-artifacts.ts";
+import { requirePlain, sha, verified, project } from "./mod-artifacts.ts";
 import { readTmod } from "./tml-build.ts";
 
 function child(root: string, name: string) {
@@ -39,7 +32,7 @@ interface InstallRecord {
   installedDir: string;
   hash: string;
   project: string;
-  kind: "pack" | "tml";
+  kind: "tml";
 }
 
 // Older Windows receipts used the caller's spelling, including short names.
@@ -63,7 +56,7 @@ function readRecord(path: string): InstallRecord | null {
       typeof record.name === "string" &&
       typeof record.installedDir === "string" &&
       typeof record.project === "string" &&
-      (record.kind === "pack" || record.kind === "tml") &&
+      record.kind === "tml" &&
       typeof record.hash === "string" &&
       /^[a-f0-9]{64}$/.test(record.hash)
     )
@@ -115,7 +108,7 @@ async function transact(
     receipt = join(mod, ".pi-mod.json");
   const source = requirePlain(mod)!;
   const prior = readRecord(receipt);
-  if (!paths.gameAssembly && !paths.tmlAssembly)
+  if (!paths.tmlAssembly)
     throw new InstallFailure(
       "NO_TARGET",
       "The recorded game directory is missing or invalid.",
@@ -128,49 +121,43 @@ async function transact(
       : undefined;
   if (!next && !prior) throw Error("No installation receipt");
   const kind = next?.kind ?? prior!.kind;
-  if (!["pack", "tml"].includes(kind) || (prior && prior.kind !== kind))
+  if (kind !== "tml" || requirePlain(join(mod, "pack")))
     throw Error("Package type changed");
-  const pack = kind === "pack",
-    save = options.save ?? saveRoot();
-  if (!pack && paths.tmlBranch && paths.tmlBranch !== "stable")
+  const save = options.save ?? saveRoot();
+  if (paths.tmlBranch !== "stable")
     throw Error(
       "Unverified installation root for tModLoader " + paths.tmlBranch,
     );
-  const root = pack ? paths.packRoot : paths.tmlRoot;
-  const expected = pack
-    ? join(save, "ResourcePacks")
-    : join(save, "tModLoader", "Mods");
-  if (!root || !isAbsolute(root) || root !== expected)
+  const root = paths.tmlRoot;
+  const expected = join(save, "tModLoader", "Mods");
+  if (
+    !root ||
+    !isAbsolute(root) ||
+    root !== expected ||
+    (paths.modInstallDir !== undefined && paths.modInstallDir !== root)
+  )
     throw new InstallFailure("NO_TARGET", "Recheck install root");
-  const assembly = pack ? paths.gameAssembly : paths.tmlAssembly;
-  if (!assembly || !requirePlain(assembly)?.isFile())
+  if (!requirePlain(paths.tmlAssembly)?.isFile())
     throw new InstallFailure("NO_TARGET", "Recheck game paths");
   requirePlain(save);
-  if (!pack) requirePlain(dirname(root));
+  requirePlain(dirname(root));
   requirePlain(root);
-  const digest = pack ? treeHash : sha;
   let old: string | undefined;
   if (prior) {
     if (
       !recordedProject(mod, prior.project) ||
-      (pack && prior.name !== prior.project) ||
-      prior.installedDir !== (pack ? prior.project : prior.name + ".tmod")
+      prior.installedDir !== prior.name + ".tmod"
     )
       throw Error("Receipt mismatch");
     old = child(root, prior.installedDir);
-    if (
-      digest(old) !== prior.hash ||
-      (!pack && readTmod(old).name !== prior.name)
-    )
+    if (sha(old) !== prior.hash || readTmod(old).name !== prior.name)
       throw Error("Installed copy changed");
   }
   const projectName = prior?.project ?? basename(mod);
-  const target = next
-    ? child(root, pack ? projectName : next.name + ".tmod")
-    : undefined;
+  const target = next ? child(root, next.name + ".tmod") : undefined;
   if (target && target !== old && requirePlain(target))
     throw Error("Install target occupied: " + target);
-  if (target && !pack && requirePlain(root)) {
+  if (target && requirePlain(root)) {
     for (const f of readdirSync(root).filter((f) => /\.tmod$/i.test(f))) {
       const other = child(root, f);
       if (
@@ -194,7 +181,6 @@ async function transact(
     owned.set(path, stat);
   }
   function matches(path: string, currentPath = path): boolean {
-    if (path !== stage && path !== tmp && !matches(dirname(path))) return false;
     const original = owned.get(path);
     const current = requirePlain(currentPath);
     return (
@@ -202,37 +188,18 @@ async function transact(
       !!current &&
       original.ino === current.ino &&
       original.dev === current.dev &&
-      (original.isDirectory() ||
-        (original.size === current.size &&
-          original.mtimeMs === current.mtimeMs))
+      current.isFile() &&
+      original.size === current.size &&
+      original.mtimeMs === current.mtimeMs
     );
-  }
-  function makeStageDirectory(path: string) {
-    if (owned.has(path)) {
-      if (!matches(path)) throw Error("Installed copy changed");
-      return;
-    }
-    if (path !== stage) makeStageDirectory(dirname(path));
-    mkdirSync(path);
-    remember(path);
   }
   let moved = false,
     placed = false;
   try {
     if (target) {
-      if (pack) {
-        makeStageDirectory(stage);
-        for (const f of next.list) {
-          const dest = join(stage, f);
-          makeStageDirectory(dirname(dest));
-          copyFileSync(join(next.root, f), dest, constants.COPYFILE_EXCL);
-          remember(dest);
-        }
-      } else {
-        copyFileSync(next.artifact, stage, constants.COPYFILE_EXCL);
-        remember(stage);
-      }
-      if (digest(stage) !== next.artifactHash)
+      copyFileSync(next.artifact, stage, constants.COPYFILE_EXCL);
+      remember(stage);
+      if (sha(stage) !== next.artifactHash)
         throw Error("Staged digest mismatch");
       writeFileSync(
         tmp,
@@ -240,7 +207,7 @@ async function transact(
           {
             project: projectName,
             kind,
-            name: pack ? projectName : next.name,
+            name: next.name,
             installedDir: basename(target),
             hash: next.artifactHash,
           },
@@ -268,7 +235,7 @@ async function transact(
       JSON.stringify(readRecord(receipt)) !== JSON.stringify(prior)
     )
       throw Error("Receipt mismatch");
-    if (moved && digest(backup) !== prior!.hash)
+    if (moved && sha(backup) !== prior!.hash)
       throw Error("Installed copy changed");
     if (target && !matches(tmp)) throw Error("Receipt mismatch");
     if (target) renameSync(tmp, receipt);
@@ -280,7 +247,7 @@ async function transact(
         if (
           requirePlain(stage) ||
           !matches(stage, target) ||
-          digest(target) !== next.artifactHash
+          sha(target) !== next.artifactHash
         )
           throw Error("Installed copy changed");
         renameSync(target, stage);
@@ -304,11 +271,10 @@ async function transact(
       };
     } finally {
       // A secondary cleanup error must not hide the recovery path.
-      for (const [path, original] of [...owned].reverse()) {
+      for (const path of owned.keys()) {
         try {
           if (!matches(path)) continue;
-          if (original.isDirectory()) rmdirSync(path);
-          else rmSync(path);
+          rmSync(path);
         } catch {
           // Keep the original transaction error.
         }
@@ -318,7 +284,7 @@ async function transact(
   }
   if (moved) {
     try {
-      rmSync(backup, { recursive: true, force: true });
+      rmSync(backup, { force: true });
     } catch {
       return {
         ok: false,
@@ -338,6 +304,6 @@ async function transact(
     text:
       "PASS: " +
       (target ? "Installed " + target : "Removed " + old) +
-      ". The tool did not change which mods or resource packs the player enabled.",
+      ". The tool did not change which mods the player enabled.",
   };
 }

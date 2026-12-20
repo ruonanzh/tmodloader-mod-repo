@@ -26,7 +26,7 @@ export interface Paths {
   tmlBuild?: string;
   tmlAssembly?: string;
   tmlWorkshopDir?: string;
-  packRoot?: string;
+  modInstallDir?: string;
   tmlRoot?: string;
   runtime?: unknown;
 }
@@ -41,11 +41,17 @@ export function readPaths(cwd: string): Paths {
       if (typeof value === "string" && value.trim())
         state[key] = expandHome(value);
     }
+    const loader = inspect(state.tmlDir, "1281930");
     if (
-      state.tmlDir &&
-      state.tmlAssembly &&
-      inspect(state.tmlDir, "1281930")?.assembly !== state.tmlAssembly
+      (state.tmlAssembly || state.tmlRoot || state.modInstallDir) &&
+      (!state.tmlAssembly ||
+        loader?.assembly !== state.tmlAssembly ||
+        (state.tmlVersion !== undefined &&
+          (loader.version?.split("|")[0] !== state.tmlVersion ||
+            loader.version?.split("|")[2] !== state.tmlBranch)))
     ) {
+      delete state.tmlRoot;
+      delete state.modInstallDir;
       delete state.tmlAssembly;
       delete state.tmlVersion;
       delete state.tmlBranch;
@@ -55,10 +61,10 @@ export function readPaths(cwd: string): Paths {
     }
     // The desktop path picker only updates gameDir. Discard stale derived values on read.
     if (
-      state.gameDir &&
       state.gameAssembly &&
       inspect(state.gameDir, "105600")?.assembly !== state.gameAssembly
     ) {
+      delete state.modInstallDir;
       delete state.gameAssembly;
       delete state.gameVersion;
       delete state.gameBuild;
@@ -281,27 +287,29 @@ export function paths(
         ".\nNEXT: Follow the setup-workspace skill to check the installation.",
     };
   const save = options.save ?? saveRoot();
+  const tmlBranch = b?.version?.split("|")[2];
+  const tmlRoot = b ? join(save, "tModLoader", "Mods") : undefined;
   const next: Paths = {
     gameDir: a.dir,
     gameBuild: a.build,
     gameVersion: a.version,
     gameAssembly: a.assembly,
     workshopDir: a.workshop,
-    packRoot: join(save, "ResourcePacks"),
+    modInstallDir: tmlBranch === "stable" ? tmlRoot : undefined,
     tmlDir: b?.dir,
     tmlBuild: b?.build ?? b?.version?.split("|")[0],
     tmlVersion: b?.version?.split("|")[0],
-    tmlBranch: b?.version?.split("|")[2],
+    tmlBranch,
     tmlAssembly: b?.assembly,
     tmlWorkshopDir: b?.workshop,
-    tmlRoot: join(save, "tModLoader", "Mods"),
+    tmlRoot,
     runtime: old.runtime,
   };
   if (!isDir(a.workshop))
     warnings.push(
       "Terraria Workshop directory unavailable. Subscription status unknown.",
     );
-  if (!b) warnings.push("tModLoader unavailable. Vanilla packs are supported.");
+  if (!b) warnings.push("tModLoader unavailable. Builds require tModLoader.");
   else if (!isDir(b.workshop))
     warnings.push(
       "tModLoader Workshop directory unavailable. Subscription status unknown.",

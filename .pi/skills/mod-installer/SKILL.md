@@ -13,7 +13,7 @@ Start this procedure only when the player asks to install the mod in their game.
 
 If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
 
-Replace the placeholder with the actual directory name. Check the installed pack manifest or compiled package at the reported path. Report the actual location. If another package owns the target, preserve it. Agree on a new identity and rebuild.
+Replace the placeholder with the actual directory name. Check the installed .tmod file and its internal name at the reported path. Report the actual location. If another package owns the target, preserve it. Agree on a new identity and rebuild.
 
 ## 2. Uninstall
 
@@ -23,19 +23,19 @@ If the tool reports changed or unrecorded files, tell the player which copy need
 
 ## 3. Restart
 
-For vanilla, open Workshop and enable the pack in Resource Packs. Check the selected language and pack order. For tModLoader, enable the mod in Manage Mods and reload. Leave unrelated packages unchanged.
+Open tModLoader. Enable the mod in Manage Mods and reload. Leave unrelated packages unchanged.
 
 ## 4. Check the log
 
 When checking a new tModLoader installation, read the current launch log if available. Identify the internal mod name and check for loading errors. A mod count alone cannot identify the installed project.
 
-For vanilla, check the enabled pack and the affected menu or asset. Distinguish copying files, enabling the package and observing the change.
+Distinguish installing a file, enabling a mod and observing the change in tModLoader.
 
 ## 5. Check capability behavior
 
 Ask the player to check the requested effect and an unaffected case. For example, compare the recipe with seven Dirt Blocks and with one fewer.
 
-After removal, use a fresh run to check the original behavior. For a language pack, compare the targeted label and one unchanged menu item.
+After removal, use a fresh run to check the original behavior. For a text change, compare the targeted label and one unchanged label.
 
 Say whether each result came from visible play or a headless run. See [failure checks](../../../docs/traps.md) if the result differs.
 

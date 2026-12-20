@@ -57,8 +57,9 @@ for (const mode of ["same", "split", "vanilla"])
     assert.equal(p.gameVersion, "1.4.6.2");
     if (tml) assert.equal(p.tmlBranch, "stable");
     assert.equal(p.tmlDir, tml);
-    assert.equal(p.modInstallDir, undefined);
-    assert.equal(p.packRoot, join(opts.save, "ResourcePacks"));
+    assert.equal(p.modInstallDir, tml ? join(opts.save, "tModLoader", "Mods") : undefined);
+    assert.equal(p.tmlRoot, p.modInstallDir);
+    assert.equal(p.packRoot, undefined);
     assert.ok(!existsSync(opts.save));
     const before = readFileSync(state);
     assert.equal(paths(cwd, "check", {}, opts).ok, true);
@@ -82,6 +83,24 @@ function fixture(t) {
   const opts = { steamRoots: [root], save: root };
   return { root, game, state, opts };
 }
+test("only stable tModLoader publishes the install directory", (t) => {
+  const f = fixture(t);
+  const dll = join(f.game, "tModLoader.dll");
+  for (const branch of ["stable", "preview", "stable"]) {
+    writeFileSync(dll, "ProductVersion\0" + "1.4|test|" + branch + "\0", "utf16le");
+    assert.equal(readPaths(f.root).modInstallDir, undefined);
+    assert(paths(f.root, "set", { tmlDir: f.game }, f.opts).ok);
+    const state = JSON.parse(readFileSync(f.state));
+    assert.equal(state.tmlBranch, branch);
+    assert.equal(state.modInstallDir, branch === "stable" ? state.tmlRoot : undefined);
+  }
+  rmSync(dll);
+  assert.equal(readPaths(f.root).modInstallDir, undefined);
+  assert(paths(f.root, "auto", {}, f.opts).ok);
+  const state = JSON.parse(readFileSync(f.state));
+  for (const key of ["tmlDir", "tmlRoot", "tmlAssembly", "modInstallDir", "tmlBranch"])
+    assert.equal(state[key], undefined);
+});
 test("blank inputs never check remembered paths or record fallback directories", (t) => {
   const f = fixture(t);
   const cached = JSON.stringify({ gameDir: f.game });

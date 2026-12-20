@@ -14,7 +14,7 @@ Reuse a recorded path when available. If the location is unknown, try automatic 
 | Item | Default |
 |---|---|
 | Game directory | Run `try_set_game_dir` with no arguments. It scans the Steam libraries. |
-| Runtime | Run `check_runtime` after `check_game_paths` returns PASS. Choose `pack` for vanilla, `tml` for builds or `code` for inspection. |
+| Runtime | Run `check_runtime` after `check_game_paths` returns PASS. Choose `tml` for builds or `code` for inspection. A path check can pass with Terraria alone. A build requires both Terraria and tModLoader. |
 
 ## 2. Steps
 
@@ -27,7 +27,7 @@ Reuse successful checks only for the same workspace and target in the current se
 3. If the path check fails, stop. For a missing or stale path, repeat discovery and then run `check_game_paths` again. If discovery cannot find the installation, ask for the missing path. Do not continue until the check returns PASS.
 4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. For missing prerequisites, run `install_runtime` with the same target. It provides guidance only. Recommend only components in the missing list. The .NET 8 runtime and an SDK at version 8 or later can have different versions. After the player finishes setup, run `check_runtime` again.
 
-Keep the two installation roots separate. Never install a loader into Terraria. Check each Workshop separately. A missing Workshop directory does not establish subscription status or prevent local work.
+Keep the two game directories separate. Never install a loader into Terraria. Check each Workshop separately. A missing Workshop directory does not establish subscription status or prevent local work.
 
 ## 3. Acceptance
 
@@ -43,4 +43,4 @@ Keep the two installation roots separate. Never install a loader into Terraria. 
 | The runtime is incomplete | Run `install_runtime`. Check the result with `check_runtime`. |
 | The selected location differs from the supplied path | Check the fallback warning and confirm the intended installation before deploying. |
 
-The workspace panel can show Unknown because packs and mods use separate roots. Verify the actual installation with its receipt and the game.
+Check the tModLoader branch and version. Install only on stable. Verify the internal name and receipt against the installed .tmod file.
