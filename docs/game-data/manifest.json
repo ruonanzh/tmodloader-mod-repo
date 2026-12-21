@@ -36,11 +36,11 @@
     },
     "tiles": {
       "rows": 693,
-      "sha256": "ca26566930eae122f0c879d5b75715eaf3d0e7556e7785d235eb075578425fef"
+      "sha256": "cf549b979745b5fd0b5519c60abe00624b4be02f1d6a3e0df5a44ce4d6ee205e"
     },
     "walls": {
       "rows": 346,
-      "sha256": "d93ea4880a7e669aabcbe2a764115c515cd867197767b07ea57d5c013dd1aac3"
+      "sha256": "6b22e966bea90344de2580f4b4a9bfc2ce1f3c5680e104238b19ae233b4c49b5"
     },
     "recipe-groups": {
       "rows": 24,

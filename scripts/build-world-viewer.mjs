@@ -21,8 +21,8 @@ const notices = await Promise.all(upstreamLicensePaths.map(async (path) => {
 
 const labelFields = new Map([
   ["items.tsv", ["en", "zh"]],
-  ["tiles.tsv", ["key"]],
-  ["walls.tsv", ["key"]],
+  ["tiles.tsv", ["en", "zh"]],
+  ["walls.tsv", ["en", "zh"]],
 ]);
 
 const gameDataLabels = {

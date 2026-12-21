@@ -33,6 +33,8 @@ public sealed class Export : ModSystem
                 if (LanguageManager.Instance.ActiveCulture.Name != culture)
                     throw new InvalidOperationException("Missing language " + culture);
                 return new {
+                    map = Language.FindAll((key, value) => key.StartsWith("MapObject.", StringComparison.Ordinal))
+                        .ToDictionary(text => text.Key, text => text.Value),
                     items = Enumerable.Range(1, ItemID.Count - 1).ToDictionary(id => id, id => Lang.GetItemNameValue(id)),
                     npcs = NpcIds().ToDictionary(id => id, id => Lang.GetNPCNameValue(id)),
                     buffs = Enumerable.Range(1, BuffID.Count - 1).ToDictionary(id => id, id => Lang.GetBuffName(id)),

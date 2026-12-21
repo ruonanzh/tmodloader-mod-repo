@@ -15,7 +15,7 @@ function checkedLines(file, text) {
       return hjson ? line.replace(/^(\s*\w+:).+$/, "$1") : line;
     });
   }
-  if (!/^docs\/game-data\/[a-z-]+\.tsv$/.test(file)) return lines;
+  if (file !== "scripts/name-overrides.tsv" && !/^docs\/game-data\/[a-z-]+\.tsv$/.test(file)) return lines;
   const zh = lines[0].split("\t").indexOf("zh");
   if (zh < 0) return lines;
   return lines.map((line, index) => {

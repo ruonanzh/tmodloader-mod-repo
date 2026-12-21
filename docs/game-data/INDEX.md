@@ -7,6 +7,10 @@ Each UTF-8 TSV file has a header and one record per line. The `key` column conta
 The `en` and `zh` columns contain runtime names in English and Simplified Chinese where available.
 Missing names are blank. IDs include reserved entries. They do not establish that players can obtain an item.
 
+Tile and wall names are display labels, not unique identifiers. Use the ID or key for lookups.
+The exporter combines map legend entries and placeable item names. Natural walls use the related wall name with a prefix.
+Shared tile IDs use a general name. The World Editor uses Simplified Chinese labels for both Chinese locales.
+
 ## Tables
 
 | File | Contents |
@@ -52,6 +56,10 @@ rg -w 'Wood' docs/game-data/recipe-groups.tsv
 
 The exporter requires Node.js 24 or later and the .NET prerequisites in the [repository README](../../README.md).
 It builds a temporary observer, starts a dedicated server in an isolated copy and records the tables after recipe registration.
+Review `scripts/map-legend.tsv` against the new build's map legend when upgrading. The dedicated server skips map atlas construction, so this file maps tile keys to language resources.
+Use `scripts/name-overrides.tsv` for ambiguous tiles, placement tools and exceptions. The exporter reports unresolved names before writing tables.
+After a change, rebuild the viewer with `node scripts/build-world-viewer.mjs <build-tools-prefix>` using esbuild 0.25.12.
+
 The exporter replaces the current snapshot. Git history keeps older revisions.
 The check command regenerates the snapshot in a temporary directory and reports any differences without writing to docs.
 

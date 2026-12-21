@@ -376,11 +376,15 @@ function sameTile(a, b) {
   return a === b || (a != null && b != null && a.x === b.x && a.y === b.y);
 }
 
+function terrainLabel(names, id) {
+  return (language === "en-US" ? names?.[0] : names?.[1] || names?.[0]) || `#${id}`;
+}
+
 function tileFields(tile) {
   const liquid = ["none", "water", "lava", "honey", "shimmer"][tile.liquidType];
   return [
-    [strings.block, tile.active ? tile.tileName || `#${tile.type}` : strings.none],
-    [strings.wall, tile.wall ? tile.wallName || `#${tile.wall}` : strings.none],
+    [strings.block, tile.active ? terrainLabel(tile.tileName, tile.type) : strings.none],
+    [strings.wall, tile.wall ? terrainLabel(tile.wallName, tile.wall) : strings.none],
     [strings.liquid, tile.liquid ? strings[liquid] ?? `#${tile.liquidType}` : strings.none],
   ];
 }

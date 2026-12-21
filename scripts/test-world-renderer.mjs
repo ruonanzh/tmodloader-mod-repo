@@ -239,12 +239,12 @@ test("worker stays available for tile queries after transferring its image", { t
     assert.equal(loaded.pixels.byteLength, width * height * 4);
     assert.deepEqual(await worker.inspect(1, 0, 0), {
       type: "inspect", id: 1, x: 0, y: 0,
-      tile: { active: true, type: 0, wall: 0, liquid: 0, liquidType: 0, tileName: "Dirt", wallName: null, blockId: 0 },
+      tile: { active: true, type: 0, wall: 0, liquid: 0, liquidType: 0, tileName: ["Dirt Block", "\u571f\u5757"], wallName: null, blockId: 0 },
       chest: null,
     });
     const { tile: wall } = await worker.inspect(2, 0, 2);
     assert.deepEqual(wall, {
-      active: false, type: null, wall: 30, liquid: 0, liquidType: 0, tileName: null, wallName: "GreenCandyCane", wallId: 30,
+      active: false, type: null, wall: 30, liquid: 0, liquidType: 0, tileName: null, wallName: ["Green Candy Cane Wall", "\u7eff\u7cd6\u68d2\u5899"], wallId: 30,
     });
     for (let liquidType = 1; liquidType <= 4; liquidType++) {
       const { tile } = await worker.inspect(2 + liquidType, 0, 2 + liquidType);

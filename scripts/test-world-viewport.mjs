@@ -125,7 +125,7 @@ test("jump and agent actions can run in a sandbox without allow-forms", () => {
   assert.match(html, /<button type="button" id="send-to-agent"/);
 });
 
-test("a chest inspection opens its inventory and selects the full footprint for the agent", () => {
+function editorContext() {
   const elements = new Map();
   const element = () => ({
     getContext: () => null,
@@ -150,6 +150,24 @@ test("a chest inspection opens its inventory and selects the full footprint for 
   });
   runInContext(editorSource("viewport.js"), context);
   runInContext(editorSource("editor.js"), context);
+  return { context, elements };
+}
+
+test("terrain names refresh between English and both Chinese locales", () => {
+  const { context } = editorContext();
+  for (const locale of ["en-US", "zh-CN", "zh-TW", "en-US"]) {
+    context.locale = locale;
+    const label = runInContext(`
+      language = locale;
+      terrainLabel(["Living Wood", "\u751f\u547d\u6728"], 191)
+    `, context);
+    assert.equal(label, locale === "en-US" ? "Living Wood" : "\u751f\u547d\u6728");
+    assert.equal(runInContext("terrainLabel(null, 700)", context), "#700");
+  }
+});
+
+test("a chest inspection opens its inventory and selects the full footprint for the agent", () => {
+  const { context, elements } = editorContext();
   runInContext(`
     view = openView({ width: 80, height: 60, spawn: { x: 30, y: 30 } }, 320, 550);
     const chest = { x: 21, y: 31, width: 3, height: 2, name: "", items: [{ id: 8, quantity: 3 }] };

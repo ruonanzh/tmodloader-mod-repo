@@ -86,3 +86,32 @@ test("recipes include groups, stations, conditions and loop registrations", () =
 test("an incomplete export is rejected before publishing", () => {
   assert.throws(() => renderTables({ items: [] }), /incomplete/i);
 });
+
+test("every terrain ID has bilingual display names, including tools and natural walls", () => {
+  const tiles = rows("tiles"), walls = rows("walls");
+  for (const r of [...tiles, ...walls]) {
+    assert.ok(r.en?.trim() && /\p{Script=Han}/u.test(r.zh), r.key);
+  }
+  assert.equal(tiles.find(r => r.key === "LivingWood").zh, "\u751f\u547d\u6728");
+  assert.equal(tiles.find(r => r.key === "LeafBlock").en, "Leaf Block");
+  assert.equal(walls.find(r => r.key === "DirtUnsafe").zh, "\u5929\u7136\u571f\u5899");
+  assert.equal(walls.find(r => r.key === "Dirt").en, "Dirt Wall");
+});
+
+test("terrain labels describe the block, not seeds, wands or character names", () => {
+  const names = new Map(rows("tiles").map(t => [t.key, t]));
+  assert.equal(names.get("HallowedGrass").en, "Hallowed Grass");
+  assert.equal(names.get("Cloud").zh, "\u4e91\u5757");
+  assert.equal(names.get("Cobalt").zh, "\u94b4\u77ff");
+  for (const row of names.values()) assert.doesNotMatch(row.en, /\b(Seeds|Wand|Staff|Bucket)\b/);
+});
+
+test("new terrain without a unique label stops publication and lists affected keys", async () => {
+  const { terrainNames } = await import("./terrain-names.mjs");
+  const sample = {
+    en: { map: {} }, zh: { map: {} },
+    tiles: [{ id: 1, key: "NewTile" }], walls: [{ id: 1, key: "NewWall" }],
+  };
+  const items = ["A", "B"].map(en => ({ en, zh: en, createTile: 1, createWall: -1 }));
+  assert.throws(() => terrainNames(sample, items), /NewTile ambiguous.*NewWall unmatched/);
+});

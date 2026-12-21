@@ -1,3 +1,4 @@
+import { terrainNames } from "./terrain-names.mjs";
 import { buildTml, prepare } from "../.pi/lib/tml-build.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -58,7 +59,7 @@ function tsv(rows) {
 }
 
 export function renderTables(data) {
-  const { game, loader, tiles, walls, recipes, groups } = data;
+  const { game, loader, tiles, recipes, groups } = data;
   assert.ok(
     game && loader && data.items?.length && recipes?.length,
     "Incomplete game export",
@@ -101,8 +102,7 @@ export function renderTables(data) {
     bosses: npcs.filter((n) => n.boss || n.countsAsBoss),
     projectiles: localized("projectiles"),
     buffs: localized("buffs"),
-    tiles,
-    walls,
+    ...terrainNames(data, items),
     "recipe-groups": groups.map((g) => ({
       id: g.id,
       key: g.key,
