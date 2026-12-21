@@ -95,7 +95,7 @@ test(
     const { cpSync } = await import("node:fs");
     for (const f of [
       "tools/api-probe",
-      "vendor/cshaper/revision.json",
+      "vendor/csharp-game-inspector/revision.json",
       "tools/xnb-reader/dist",
       "tools/tml-diagnostics/dist",
       ".gamer-agent.local.json",

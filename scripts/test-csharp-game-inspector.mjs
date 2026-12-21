@@ -8,9 +8,27 @@ import registerApi from "../.pi/extensions/inspect-game-api.ts";
 import registerCode from "../.pi/extensions/inspect-game-code.ts";
 import { readPaths } from "../.pi/lib/game-paths.ts";
 
-import { smokeProbe } from "../.pi/lib/probe.ts";
-import { invalidProbeFile, probeFiles } from "../vendor/cshaper/lib/probe.ts";
-import { loadConfig } from "../vendor/cshaper/lib/decompile.ts";
+import { runManaged, smokeProbe } from "../.pi/lib/probe.ts";
+import {
+  invalidProbeFile,
+  probeFiles,
+} from "../vendor/csharp-game-inspector/lib/probe.ts";
+import { loadConfig } from "../vendor/csharp-game-inspector/lib/decompile.ts";
+test("the probe receives the type metadata flag without inheriting shell options", async () => {
+  const { stdout } = await runManaged(
+    process.execPath,
+    [
+      "-e",
+      "console.log(JSON.stringify([process.env.CSHARP_GAME_INSPECTOR_TYPE_INFO, process.env.UNRELATED_OPTION]))",
+    ],
+    {
+      timeoutMs: 15000,
+      env: { CSHARP_GAME_INSPECTOR_TYPE_INFO: "1", UNRELATED_OPTION: "omit" },
+    },
+  );
+  assert.deepEqual(JSON.parse(stdout), ["1", null]);
+});
+
 const root = process.cwd();
 const tools = {};
 for (const register of [registerApi, registerCode])
@@ -20,7 +38,7 @@ const code = tools.inspect_game_code;
 const query = async (tool, args, cwd = root) =>
   (await tool.execute("check", args, undefined, undefined, { cwd })).content[0]
     .text;
-test("tModLoader registers both cshaper tools and the shared skill", () => {
+test("tModLoader registers both C# inspection tools and the shared skill", () => {
   assert.deepEqual(Object.keys(tools), [
     "inspect_game_api",
     "inspect_game_code",
@@ -108,7 +126,7 @@ async function fixture(t) {
   const cwd = await mkdtemp(join(tmpdir(), "tml inspector "));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   for (const path of [
-    "vendor/cshaper/revision.json",
+    "vendor/csharp-game-inspector/revision.json",
     ".pi/lib/decompile.json",
     ...probeFiles.map((file) => "tools/api-probe/" + file),
   ])
@@ -161,7 +179,12 @@ test(
   async (t) => {
     const cwd = await fixture(t);
     const old = process.env.DECOMPILED_ROOT;
-    const cache = join(homedir(), ".gamer-agent-pi", "decompiled");
+    const cache = join(
+      homedir(),
+      ".gamer-agent-pi",
+      "decompiled",
+      "tmodloader-mod-repo",
+    );
     await mkdir(cache, { recursive: true });
     const isolated = await mkdtemp(join(cache, "tml-inspector-"));
     process.env.DECOMPILED_ROOT = isolated;

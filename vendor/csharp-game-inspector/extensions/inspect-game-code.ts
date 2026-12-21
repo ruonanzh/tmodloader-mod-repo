@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { ambiguity, boundResult, INSPECT_BYTES, pageLine, partialCoverage, partialMiss } from "../lib/inspection-results.ts";
 import type { DumpHost, Progress } from "../lib/host.ts";
 import { resolveDumpTypes, typeSource } from "../lib/type-resolution.ts";
@@ -9,6 +9,7 @@ import {
   checkFreshness,
   codeLinesPage,
   dumpDir,
+  dumpExtras,
   extractMethod,
   listTree,
   memberListHeader,
@@ -24,6 +25,36 @@ import {
 
 const MB = (bytes: number): string =>
   bytes >= 1048576 ? `${Math.round(bytes / 1048576)} MB` : `${Math.round(bytes / 1024)} KB`;
+
+function incomplete(manifest: Manifest | null, status = false) {
+  const records = manifest?.assemblies ?? [];
+  const missing = manifest?.partial?.missing ?? [];
+  const failedAssemblies = records.filter(a => a.failed > 0)
+    .map(a => ({ assembly: basename(a.dllPath), failed: a.failed }));
+  if (!missing.length && !failedAssemblies.length) return;
+  const failedTypes = failedAssemblies.reduce((sum, a) => sum + a.failed, 0);
+  const failures = status ? missing.map(item => `configured assembly is unavailable: ${item}`) : missing;
+  const coverage = failedTypes ? [
+    "PARTIAL: Some types could not be decompiled.",
+    `Read: ${records.length} ${records.length === 1 ? "assembly" : "assemblies"}.`,
+    `Failed types: ${failedTypes}`,
+    ...failedAssemblies.map(a => `Assembly: ${a.assembly} (${a.failed} failed)`),
+    ...failures.map(f => "Failed: " + f),
+    "Results cover only successfully decompiled types.",
+  ].join("\n") : partialCoverage(records.map(a => a.name), records.length + missing.length, failures);
+  return {
+    coverage: truncate(coverage, Infinity, INSPECT_BYTES / 4),
+    retry: failedTypes
+      ? "NEXT: Use inspect_game_api for the affected types or retry with action=dump and force=true after resolving the failure."
+      : "NEXT: Restore the failed assemblies and retry this action.",
+    miss: (lookup: string) => failedTypes ? [
+      `0 matches for "${lookup}" in the available dump.`,
+      "The target may exist in an unread assembly or a failed type.",
+      "Do not conclude that the target does not exist.",
+    ].join("\n") : partialMiss(lookup),
+    details: { reason: "INCOMPLETE_DUMP", missing, failedTypes, failedAssemblies },
+  };
+}
 
 interface CodeQuery {
   action: "status" | "dump" | "type" | "body" | "search";
@@ -166,24 +197,14 @@ export function createCodeInspector(host: DumpHost) {
       details: { ok: false, ...details },
     });
 
-    const describePartial = (manifest: Manifest, missing: string[]) => {
-      const names = (manifest.assemblies ?? []).map(a => a.name);
-      return partialCoverage(names, names.length + missing.length, missing);
-    };
-    const retry = "NEXT: Restore the failed assemblies and retry this action.";
 
     try {
       if (params.action === "status") {
         const freshness = checkFreshness(cwd, cfg, managedDir, host.expandHome);
         const manifest = freshness.manifest;
-        const cachedPartial = freshness.state === "fresh" ? manifest?.partial : undefined;
-        if (manifest && cachedPartial) {
-          const missing = cachedPartial.missing;
-          const reasons = missing.map(item => `configured assembly is unavailable: ${item}`);
-          return failed([describePartial(manifest, reasons), retry].join("\n"), {
-            dir, freshness: "fresh", reason: "INCOMPLETE_DUMP", missing,
-          });
-        }
+        const partial = freshness.state === "fresh" && incomplete(manifest, true);
+        if (partial) return failed([partial.coverage, partial.retry].join("\n"),
+          { dir, freshness: "fresh", ...partial.details });
         const problem = firstProblem();
         const dumpRung: Rung =
           freshness.state === "fresh"
@@ -223,39 +244,32 @@ export function createCodeInspector(host: DumpHost) {
       }
 
       if (params.action === "dump") {
-        const freshness = checkFreshness(cwd, cfg, managedDir, host.expandHome);
         const extra = (params.assemblies ?? "")
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
-        if (freshness.state === "fresh" && extra.length === 0 && !params.force) {
-          const cachedPartial = freshness.manifest?.partial;
-          if (cachedPartial && freshness.manifest) {
-            const missing = cachedPartial.missing;
-            return failed([describePartial(freshness.manifest, missing), retry].join("\n"), {
-              dir, reason: "INCOMPLETE_DUMP", missing,
-            });
+        return await serialize(`dump:${dir}`, async () => {
+          const freshness = checkFreshness(cwd, cfg, managedDir, host.expandHome);
+          const previous = dumpExtras(freshness.manifest);
+          const sameScope = !extra.length || (extra.length === previous.length && extra.every((name, i) => name === previous[i]));
+          if (freshness.state === "fresh" && sameScope && !params.force) {
+            const partial = incomplete(freshness.manifest);
+            if (partial) return failed([partial.coverage, partial.retry].join("\n"), { dir, ...partial.details });
+            return wrap(`SKIP: the dump is already current (${dir}). Pass force=true to rebuild it anyway.`);
           }
-          return wrap(`SKIP: the dump is already current (${dir}). Pass force=true to rebuild it anyway.`);
-        }
-        const built = await serialize(`dump:${dir}`, () => rebuild(extra));
-        const facts = [
-          `  ${dir} (${MB(folderBytes(dir))}, ${built.manifest.contents?.typeFiles ?? "?"} type files)`,
-          `  coverage: ${(built.manifest.assemblies ?? []).map((a) => a.name).join(", ")}`,
-        ];
-        if (built.missing.length) {
-          return failed(
-            [
-              describePartial(built.manifest, built.missing),
-              retry,
-            ].join("\n"),
-            { dir, seconds: built.seconds, reason: "INCOMPLETE_DUMP", missing: built.missing },
+          const built = await rebuild(extra);
+          const facts = [
+            `  ${dir} (${MB(folderBytes(dir))}, ${built.manifest.contents?.typeFiles ?? "?"} type files)`,
+            `  coverage: ${(built.manifest.assemblies ?? []).map((a) => a.name).join(", ")}`,
+          ];
+          const partial = incomplete(built.manifest);
+          if (partial) return failed([partial.coverage, partial.retry].join("\n"),
+            { dir, seconds: built.seconds, ...partial.details });
+          return wrap(
+            [`PASS: rebuilt the dump in ${built.seconds.toFixed(1)}s.`, ...facts].join("\n"),
+            { dir, seconds: built.seconds },
           );
-        }
-        return wrap(
-          [`PASS: rebuilt the dump in ${built.seconds.toFixed(1)}s.`, ...facts].join("\n"),
-          { dir, seconds: built.seconds },
-        );
+        });
       }
 
       // Check under the lock: a concurrent query may already have refreshed the tree.
@@ -266,18 +280,19 @@ export function createCodeInspector(host: DumpHost) {
         const note = `# refreshed the dump in ${built.seconds.toFixed(1)}s (${latest.reasons.join("; ")})`;
         return { manifest: built.manifest, note };
       });
-      const missing = manifest?.partial?.missing;
-      const coverage = manifest && missing?.length ? truncate(describePartial(manifest, missing), Infinity, INSPECT_BYTES / 4) : "";
+      const partial = incomplete(manifest);
+      const coverage = partial?.coverage ?? "";
+      const retry = partial?.retry ?? "";
       const noteText = truncate(note, Infinity, INSPECT_BYTES / 8);
       const respond = (text: string, details: Record<string, unknown>) => {
-        if (manifest && missing?.length) {
+        if (partial) {
           const missed = (details.matches === 0 && offset === 0) || details.reason === "TYPE_NOT_FOUND" || details.reason === "METHOD_NOT_FOUND";
           const lookup = params.member ? target + "." + params.member : target;
-          const result = missed ? partialMiss(lookup) : text;
+          const result = missed ? partial.miss(lookup) : text;
           const emptyPage = details.matches === 0 && offset === 0
             ? pageLine({ returned: 0, offset, next_offset: null }) : "";
           return failed([coverage, result, emptyPage, retry].filter(Boolean).join("\n"), {
-            ...details, reason: "INCOMPLETE_DUMP", missing,
+            ...details, ...partial.details,
           });
         }
         return wrap([text, noteText].filter(Boolean).join("\n"), details);

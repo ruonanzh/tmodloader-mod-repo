@@ -1,8 +1,11 @@
 import { execFile } from "node:child_process";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
-import type { RunAsync } from "../../vendor/cshaper/lib/host.ts";
-import { invalidProbeFile, probeDll } from "../../vendor/cshaper/lib/probe.ts";
+import type { RunAsync } from "../../vendor/csharp-game-inspector/lib/host.ts";
+import {
+  invalidProbeFile,
+  probeDll,
+} from "../../vendor/csharp-game-inspector/lib/probe.ts";
 import { desktopDotnet, desktopEnv } from "./desktop-dotnet.ts";
 
 const run = promisify(execFile);
@@ -15,11 +18,12 @@ export function runtimePath() {
   }
 }
 
-// Preserve cshaper's type metadata flag without inheriting the shell toolchain.
+// Preserve the inspector's type metadata flag without inheriting the shell toolchain.
 export const runManaged: RunAsync = async (file, args, options) => {
   const env = desktopEnv(file);
-  if (options.env?.CSHAPER_TYPE_INFO)
-    env.CSHAPER_TYPE_INFO = options.env.CSHAPER_TYPE_INFO;
+  if (options.env?.CSHARP_GAME_INSPECTOR_TYPE_INFO)
+    env.CSHARP_GAME_INSPECTOR_TYPE_INFO =
+      options.env.CSHARP_GAME_INSPECTOR_TYPE_INFO;
   return run(file, args, {
     env,
     cwd: options.cwd,

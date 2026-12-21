@@ -46,7 +46,7 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
       ],
       { cwd, env, encoding: "utf8", windowsHide: true },
     );
-  for (const path of ["tools/api-probe", "vendor/cshaper/revision.json"]) {
+  for (const path of ["tools/api-probe", "vendor/csharp-game-inspector/revision.json"]) {
     cpSync(path, join(cwd, path), {
       recursive: true,
       filter: (p) => !/(^|[\\/])(bin|obj)$/.test(p),

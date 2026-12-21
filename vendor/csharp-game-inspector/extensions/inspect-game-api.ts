@@ -128,7 +128,7 @@ export function createApiInspector(host: ApiHost) {
       try {
         const r = await runAsync(dotnet, args, {
           cwd: repoRoot,
-          env: { ...process.env, DOTNET_ROOT: dirname(dotnet), CSHAPER_TYPE_INFO: "1" },
+          env: { ...process.env, DOTNET_ROOT: dirname(dotnet), CSHARP_GAME_INSPECTOR_TYPE_INFO: "1" },
           timeoutMs: 180_000,
         });
         const stdout = r.stdout.replace(/\r?\n$/, "");

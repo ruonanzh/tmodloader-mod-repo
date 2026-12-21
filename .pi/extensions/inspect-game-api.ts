@@ -1,7 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { createApiInspector } from "../../vendor/cshaper/extensions/inspect-game-api.ts";
-import { probeDll, invalidProbeFile } from "../../vendor/cshaper/lib/probe.ts";
+import { createApiInspector } from "../../vendor/csharp-game-inspector/extensions/inspect-game-api.ts";
+import {
+  probeDll,
+  invalidProbeFile,
+} from "../../vendor/csharp-game-inspector/lib/probe.ts";
 import { createSelector, groupLabels } from "../lib/api-sources.ts";
 import { runtimePath, runManaged } from "../lib/probe.ts";
 

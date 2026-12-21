@@ -1,0 +1,20 @@
+{
+  "name": "csharp-game-inspector",
+  "version": "0.1.0",
+  "revision": "c6e00e1fef9aab491519a3567de4d11deeacdad4",
+  "files": {
+    "vendor/csharp-game-inspector/extensions/inspect-game-api.ts": "71d0b9ecb7381f4ddbced60e53ad7d90178541345e1109d78c55786be9268bc9",
+    "vendor/csharp-game-inspector/extensions/inspect-game-code.ts": "4d321ea57d0402b1100af8c98f841807284d7aedc4ee324d7c5ec2189cde6d19",
+    "vendor/csharp-game-inspector/lib/api-references.ts": "380cf14e17cc566bc318d15cb5dd27fc82e61c6b8d3b2c2504004128fb98a1ab",
+    "vendor/csharp-game-inspector/lib/decompile.ts": "dcc2c0061a156ce25e2d0be616de1d3301a8ae0bf837e0ccd81eb6effd9bb21d",
+    "vendor/csharp-game-inspector/lib/host.ts": "c6f9b0086a86c3da0c0a6f8a9adc2e425a733149564755e0e65d97ac7fa0e810",
+    "vendor/csharp-game-inspector/lib/inspection-results.ts": "074e1ce5a1571d1815a8f1317bc0690a212101a4f8bcf251b0f3fc681c81eba3",
+    "vendor/csharp-game-inspector/lib/probe.ts": "c273497fbe923cdf7bac0511e4b66cc788304bb7303ec55e4139ab5dc54c6d6a",
+    "vendor/csharp-game-inspector/lib/type-resolution.ts": "c2b5cdd2ac9970c4982d49bada0ef63755d4d50272f3cc59a0ca00e8206f28ad",
+    "tools/api-probe/ICSharpCode.Decompiler.dll": "38e6abf7497845d79d9d01d56351a3203991356de1d3496b8c51142f495e9f9c",
+    "tools/api-probe/api-probe.deps.json": "009ea6f9314fc4cc4926d540d57d4507bbc2f37513409f8707cbbbf5604734ba",
+    "tools/api-probe/api-probe.dll": "f40567a9d3534e7818007a70142ef739c1bab581e144dcd50f4e95b8032d7eb1",
+    "tools/api-probe/api-probe.runtimeconfig.json": "7f62be048d31660d1b5b8693150b48164cfa32ea030c4587b02f23dfd671f4eb",
+    ".pi/skills/game-inspector/SKILL.md": "2c78f7a93dca3e6004b8b918d25f6d7c94add72dc395c93f35e6c14ff10eb630"
+  }
+}

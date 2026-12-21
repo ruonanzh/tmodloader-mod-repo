@@ -1,8 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { createCodeInspector } from "../../vendor/cshaper/extensions/inspect-game-code.ts";
-import { loadConfig } from "../../vendor/cshaper/lib/decompile.ts";
-import { invalidProbeFile } from "../../vendor/cshaper/lib/probe.ts";
+import { createCodeInspector } from "../../vendor/csharp-game-inspector/extensions/inspect-game-code.ts";
+import { loadConfig } from "../../vendor/csharp-game-inspector/lib/decompile.ts";
+import { invalidProbeFile } from "../../vendor/csharp-game-inspector/lib/probe.ts";
 import { expandHome } from "../lib/game-paths.ts";
 import { serialize } from "../lib/decompile.ts";
 import { requireManagedDir } from "../lib/api-sources.ts";
@@ -34,7 +34,7 @@ export default function register(pi: ExtensionAPI) {
     promptGuidelines: [
       "Read the game-inspector skill before using inspect_game_code to trace execution or compare implementations.",
       "Use inspect_game_code search for literal text. Use type or body with the exact type name. For example, inspect Terraria.Player with member UpdateEquips. Use inspect_game_api for IL or static references.",
-      "Use inspect_game_code status to check coverage. Use dump to rebuild the cache. Keep decompiled code local.",
+      "Use inspect_game_code status to check coverage. On PARTIAL, report missing assemblies or failed types. Use inspect_game_api for affected types. Keep decompiled code local.",
       "For inspect_game_code, use the numeric next_offset from the # Page: JSON. Stop when next_offset is null.",
     ],
     parameters: Type.Object(

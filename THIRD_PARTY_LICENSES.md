@@ -2,7 +2,7 @@
 
 - Internal AOTA revision 4d2fb22 supplies the editor, feedback contract, PNG codec, testing harness and writing checks. The five skills, tool guidance, Steam discovery, state updates and install transactions adapt its workflows and tests.
 - Internal STS2 revision 6a9e411 informed the inspection tests and PNG link guidance.
-- [cshaper](https://github.com/ruonanzh/cshaper) supplies the inspection tools, the shared skill and the precompiled probe. See the [pinned revision](vendor/cshaper/revision.json).
+- [C# Game Inspector](https://github.com/ruonanzh/csharp-game-inspector) supplies the inspection tools, the shared skill and the precompiled probe. See the [pinned revision](vendor/csharp-game-inspector/revision.json).
 - The diagnostics helper loads Roslyn from Pi Desktop and Hjson from the installed tModLoader. Those libraries remain in their respective installations.
 - MonoGame revision 16cfb481c331cefef07f686a9649ad04ad70de96 supplies the LZX decoder under [Ms-PL](tools/xnb-reader/LICENSE.txt). Retain the source notices.
 - LabTick uses [HeadlessLink](tools/headless-test/LabTick/HeadlessLink.LICENSE) from csyyywy/terraria-dev-skills at 59c857c24845d6f3f01a265df5d230a0d7a5bd00 under MIT.
@@ -12,7 +12,7 @@
 
 ## Inspection probe
 
-The probe includes [ICSharpCode.Decompiler](https://github.com/icsharpcode/ILSpy) 11.1.0.9782. The following notice accompanies the [cshaper release](https://github.com/ruonanzh/cshaper/blob/main/THIRD_PARTY_LICENSES.md).
+The probe includes [ICSharpCode.Decompiler](https://github.com/icsharpcode/ILSpy) 11.1.0.9782. The following notice accompanies the [C# Game Inspector release](https://github.com/ruonanzh/csharp-game-inspector/blob/main/THIRD_PARTY_LICENSES.md).
 
 ```
 MIT license

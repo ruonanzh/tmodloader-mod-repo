@@ -120,6 +120,9 @@ return { groups, sites, complete: false };
 - Avoid reading entire files when search context is sufficient.
 - Distinguish reference groups from individual locations.
 - Static analysis can miss reflection and dynamic dispatch.
-- Report missing coverage on `PARTIAL`.
-- Address failures before retrying.
+- Report missing assemblies and failed types on `PARTIAL`.
+- Zero matches in an incomplete dump do not prove absence.
+- Use `inspect_game_api` when the dump cannot cover a type.
+- Avoid repeated rebuilds with unchanged inputs.
+- Use `force=true` only for an intentional retry.
 - Keep decompiled files local.

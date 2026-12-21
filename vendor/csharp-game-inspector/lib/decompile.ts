@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { basename, join, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import os from "node:os";
+import { probeDll } from "./probe.ts";
 import type { DumpHost } from "./host.ts";
 import { maskLiterals, resolveDumpTypes } from "./type-resolution.ts";
 
@@ -90,7 +91,7 @@ const hashCache = new Map<string, { key: string; value: string }>();
 
 export function sha256File(path: string): string {
   const st = statSync(path);
-  const key = `${st.size}:${st.mtimeMs}`;
+  const key = `${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
   const hit = hashCache.get(path);
   if (hit && hit.key === key) return hit.value;
   const value = createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -196,7 +197,7 @@ export interface Manifest {
   game?: { name?: string; engine?: string; state?: string };
   build?: { label?: string; createdAt?: string };
   tools?: Record<string, { path: string; sha256: string; version: string }>;
-  config?: { signature?: string; assemblies?: string[] };
+  config?: { signature?: string; assemblies?: string[]; extra?: string[] };
   assemblies?: AssemblyRecord[];
   partial?: { missing: string[]; inputs: string; extra: string[] };
   contents?: { typeFiles?: number; totalBytes?: number };
@@ -221,10 +222,19 @@ export interface Freshness {
   manifest: Manifest | null;
 }
 
+export function dumpExtras(manifest: Manifest | null): string[] {
+  return manifest?.config?.extra ?? manifest?.partial?.extra ?? [];
+}
+
 // Include unreadable assemblies so replacing a damaged DLL invalidates the partial dump.
-function inputSignature(resolved: ResolvedAssembly[], missing: string[]): string {
-  const files = resolved.map(a => [a.dllPath, sha256File(a.dllPath)]);
-  return JSON.stringify({ files, missing });
+function inputSignature(resolved: (ResolvedAssembly | AssemblyRecord)[], missing: string[]): string {
+  const files = resolved.map(a => [a.dllPath, "sha256" in a ? a.sha256 : sha256File(a.dllPath)]);
+  files.sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify({ files, missing: [...missing].sort() });
+}
+
+function withExtras(cfg: DecompileConfig, extra: string[]): DecompileConfig {
+  return { ...cfg, dump: { ...cfg.dump, assemblies: [...cfg.dump.assemblies, ...extra] } };
 }
 
 export function checkFreshness(cwd: string, cfg: DecompileConfig, managedDir: string | null, expandHome: DumpHost["expandHome"]): Freshness {
@@ -233,30 +243,21 @@ export function checkFreshness(cwd: string, cfg: DecompileConfig, managedDir: st
   if (!manifest) {
     return { state: "missing", dir, reasons: ["no MANIFEST.json in the dump folder"], manifest: null };
   }
-  const reasons: string[] = [];
-  if (!manifest.config?.signature) reasons.push("the dump does not record the decompile.json it was built from");
-  else if (manifest.config.signature !== configSignature(cfg)) reasons.push("decompile.json changed");
-  if (!manifest.assemblies?.length) reasons.push("the dump records no assemblies");
-  if (!existsSync(treeDir(cwd))) reasons.push("no cs directory in the dump");
-  if (managedDir && manifest.partial) {
-    const { extra, inputs } = manifest.partial;
-    const assemblies = [...cfg.dump.assemblies, ...extra];
-    const current = resolveAssemblies(cwd, { ...cfg, dump: { ...cfg.dump, assemblies } }, managedDir, expandHome);
-    if (inputSignature(current.resolved, current.missing) !== inputs) reasons.push("assembly inputs changed");
-  } else if (managedDir) {
-    const coverage = resolveAssemblies(cwd, cfg, managedDir, expandHome);
-    for (const missing of coverage.missing) reasons.push(`configured assembly is unavailable: ${missing}`);
-    const recorded = new Set((manifest.assemblies ?? []).map((a) => a.name.toLowerCase()));
-    for (const assembly of coverage.resolved) {
-      if (!recorded.has(assembly.name.toLowerCase())) reasons.push(`dump lacks configured assembly: ${assembly.name}`);
-    }
-    const changed = (manifest.assemblies ?? []).filter((a) => {
-      if (!existsSync(a.dllPath)) return false;
-      return sha256File(a.dllPath) !== a.sha256;
-    });
-    for (const a of changed) reasons.push(`${basename(a.dllPath)} changed since this dump`);
+  const records = manifest.assemblies ?? [];
+  let changed = manifest.config?.signature !== configSignature(cfg) || !records.length || !existsSync(treeDir(cwd));
+  // Without a game directory we can still read the last local snapshot.
+  if (!changed && managedDir) {
+    const extra = dumpExtras(manifest);
+    const current = resolveAssemblies(cwd, withExtras(cfg, extra), managedDir, expandHome);
+    const recorded = manifest.partial?.inputs ?? inputSignature(records, []);
+    const dumper = manifest.tools?.dumper;
+    const probe = probeDll(cwd);
+    // Standalone hosts may use their own probe location.
+    const path = !existsSync(probe) && dumper?.path ? resolve(cwd, dumper.path) : probe;
+    changed = inputSignature(current.resolved, current.missing) !== recorded ||
+      (existsSync(path) && sha256File(path) !== dumper?.sha256);
   }
-  return { state: reasons.length ? "stale" : "fresh", dir, reasons, manifest };
+  return { state: changed ? "stale" : "fresh", dir, reasons: changed ? ["dump inputs changed"] : [], manifest };
 }
 
 // ── building the dump ───────────────────────────────────────────────────────
@@ -315,16 +316,13 @@ export async function buildDump(
 
   const requested: ResolvedAssembly[] = [];
   const missing: string[] = [];
-  const withExtras: DecompileConfig = {
-    ...cfg,
-    dump: { ...cfg.dump, assemblies: [...cfg.dump.assemblies, ...extraAssemblies] },
-  };
-  const { resolved, missing: absent } = resolveAssemblies(cwd, withExtras, managedDir, host.expandHome);
+  const selection = withExtras(cfg, extraAssemblies);
+  const { resolved, missing: absent } = resolveAssemblies(cwd, selection, managedDir, host.expandHome);
   const inputs = inputSignature(resolved, absent);
   requested.push(...resolved);
   missing.push(...absent);
   if (requested.length === 0) {
-    throw new Error(`NO_ASSEMBLIES_FOUND: none of [${withExtras.dump.assemblies.join(", ")}] exist under ${managedDir}.\nNEXT: Restore the configured assemblies, then rerun inspect_game_code action=dump.`);
+    throw new Error(`NO_ASSEMBLIES_FOUND: none of [${selection.dump.assemblies.join(", ")}] exist under ${managedDir}.\nNEXT: Restore the configured assemblies, then rerun inspect_game_code action=dump.`);
   }
 
   const dir = dumpDir(cwd);
@@ -362,8 +360,11 @@ export async function buildDump(
       },
     );
     const summaries = parseSummaries(run.stdout);
+    const firstFailure = run.stdout.split("\n").find(line => line.startsWith("# FAIL "));
     const tree = join(tmp, "cs");
-    if (!existsSync(tree)) throw new Error(`PROBE_DUMP_FAILED: ${tree} was not produced.\n${run.stderr.slice(-400)}`);
+    if (!existsSync(tree)) {
+      throw new Error(`PROBE_DUMP_FAILED: ${firstFailure || run.stderr.slice(-400) || tree + " was not produced."}`);
+    }
 
     const records: AssemblyRecord[] = requested.filter(r => {
       if (summaries.some(s => s.assembly.toLowerCase() === r.name.toLowerCase())) return true;
@@ -388,6 +389,11 @@ export async function buildDump(
       };
     });
 
+    const typeFiles = countFiles(tree, ".cs");
+    const failedTypes = records.some(a => a.failed > 0);
+    if (!records.length || (!typeFiles && failedTypes)) {
+      throw new Error(`PROBE_DUMP_FAILED: ${firstFailure || run.stderr.slice(-400) || "No types were decompiled."}`);
+    }
     const bytes = dirBytes(tmp);
     if (budget > 0 && bytes > budget) {
       throw new Error(
@@ -416,17 +422,22 @@ export async function buildDump(
           version: (/^# tool (.+)$/m.exec(run.stdout) ?? [])[1] ?? "",
         },
       },
-      config: { signature: configSignature(cfg), assemblies: [...cfg.dump.assemblies] },
+      config: { signature: configSignature(cfg), assemblies: [...cfg.dump.assemblies], extra: extraAssemblies },
       assemblies: records,
-      partial: missing.length ? { missing, inputs, extra: extraAssemblies } : undefined,
-      contents: { typeFiles: countFiles(tree, ".cs"), totalBytes: bytes },
+      partial: missing.length || failedTypes ? { missing, inputs, extra: extraAssemblies } : undefined,
+      contents: { typeFiles, totalBytes: bytes },
     };
     writeFileSync(manifestPath(tmp), `${JSON.stringify(manifest, null, 2)}\n`);
 
     const old = join(parent, `.old-${repoName(cwd)}-${process.pid}`);
     rmSync(old, { recursive: true, force: true });
     if (existsSync(dir)) renameSync(dir, old);
-    renameSync(tmp, dir);
+    try {
+      renameSync(tmp, dir);
+    } catch (error) {
+      if (existsSync(old)) renameSync(old, dir);
+      throw error;
+    }
     rmSync(old, { recursive: true, force: true });
 
     return { dir, seconds: (Date.now() - started) / 1000, manifest, missing };

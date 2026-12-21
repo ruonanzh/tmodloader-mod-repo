@@ -65,7 +65,7 @@ test("published text and paths use English outside localized values", () => {
   for (const file of files) {
     if (han.test(file)) issues.push(file);
     // The upstream host interface includes translated comments. Sync it verbatim.
-    if (file === "vendor/cshaper/lib/host.ts") continue;
+    if (file === "vendor/csharp-game-inspector/lib/host.ts") continue;
     const bytes = readFileSync(resolve(cwd, file));
     if (bytes.includes(0)) continue;
     const lines = checkedLines(file, bytes.toString("utf8"));

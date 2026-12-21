@@ -12,7 +12,7 @@ export function probeDll(cwd: string): string {
 
 /** Match sync's LF-normalized text hashes even on Windows checkouts. */
 export function invalidProbeFile(cwd: string): string | undefined {
-  let file = join(cwd, "vendor/cshaper/revision.json");
+  let file = join(cwd, "vendor/csharp-game-inspector/revision.json");
   try {
     const { files } = JSON.parse(readFileSync(file, "utf8"));
     for (const name of probeFiles) {

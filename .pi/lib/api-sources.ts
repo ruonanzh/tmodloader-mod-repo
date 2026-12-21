@@ -1,6 +1,9 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
-import type { ApiHost, ApiSource } from "../../vendor/cshaper/lib/host.ts";
+import type {
+  ApiHost,
+  ApiSource,
+} from "../../vendor/csharp-game-inspector/lib/host.ts";
 import { readPaths } from "./game-paths.ts";
 
 export function requireManagedDir(cwd: string) {
