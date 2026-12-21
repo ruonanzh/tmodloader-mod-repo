@@ -28,7 +28,7 @@ Reuse successful checks only for the same workspace and target in the current se
 3. If recorded paths are stale, repeat discovery. Ask only for directories that discovery could not locate. Record them with `set_game_dir`. Use `gameDir` for Terraria and `tmlDir` for tModLoader. Repeat the path check before continuing.
 4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. If prerequisites are missing, run `install_runtime` with the same target. It checks existing dependencies and does not download an SDK. Follow the reported recovery steps. Run `check_runtime` again after the repair.
 
-Pi Desktop runs the precompiled inspector, C# diagnostics and XNB reader. If the host runtime is missing, check Pi Desktop. Restore damaged helper files by updating the workspace. For a missing native build runtime, verify the tModLoader installation. Standard workflows require no separate SDK installation.
+Use the toolchains supplied by Pi Desktop and tModLoader. Pi Desktop runs the precompiled inspector, C# diagnostics and XNB reader. If the host runtime is missing, check Pi Desktop. Restore damaged helper files by updating the workspace. For a missing native build runtime, verify the tModLoader installation. Standard workflows require no separate SDK installation.
 
 Keep the two game directories separate. Never install a loader into Terraria. Check each Workshop separately. A missing Workshop directory does not establish subscription status or prevent local work.
 

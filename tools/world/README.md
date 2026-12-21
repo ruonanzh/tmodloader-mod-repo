@@ -1,6 +1,6 @@
 # Generate and select tModLoader worlds
 
-Run commands from the repository root with Node.js 24. Follow [setup-workspace](../../.pi/skills/setup-workspace/SKILL.md) for the recorded tModLoader installation and runtime checks. Use an existing bound directory under `your_mods/`.
+Run commands from the repository root using Node.js from Pi Desktop. Follow [setup-workspace](../../.pi/skills/setup-workspace/SKILL.md) for the recorded tModLoader installation and runtime checks. Use an existing bound directory under `your_mods/`.
 
 ```sh
 node tools/world/generate.ts your_mods/river_world --size medium --difficulty classic --evil random --seed 123 --name "River World"

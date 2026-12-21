@@ -54,7 +54,8 @@ rg -w 'Wood' docs/game-data/recipe-groups.tsv
 
 ## Refresh after a loader update
 
-The exporter requires Node.js 24 or later and the .NET prerequisites in the [repository README](../../README.md).
+Players can use the tables included in the workspace without running the exporter.
+Maintainers refresh the tables with Node.js 24 or later and the .NET runtime included with tModLoader.
 It builds a temporary observer, starts a dedicated server in an isolated copy and records the tables after recipe registration.
 Review `scripts/map-legend.tsv` against the new build's map legend when upgrading. The dedicated server skips map atlas construction, so this file maps tile keys to language resources.
 Use `scripts/name-overrides.tsv` for ambiguous tiles, placement tools and exceptions. The exporter reports unresolved names before writing tables.
