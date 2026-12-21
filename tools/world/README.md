@@ -56,6 +56,52 @@ Each entry in `waterBodies` describes one connected body with a visible surface 
 
 If generation fails, read the reported error before retrying. Use the completed candidates from successful commands or earlier in the same batch. If a shell kills the process, a directory with a `.pending-` prefix may remain. It has no selectable candidate ID.
 
+### Measure a custom condition
+
+Start with the survey, snapshot and PNGs. Use a tile query if those files lack the detail you need.
+Run an example from the repository root. Replace `CANDIDATE_ID` with the actual ID. Each command accepts either the candidate directory or a `.wld` file.
+
+```sh
+node tools/world/examples/find-tree.mjs "your_mods/river_world/.preview/candidates/CANDIDATE_ID"
+node tools/world/examples/find-cave.mjs "your_mods/river_world/.preview/candidates/CANDIDATE_ID" 8 5
+node tools/world/examples/find-biome.mjs "your_mods/river_world/.preview/candidates/CANDIDATE_ID" SnowBlock IceBlock
+node tools/world/examples/inspect-area.mjs "your_mods/river_world/.preview/candidates/CANDIDATE_ID" 2000 100 32 16
+```
+
+| Example | Evidence |
+|---|---|
+| [find-tree.mjs](examples/find-tree.mjs) | Matches vertical runs of the given tile types through the surface layer. Defaults to `Trees` and `PalmTree`. Returns run bounds ordered by distance from spawn to the bottom tile. Use `LivingWood` to look for living-tree material. Adjacent runs can belong to the same tree or structure. |
+| [find-cave.mjs](examples/find-cave.mjs) | Checks every dry, empty rectangle of the requested size from the surface to the rock layer. Returns top-left rectangle coordinates ordered by center distance from spawn. Results can overlap or lie in open air. Use the map and local ground profile to investigate the cave and its entrance. |
+| [find-biome.mjs](examples/find-biome.mjs) | Samples the named tiles in horizontal bands from the surface to the rock layer. Ranks bands by the fraction of sampled cells that match, including empty cells in the denominator. The result measures tile evidence. Biome activation requires a gameplay check. |
+| [inspect-area.mjs](examples/inspect-area.mjs) | Counts the most common block and wall IDs plus empty cells and liquids in an exact rectangle. Pass its top-left coordinates and size, or omit both to inspect the spawn area. Liquid amounts range from 0 to 255 per cell. |
+
+For a different condition, keep the analysis script in the bound project's `.preview/`.
+If you copy an example there, change its reader import to `../../../tools/world/world.mjs`. You can also import its query function as shown below.
+For example, save this code as `your_mods/river_world/.preview/compare-area.mjs`. Pass candidate directories to compare the same rectangle relative to each spawn.
+
+```js
+import { loadWorld } from "../../../tools/world/world.mjs";
+import { inspectArea } from "../../../tools/world/examples/inspect-area.mjs";
+
+for (const path of process.argv.slice(2)) {
+  const world = await loadWorld(path);
+  const area = inspectArea(world, { width: 24, height: 24, limit: 3 });
+  console.log(JSON.stringify({ path, seed: world.seed, ...area }));
+}
+```
+
+Load each save once and read only the tiles needed for the check. In a candidate comparison, apply the same condition and report the candidate ID, tile bounds and measurements.
+Use the map and survey to verify the location. Report which condition remains unverified if the available evidence is incomplete.
+The world header's surface height is a global layer boundary. Use `surfaceProfile[x]` for the survey's local ground estimate. A `null` value means the scan found no supported ground.
+
+`loadWorld(path)` exposes `width`, `height`, `spawn`, `surface`, `rockLayer`, `chests`, `signs`, `npcs` and `tileEntities`.
+Use `tileIds` and `itemIds` to resolve vanilla names from the [game tables](../../docs/game-data/).
+Use `getTile(x, y)` with integer coordinates within the world. An absent `blockId` means an empty foreground cell. `blockId: 0` means Dirt.
+For wet cells, `liquidType` identifies water (1), lava (2), honey (3) or shimmer (4). `inspect-area` sums the saved amount for each type.
+The reader leaves both save files intact. It reads the vanilla data in `.wld`. Modded tiles and items stored in `.twld` are outside this coverage.
+An empty result describes the scanned vanilla data and the specified condition. Use a matching runtime capture if the condition depends on modded data.
+Avoid printing `raw` or full tile arrays. Return bounded coordinates, counts and distances.
+
 ## Select the confirmed candidate
 
 Use the candidate ID from the comparison. Substitute the confirmed ID in this example.

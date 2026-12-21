@@ -16,6 +16,11 @@ Use the [world generation commands](../../../tools/world/README.md) to generate 
 
 Compare the real maps and the matching survey or snapshot. Use the spawn preview for nearby details when available. Ground each comparison in observed facts such as distance from spawn or width of a dry surface. Treat survey biome ranges as estimates. Tell the player if the available evidence does not establish a requested feature.
 
+If the survey, snapshot and PNGs lack a measurement, adapt a [tile query example](../../../tools/world/README.md#measure-a-custom-condition).
+Use `loadWorld` for read-only tile queries. Keep any custom analysis script in the bound project's `.preview/`.
+Define the condition from the player's request. Check the same condition across candidates and return concise coordinates and measurements.
+The reader covers vanilla `.wld` data. If the check depends on modded tiles or items in `.twld`, use a matching runtime capture or report the condition as unverified.
+
 Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
 
 Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present. Link the manifest and report the workspace handoff. Opening the project in an editor and installing it in the game are outside this route.
