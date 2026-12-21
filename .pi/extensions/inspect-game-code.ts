@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
+import { inspectorOutputSchema } from "../../vendor/csharp-game-inspector/lib/structured.ts";
 import { createCodeInspector } from "../../vendor/csharp-game-inspector/extensions/inspect-game-code.ts";
 import { loadConfig } from "../../vendor/csharp-game-inspector/lib/decompile.ts";
 import { invalidProbeFile } from "../../vendor/csharp-game-inspector/lib/probe.ts";
@@ -35,8 +36,9 @@ export default function register(pi: ExtensionAPI) {
       "Read the game-inspector skill before using inspect_game_code to trace execution or compare implementations.",
       "Use inspect_game_code search for literal text. Use type or body with the exact type name. For example, inspect Terraria.Player with member UpdateEquips. Use inspect_game_api for IL or static references.",
       "Use inspect_game_code status to check coverage. On PARTIAL, report missing assemblies or failed types. Use inspect_game_api for affected types. Keep decompiled code local.",
-      "For inspect_game_code, use the numeric next_offset from the # Page: JSON. Stop when next_offset is null.",
+      "In CodeMode, inspect_game_code returns an object. Read rows for search or text for source. Use page in CodeMode and # Page: JSON in direct calls. Follow next_offset. Stop when next_offset is null.",
     ],
+    outputSchema: inspectorOutputSchema as TSchema,
     parameters: Type.Object(
       {
         action: Type.Union(

@@ -58,6 +58,7 @@ test(
 
     let tool;
     register({ registerTool: (value) => (tool = value) });
+    assert.deepEqual(tool.outputSchema?.required, ["status", "action"]);
     const run = (action, params = {}) =>
       tool.execute("test", { action, ...params }, undefined, undefined, {
         cwd,
@@ -80,6 +81,25 @@ test(
       2,
     );
 
+    for (const { content, structuredContent: result } of results) {
+      assert.equal(result.action, "dump");
+      assert.equal(result.status, "PASS");
+      assert.equal(result.reused, content[0].text.startsWith("SKIP:"));
+    }
+
+    const first = (await run("type", { target: "ApiProbe", limit: 1 }))
+      .structuredContent;
+    assert.equal(first.page.next_offset, 1);
+    const second = (
+      await run("type", {
+        target: "ApiProbe",
+        limit: 1,
+        offset: first.page.next_offset,
+      })
+    ).structuredContent;
+    assert.equal(second.page.offset, 1);
+    assert.notEqual(second.text, first.text);
+
     // A legacy manifest can record failed types without a partial marker.
     const data = JSON.parse(await readFile(manifest, "utf8"));
     data.assemblies[0].failed = 2;
@@ -94,7 +114,27 @@ test(
       ["body", { target, member: "Main" }],
       ["search", { target: "AbsentMarker123" }],
     ]) {
-      const { content, details } = await run(action, params);
+      const {
+        content,
+        details,
+        structuredContent: result,
+      } = await run(action, params);
+      assert.equal(result.action, action);
+      assert.equal(result.status, "PARTIAL");
+      assert.equal(result.failedTypes, 2);
+      assert.deepEqual(result.failedAssemblies, details.failedAssemblies);
+      if (action === "dump") assert.equal(result.reused, true);
+      if (params) {
+        assert.deepEqual(
+          result.page,
+          JSON.parse(content[0].text.match(/# Page: (.+)/)[1]),
+        );
+        if (action === "search") {
+          assert.equal(result.rows.length, result.page.returned);
+          if (params.target === target) assert.ok(result.rows.length > 0);
+          else assert.equal(result.page.next_offset, null);
+        } else assert.match(result.text, /Main/);
+      }
       assert.match(
         content[0].text,
         /^PARTIAL: Some types could not be decompiled/,

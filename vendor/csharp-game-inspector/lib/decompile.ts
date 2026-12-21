@@ -572,6 +572,38 @@ export function takeCapped<T>(hits: T[], limit: number): { hits: T[]; capped: bo
   return { hits: hits.slice(0, limit), capped: hits.length > limit };
 }
 
+export type SourceSearchRow = {
+  path: string;
+  line: number;
+  text: string;
+};
+
+function searchContext(dir: string, hits: TreeHit[]) {
+  const files = new Map<string, Map<number, string>>();
+  for (const hit of hits) {
+    const nearby = hit.nearby;
+    if (!nearby) continue;
+    let lines = files.get(hit.file);
+    if (!lines) {
+      lines = new Map();
+      files.set(hit.file, lines);
+    }
+    nearby.lines.forEach((text, i) => lines.set(nearby.first + i, text));
+  }
+  for (const hit of hits) files.get(hit.file)?.delete(hit.line);
+
+  const ranges: { path: string; first: number; lines: string[] }[] = [];
+  for (const [file, lines] of files) {
+    const path = resolve(dir, file);
+    for (const [number, text] of [...lines].sort(([a], [b]) => a - b)) {
+      const last = ranges.at(-1);
+      if (last?.path === path && last.first + last.lines.length === number) last.lines.push(text);
+      else ranges.push({ path, first: number, lines: [text] });
+    }
+  }
+  return ranges;
+}
+
 /** Fit whole matches after overlapping context has been merged. */
 export function searchPage(dir: string, target: string, offset: number, limit: number, context = 0, maxBytes = 48 * 1024) {
   // Even the shortest numbered match needs "1: " and a matching character.
@@ -589,13 +621,23 @@ export function searchPage(dir: string, target: string, offset: number, limit: n
       text = candidate;
     }
   }
+  const rows: SourceSearchRow[] = hits.slice(0, returned).map(hit => ({
+    path: resolve(dir, hit.file),
+    line: hit.line,
+    text: hit.text,
+  }));
+  const nearby = context ? searchContext(dir, hits.slice(0, returned)) : [];
   // One large context window may not fit. Keep the actual match visible.
   if (!returned && hits.length) {
-    text = truncate(formatSearchHits(dir, [{ ...hits[0], nearby: undefined }]), Infinity, maxBytes);
+    const hit = hits[0];
+    text = truncate(formatSearchHits(dir, [{ ...hit, nearby: undefined }]), Infinity, maxBytes);
+    const path = resolve(dir, hit.file);
+    const prefixBytes = Buffer.byteLength(`Path: ${path}\n${hit.line}: `);
+    rows.push({ path, line: hit.line, text: truncate(hit.text, Infinity, Math.max(0, maxBytes - prefixBytes)) });
     returned = 1;
   }
   const files = new Set(hits.slice(0, returned).map(hit => hit.file)).size;
-  return { text, returned, files, next: returned < hits.length ? offset + returned : null };
+  return { text, rows, nearby, returned, files, next: returned < hits.length ? offset + returned : null };
 }
 
 export function searchHeader(target: string, matches: number, files: number): string {

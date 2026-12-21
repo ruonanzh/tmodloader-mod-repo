@@ -2,6 +2,7 @@ import { basename, dirname } from "node:path";
 import { truncate } from "./decompile.ts";
 import { boundResult, INSPECT_BYTES, pageLine } from "./inspection-results.ts";
 import type { ApiHost, ApiSource } from "./host.ts";
+import type { InspectorFields, InspectorResult, InspectorStatus } from "./structured.ts";
 
 export interface Query {
   dll?: string;
@@ -33,13 +34,16 @@ interface RelationRow {
   sites: number;
   positionsStart?: number;
   positionsLength?: number;
+  data?: Record<string, string | number>;
+  ilOffsets?: number[];
 }
 
 interface PageRow {
   text: string;
   sites: number;
   startsGroup: boolean;
-  fragment?: true;
+  fragment?: { start: number; end: number; total: number };
+  signatureBudget?: number;
 }
 
 interface Scan {
@@ -91,9 +95,22 @@ function* pageRows(row: RelationRow, budget: number): Generator<PageRow> {
     if (end === first) throw new Error("API_PROBE_FAILED: An IL position exceeded the output budget.");
     const sites = end - first;
     const text = `${before} count=${sites} ${tokens.slice(first, end).join(separator)}${after} [sites ${first + 1}-${end} of ${tokens.length}]`;
-    yield { text, sites, startsGroup: first === 0, fragment: true };
+    yield { text, sites, startsGroup: first === 0, fragment: { start: first + 1, end, total: tokens.length },
+      signatureBudget: Buffer.byteLength(before + after) };
     first = end;
   }
+}
+
+// A relation may need to clip its signatures to make room for every IL site.
+function clipFields(data: Record<string, string | number>, budget: number) {
+  const caller = typeof data.caller === "string" ? data.caller : "";
+  const target = typeof data.target === "string" ? data.target : "";
+  const kinds = typeof data.kind === "string" ? Buffer.byteLength(data.kind) : 0;
+  const available = Math.max(0, budget - kinds);
+  const callerBytes = Math.max(Math.floor(available / 2), available - Buffer.byteLength(target));
+  if (Buffer.byteLength(caller + target) <= available) return data;
+  const clipped = truncate(caller, Infinity, callerBytes);
+  return { ...data, caller: clipped, target: truncate(target, Infinity, available - Buffer.byteLength(clipped)), truncated: true };
 }
 
 export function validateRelationArgs(q: Query, groupLabels: string[]): void {
@@ -126,14 +143,26 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   const member = q.member?.trim();
   const name = member ? q.target + "." + member : q.target;
   const access = q.access ?? "all";
-  const reply = (lines: string[], ok = true, extra: Record<string, unknown> = {}) => ({
-    content: [{ type: "text" as const, text: boundResult(lines.join("\n")) }],
-    details: { ok, action: q.action, target: q.target, member, ...(q.action === "references" ? { access } : {}), ...extra },
-  });
+  const reply = (lines: string[], ok = true, extra: Record<string, unknown> = {},
+    status: InspectorStatus = ok ? "PASS" : "FAIL", result: InspectorFields = {}) => {
+    const text = boundResult(lines.join("\n"));
+    return {
+      content: [{ type: "text" as const, text }],
+      details: { ok, action: q.action, target: q.target, member, ...(q.action === "references" ? { access } : {}), ...extra },
+      structuredContent: {
+        status, action: q.action, target: q.target, ...(member ? { member } : {}),
+        ...(q.action === "references" ? { access } : {}),
+        ...(result.page ? {} : { message: text }),
+        ...result,
+      } satisfies InspectorResult,
+    };
+  };
   const unavailable = () => reply([
     `FAIL: Cannot inspect the target assembly "${q.targetDll}".`,
     host.missingTargetHint,
-  ], false, { reason: "NO_TARGET_SOURCE" });
+  ], false, { reason: "NO_TARGET_SOURCE" }, "FAIL", {
+    reason: "NO_TARGET_SOURCE", scanned: [], requested, definitions: [],
+  });
   if (!definitions.length) return unavailable();
 
   // Resolve both lists from mod-repo.json. A single scan shares one definition and one page across roots.
@@ -150,7 +179,8 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   let scan: Scan;
   try {
     const result = await host.runAsync(dotnet, args, {
-      cwd: repoRoot, env: { ...process.env, DOTNET_ROOT: dirname(dotnet) }, timeoutMs: 180_000,
+      cwd: repoRoot, env: { ...process.env, DOTNET_ROOT: dirname(dotnet), CSHARP_GAME_INSPECTOR_TYPE_INFO: "1" },
+      timeoutMs: 180_000,
     });
     scan = JSON.parse(result.stdout.trim());
   } catch (error) {
@@ -163,6 +193,13 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   const read = active.filter(s => checked.has(s.dllPath));
   const missing = requested > active.length || scope.definitionCount > definitions.length;
   const partial = missing || scan.errors.length > 0;
+  const coverage = {
+    scanned: read.map(s => s.assembly), requested,
+    definitions: definitions.filter(s => scan.definitionFiles.includes(s.dllPath)).map(s => s.assembly),
+    definitionsRequested: scope.definitionCount,
+    ...(partial ? { failures: [...new Set([...(missing ? notes : []), ...scan.errors])]
+      .slice(0, 100).map(error => truncate(error, Infinity, 512)) } : {}),
+  };
   const lines: string[] = [];
   const footer: string[] = [];
   if (partial) {
@@ -190,11 +227,11 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   if (scan.code === 6) {
     if (scan.ambiguousName) {
       return reply([...lines, `WARN: Ambiguous type "${q.target}".`,
-        ...scan.headers.map(h => h.replace(/^# /, "")), "NEXT: Specify the fully qualified type name.", ...footer], false);
+        ...scan.headers.map(h => h.replace(/^# /, "")), "NEXT: Specify the fully qualified type name.", ...footer], false, {}, partial ? "PARTIAL" : "WARN", coverage);
     }
     return reply([...lines, `WARN: Multiple assemblies define "${q.target}".`,
       ...scan.headers.map(h => h.replace(/^# /, "")), q.action === "callees"
-        ? "NEXT: Specify dll to select the declaring assembly." : "Specify targetDll to select the declaring assembly.", ...footer], false);
+        ? "NEXT: Specify dll to select the declaring assembly." : "Specify targetDll to select the declaring assembly.", ...footer], false, {}, partial ? "PARTIAL" : "WARN", coverage);
   }
   if (!scan.hits.length) {
     if (!partial) {
@@ -202,7 +239,7 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
       lines.push(scan.typeFound ? `WARN: Member "${member}" was not found on "${q.target}" in ${where}.`
         : `WARN: Type "${q.target}" was not found in ${where}.`);
     }
-    return reply([...lines, ...footer], !partial);
+    return reply([...lines, ...footer], !partial, {}, partial ? "PARTIAL" : "WARN", coverage);
   }
 
   const total = scan.hits.reduce((sum, h) => sum + h.rows.length, 0);
@@ -226,6 +263,8 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   const limit = q.limit ?? 400;
   let skip = offset, returned = 0, sites = 0, fragments = 0, consumed = 0;
   const body: string[] = [];
+  const rows: NonNullable<InspectorResult["rows"]> = [];
+  let group = 0;
   const siteCount = scan.hits.reduce((sum, hit) => sum + hit.rows.reduce((count, row) => count + row.sites, 0), 0);
   const maximumPosition = total + siteCount;
   const maxPage = pageLine({
@@ -243,6 +282,7 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
     let label = q.action === "derived" ? "" : truncate("[" + describe(source) + "]", 1, INSPECT_BYTES / 8);
     const rowBudget = INSPECT_BYTES - fixedBytes - 1 - (label ? Buffer.byteLength(label) + 1 : 0);
     for (const row of hit.rows) {
+      const groupIndex = group++;
       for (const piece of pageRows(row, rowBudget)) {
         if (skip > 0) {
           skip--;
@@ -256,6 +296,21 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
         if (label) body.push(label);
         label = "";
         body.push(piece.text);
+        const fragment = piece.fragment;
+        const data = piece.text === row.text ? row.data
+          : fragment && row.data ? clipFields(row.data, piece.signatureBudget ?? 0)
+          : undefined;
+        const ilOffsets = row.ilOffsets && (fragment
+          ? row.ilOffsets.slice(fragment.start - 1, fragment.end)
+          : row.ilOffsets);
+        rows.push({
+          dll: source.assembly,
+          group: groupIndex,
+          ...(data ?? { text: piece.text, ...(piece.text !== row.text ? { truncated: true } : {}) }),
+          ...(q.action !== "derived" ? { sites: piece.sites } : {}),
+          ...(ilOffsets ? { ilOffsets } : {}),
+          ...(fragment ? { fragment } : {}),
+        });
         bodyBytes += size;
         consumed++;
         if (piece.startsGroup) returned++;
@@ -267,5 +322,8 @@ export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
   const page = fields(hasMore ? offset + consumed : null);
   return reply([header, pageLine(page), ...body, ...footer], !partial, {
     scanned: read.map(describe), ...page,
+  }, partial ? "PARTIAL" : "PASS", {
+    ...coverage, rows, page,
+    ...(partial ? { message: boundResult([lines[0], ...footer].join("\n")) } : {}),
   });
 }

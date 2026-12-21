@@ -43,6 +43,8 @@ test("tModLoader registers both C# inspection tools and the shared skill", () =>
     "inspect_game_api",
     "inspect_game_code",
   ]);
+  for (const tool of [api, code])
+    assert.equal(tool.outputSchema?.type, "object", tool.name);
   assert.ok((api.parameters.properties ?? api.parameters).dll);
   assert.ok((api.parameters.properties ?? api.parameters).targetDll);
   assert.ok((code.parameters.properties ?? code.parameters).force);
@@ -99,17 +101,22 @@ const runtime = process.env.PI_DESKTOP_DOTNET;
 const installed = readPaths(root).tmlAssembly;
 const live = runtime && installed ? test : test.skip;
 live("registered API reads tModLoader and follows JSON offsets", async () => {
-  const first = await query(api, {
-    action: "search",
-    target: "ModifyTooltips",
-    limit: 1,
+  const args = { action: "search", target: "ModifyTooltips", limit: 1 };
+  const result = await api.execute("check", args, undefined, undefined, {
+    cwd: root,
   });
-  const page = JSON.parse(first.match(/^# Page: (.+)$/m)[1]);
+  const first = result.content[0].text;
+  const direct = JSON.parse(first.match(/^# Page: (.+)$/m)[1]);
+  const data = result.structuredContent;
+  assert.equal(data?.action, args.action);
+  assert.equal(data.status, "PASS");
+  assert.equal(data.rows.length, 1);
+  const page = data.page ?? data.pages[0];
+  for (const [key, value] of Object.entries(direct))
+    assert.equal(page[key], value);
   assert.equal(page.next_offset, 1);
   const second = await query(api, {
-    action: "search",
-    target: "ModifyTooltips",
-    limit: 1,
+    ...args,
     offset: page.next_offset,
   });
   assert.ok(second.includes('"offset":1'));
@@ -149,6 +156,9 @@ test("missing and damaged probes fail before runtime lookup", async (t) => {
       { cwd },
     );
     assert.equal(result.details.reason, "PROBE_INVALID");
+    assert.match(result.content[0].text, /^FAIL:/);
+    assert.equal(result.structuredContent?.status, "FAIL");
+    assert.equal(result.structuredContent.action, "search");
     await copyFile(join("tools/api-probe", name), file);
     assert.equal(invalidProbeFile(cwd), undefined);
   }

@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
+import { inspectorOutputSchema } from "../../vendor/csharp-game-inspector/lib/structured.ts";
 import { createApiInspector } from "../../vendor/csharp-game-inspector/extensions/inspect-game-api.ts";
 import {
   probeDll,
@@ -32,8 +33,9 @@ export default function register(pi: ExtensionAPI) {
       "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
       "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
       "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Verify implementations with inspect_game_code.",
-      "For inspect_game_api, continue with the exact numeric next_offset from the # Page: JSON. Stop at null. Report missing coverage when results are PARTIAL.",
+      "In CodeMode, inspect_game_api returns an object. Use rows and page or pages. For direct calls, read # Page: JSON. Use the page DLL when present. Follow next_offset even when returned is zero. Stop when next_offset is null. Report missing coverage on PARTIAL.",
     ],
+    outputSchema: inspectorOutputSchema as TSchema,
     parameters: Type.Object(
       {
         action: Type.Union(

@@ -52,14 +52,37 @@ filtering, comparisons and statistics.
 
 - Batch independent queries with `Promise.allSettled`.
 - Run dependent queries in order.
-- Reuse results, including the first page.
+- Reuse results, including the first page. Use `store(key, value)`
+  and `load(key)` across CodeMode calls when needed.
 - Collect related statistics in one traversal.
-- Return only relevant evidence and summaries.
+- Filter and aggregate inside CodeMode. Return only relevant
+  signatures, source excerpts and counts.
+- Read full method bodies when control flow matters.
 - Use direct tool calls when CodeMode is unavailable.
+
+For a large single-source result, save it and return matching lines.
+Replace the query and pattern for the task.
+
+```javascript
+const r = await tools.inspect_game_api(query);
+store("source", r);
+
+return {
+  status: r.status,
+  page: r.page,
+  message: r.message,
+  lines: r.text?.split("\n").filter(line => pattern.test(line))
+};
+```
+
+Use `load("source")` to inspect surrounding lines later.
 
 ## Pagination
 
-Parse the JSON object on each `# Page:` line.
+In CodeMode, check `status`. Read lists from `rows`, source and IL from `text` or `blocks`, and diagnostics from `message`.
+Read `page` or each assembly entry in `pages`.
+When returning partial evidence, preserve `status`, pagination
+and relevant diagnostics. For direct calls, read each `# Page:` line.
 
 | Field | Meaning |
 | --- | --- |
@@ -76,7 +99,7 @@ Stop at null, a repeated position or the requested scope.
 Keep each assembly's continuation separate.
 Never calculate offsets from `limit` or count formatted lines.
 
-### Example: count references
+### Count references in CodeMode
 
 Replace the identifiers and select the requested access and assembly scope.
 
@@ -91,13 +114,10 @@ const query = {
 let offset = 0, groups = 0, sites = 0;
 
 for (let i = 0; i < 100; i++) {
-  const text = await tools.inspect_game_api({ ...query, offset });
-  if (!text.startsWith("PASS:")) break;
+  const result = await tools.inspect_game_api({ ...query, offset });
+  if (result.status !== "PASS" || !result.page) break;
 
-  const line = text.split("\n").find(s => s.startsWith("# Page: "));
-  if (!line) break;
-
-  const page = JSON.parse(line.slice(8));
+  const page = result.page;
   groups += page.returned;
   sites += page.sites_returned;
 
@@ -113,6 +133,14 @@ for (let i = 0; i < 100; i++) {
 return { groups, sites, complete: false };
 ```
 
+For relationship rows, `ilOffsets` lists integer instruction positions.
+A split group uses `fragment` to mark its position range. Group fragments share the same `dll` and `group` within a query.
+Use page counters to count groups once. Use row fields to select examples. Check `scanned` before reporting coverage.
+
+API symbol rows include `kind`, `type`, `name` and `signature` where applicable. String rows use `value`.
+`references` and `callees` rows use `caller`, `target` and `sites`. `derived` rows use `type` and `depth`.
+Code search rows include `path`, `line` and `text`. Line zero identifies a file name match. Nearby lines are in `context`.
+
 ## Stop and report
 
 - Stop when the evidence answers the question.
@@ -121,6 +149,7 @@ return { groups, sites, complete: false };
 - Distinguish reference groups from individual locations.
 - Static analysis can miss reflection and dynamic dispatch.
 - Report missing assemblies and failed types on `PARTIAL`.
+- Limit conclusions to the assemblies the query actually read.
 - Zero matches in an incomplete dump do not prove absence.
 - Use `inspect_game_api` when the dump cannot cover a type.
 - Avoid repeated rebuilds with unchanged inputs.

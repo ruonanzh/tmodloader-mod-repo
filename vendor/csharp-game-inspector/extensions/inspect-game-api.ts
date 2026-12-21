@@ -3,6 +3,7 @@ import { truncate } from "../lib/decompile.ts";
 import { ambiguity, boundResult, fittingCount, INSPECT_BYTES, pageLine, partialCoverage, partialMiss, truncationNotice } from "../lib/inspection-results.ts";
 import { inspectRelations, validateRelationArgs, type Query } from "../lib/api-references.ts";
 import type { ApiHost, ApiSource } from "../lib/host.ts";
+import type { InspectorPage, InspectorResult } from "../lib/structured.ts";
 
 const ACTIONS = new Set(["search", "members", "decompile", "il", "strings", "references", "callees", "derived"]);
 
@@ -11,6 +12,7 @@ interface ProbeRun {
   stdout: string;
   error?: string;
   memberMissing?: boolean;
+  rows?: InspectorResult["rows"];
   identity?: { rank: number; names: string[] };
 }
 
@@ -19,21 +21,26 @@ function identity(stderr: string) {
   return json ? JSON.parse(json) as ProbeRun["identity"] : undefined;
 }
 
+function queryRows(stderr: string): InspectorResult["rows"] {
+  const json = stderr.match(/^# query-rows (.+)$/m)?.[1];
+  return json ? JSON.parse(json) : undefined;
+}
+
+function failedResult(action: string, reason: string, message: string) {
+  return {
+    content: [{ type: "text" as const, text: message }],
+    details: { ok: false, reason },
+    structuredContent: { status: "FAIL", action, reason, message } satisfies InspectorResult,
+  };
+}
+
 export function createApiInspector(host: ApiHost) {
   const { runAsync } = host;
   return async function inspect(params: Query, ctx: { cwd: string }) {
     const repoRoot = ctx.cwd;
     const action = String(params.action ?? "");
     if (!ACTIONS.has(action)) {
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: boundResult(`FAIL: unknown action ${JSON.stringify(params.action)}.\nNEXT: use one of search, members, decompile, il, strings, references, callees, or derived.`),
-          },
-        ],
-        details: { ok: false, reason: "BAD_ACTION" },
-      };
+      return failedResult(action, "BAD_ACTION", boundResult(`FAIL: unknown action ${JSON.stringify(params.action)}.\nNEXT: use one of search, members, decompile, il, strings, references, callees, or derived.`));
     }
 
     const target = (params.target ?? "").trim();
@@ -48,47 +55,23 @@ export function createApiInspector(host: ApiHost) {
 
     const probeDll = host.probeDll(repoRoot);
     if (host.invalidProbeFile(repoRoot)) {
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: boundResult(`FAIL: The bundled API probe is missing or invalid.\nExpected: ${probeDll}\nNEXT: Restore the bundled API probe from the workspace repository and run check_runtime.`),
-          },
-        ],
-        details: { ok: false, reason: "PROBE_INVALID" },
-      };
+      return failedResult(action, "PROBE_INVALID", boundResult(`FAIL: The bundled API probe is missing or invalid.\nExpected: ${probeDll}\nNEXT: Restore the bundled API probe from the workspace repository and run check_runtime.`));
     }
 
     const dotnet = host.dotnetPath(repoRoot);
     if (!dotnet) {
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: "FAIL: The .NET runtime is unavailable.\nNEXT: Run check_runtime to check code inspection readiness.",
-          },
-        ],
-        details: { ok: false, reason: "NO_DOTNET" },
-      };
+      return failedResult(action, "NO_DOTNET", "FAIL: The .NET runtime is unavailable.\nNEXT: Run check_runtime to check code inspection readiness.");
     }
 
     const scan = host.selectSources(repoRoot, params, "scan");
     const { sources: active, requested, notes, resolverRoot, next = [] } = scan;
     if (!active.length) {
       const wanted = (params.dll ?? "all").trim().toLowerCase().replace(/\.dll$/, "");
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: boundResult([
-              `FAIL: no assembly to inspect${wanted === "all" ? "" : ` for label "${wanted}"`}.`,
-              ...notes,
-              ...(next.length ? next : ["NEXT: run try_set_game_dir first."]),
-            ].join("\n")),
-          },
-        ],
-        details: { ok: false, reason: "NO_SOURCE" },
-      };
+      return failedResult(action, "NO_SOURCE", boundResult([
+        `FAIL: no assembly to inspect${wanted === "all" ? "" : ` for label "${wanted}"`}.`,
+        ...notes,
+        ...(next.length ? next : ["NEXT: run try_set_game_dir first."]),
+      ].join("\n")));
     }
 
     const describe = (s: ApiSource) =>
@@ -133,7 +116,7 @@ export function createApiInspector(host: ApiHost) {
         });
         const stdout = r.stdout.replace(/\r?\n$/, "");
         if (stdout.startsWith("## ") || /^# (search|strings): 0 match/.test(stdout)) {
-          runs.push({ source: s, stdout, identity: identity(r.stderr) });
+          runs.push({ source: s, stdout, identity: identity(r.stderr), rows: queryRows(r.stderr) });
         } else {
           runs.push({ source: s, stdout, error: r.stderr.trim() || "Missing probe output" });
         }
@@ -158,6 +141,11 @@ export function createApiInspector(host: ApiHost) {
     const hits = selected.filter(run => run.stdout.startsWith("## "));
     const scope = valid.map(run => describe(run.source)).join(", ");
     const partial = valid.length < requested;
+    const failures = errors.map(run => describe(run.source) + " - " + run.error?.replace(/^## .*\n# ERROR: /, ""));
+    const coverage = {
+      scanned: valid.map(run => run.source.assembly), requested,
+      ...(partial ? { failures: [...notes, ...failures].slice(0, 100).map(error => truncate(error, Infinity, 512)) } : {}),
+    };
     const candidates = selected.flatMap(run => (run.identity?.names ?? []).map(name => ({
       name, dll: basename(run.source.dllPath),
     })));
@@ -166,8 +154,13 @@ export function createApiInspector(host: ApiHost) {
       const lines = partial ? [partialCoverage(valid.map(run => describe(run.source)), requested,
         [...notes, ...errors.map(run => describe(run.source) + " - " + run.error)])] : [];
       lines.push(ambiguity(target, candidates.map(c => `[${c.dll}] ${c.name}`), same));
+      const text = boundResult(lines.join("\n"));
       return {
-        content: [{ type: "text" as const, text: boundResult(lines.join("\n")) }],
+        content: [{ type: "text" as const, text }],
+        structuredContent: {
+          status: partial ? "PARTIAL" : "WARN", action, target, reason: "AMBIGUOUS_TYPE", message: text,
+          candidates, ...coverage,
+        } satisfies InspectorResult,
         details: { ok: false, reason: "AMBIGUOUS_TYPE", candidateCount: candidates.length, action, target },
       };
     }
@@ -184,7 +177,6 @@ export function createApiInspector(host: ApiHost) {
       footer.push(...suggestions.slice(0, 2));
     }
     if (partial) {
-      const failures = errors.map(run => describe(run.source) + " - " + run.error?.replace(/^## .*\n# ERROR: /, ""));
       summary = partialCoverage(valid.map(run => describe(run.source)), requested, [...notes, ...failures]);
       if (!hits.length) footer.unshift(partialMiss(params.member ? target + "." + params.member : target));
       footer.push("NEXT: Report the available results and the coverage limitations. Retry only if complete coverage is required.");
@@ -200,15 +192,18 @@ export function createApiInspector(host: ApiHost) {
       const title = [`[${describe(run.source)}]`];
       if (!matchPaging) title.push(header);
       const titleBudget = Math.floor(INSPECT_BYTES / 4 / Math.max(1, (matchPaging ? valid : hits).length));
+      const metadata = (returned: number): InspectorPage => {
+        const end = offset + returned;
+        const more = total === undefined ? returned < lines.length : end < total;
+        return {
+          returned, offset, next_offset: more ? end : null,
+          ...(total === undefined ? {} : { total }), ...(dll === undefined ? {} : { dll }),
+        };
+      };
       return {
-        lines,
+        lines, sources: run.rows, dll: run.source.assembly, metadata,
         render(rows: string[]) {
-          const returned = rows.length;
-          const end = offset + returned;
-          const more = total === undefined ? returned < lines.length : end < total;
-          return [truncate(title.join("\n"), Infinity, titleBudget), pageLine({
-            returned, offset, next_offset: more ? end : null, total, dll,
-          }), ...rows].join("\n");
+          return [truncate(title.join("\n"), Infinity, titleBudget), pageLine(metadata(rows.length)), ...rows].join("\n");
         },
       };
     });
@@ -227,6 +222,10 @@ export function createApiInspector(host: ApiHost) {
       streams.length = retained;
     }
     let remaining = limit;
+    const pages: InspectorPage[] = [];
+    const data: NonNullable<InspectorResult["rows"]> = [];
+    const textBlocks: { dll: string; text: string }[] = [];
+    const typedRows = action !== "decompile" && action !== "il";
     for (const [i, stream] of streams.entries()) {
       const available = INSPECT_BYTES - Buffer.byteLength([prefix, ...blocks.filter((_, index) => index !== i), ...footer].join("\n")) - 1;
       const count = Math.min(remaining, stream.lines.length);
@@ -238,10 +237,27 @@ export function createApiInspector(host: ApiHost) {
         if (space > 0) rows.push(truncate(stream.lines[0], Infinity, space));
       }
       remaining -= rows.length;
+      pages.push(stream.metadata(rows.length));
+      if (typedRows) {
+        for (const [i, text] of rows.entries()) {
+          const source = stream.sources?.[i];
+          const truncated = text !== stream.lines[i];
+          data.push({ dll: stream.dll, ...(source && !truncated ? source : { text, ...(truncated ? { truncated } : {}) }) });
+        }
+      } else {
+        textBlocks.push({ dll: stream.dll, text: rows.join("\n") });
+      }
       blocks[i] = stream.render(rows);
     }
 
+    const status = partial || omittedStreamPages ? "PARTIAL" : !hits.length && !matchPaging ? "WARN" : "PASS";
     return {
+      structuredContent: {
+        status, action, target, ...coverage,
+        ...(pages.length === 1 ? { page: pages[0] } : { pages }),
+        ...(typedRows ? { rows: data } : textBlocks.length > 1 ? { blocks: textBlocks } : { text: textBlocks[0]?.text ?? "" }),
+        ...(status !== "PASS" ? { message: [prefix, ...footer].join("\n") } : {}),
+      } satisfies InspectorResult,
       content: [
         {
           type: "text" as const,

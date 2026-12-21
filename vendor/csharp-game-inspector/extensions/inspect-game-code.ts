@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
-import { ambiguity, boundResult, INSPECT_BYTES, pageLine, partialCoverage, partialMiss } from "../lib/inspection-results.ts";
+import { basename, join, resolve } from "node:path";
+import { ambiguity, boundedInspection, boundResult, INSPECT_BYTES, pageLine, partialCoverage, partialMiss } from "../lib/inspection-results.ts";
+import type { InspectorFields, InspectorResult, InspectorStatus } from "../lib/structured.ts";
 import type { DumpHost, Progress } from "../lib/host.ts";
 import { resolveDumpTypes, typeSource } from "../lib/type-resolution.ts";
 import {
@@ -56,6 +57,39 @@ function incomplete(manifest: Manifest | null, status = false) {
   };
 }
 
+// Preserve aggregate counts even when a detailed coverage list is clipped.
+function boundedEntries<T>(entries: readonly T[]): T[] {
+  let bytes = 2;
+  const kept = [];
+  for (const entry of entries) {
+    bytes += Buffer.byteLength(JSON.stringify(entry)) + 1;
+    if (bytes > INSPECT_BYTES / 8) break;
+    kept.push(entry);
+  }
+  return kept;
+}
+
+function dumpCoverage(manifest: Manifest | null, partial?: ReturnType<typeof incomplete>) {
+  const assemblies = (manifest?.assemblies ?? []).map(a => ({
+    assembly: a.name, files: a.files ?? 0, failed: a.failed ?? 0,
+  }));
+  const coverage = boundedEntries(assemblies);
+  const missing = boundedEntries(partial?.details.missing ?? []);
+  const failedAssemblies = boundedEntries(partial?.details.failedAssemblies ?? []);
+  const truncated = coverage.length < assemblies.length || (partial &&
+    (missing.length < partial.details.missing.length || failedAssemblies.length < partial.details.failedAssemblies.length));
+  return {
+    coverage,
+    ...(partial ? { ...partial.details, missing, failedAssemblies } : {}),
+    ...(manifest?.contents?.typeFiles === undefined ? {} : { typeFiles: manifest.contents.typeFiles }),
+    ...(truncated ? {
+      coverageTruncated: true, assemblyCount: assemblies.length,
+      missingCount: partial?.details.missing.length ?? 0,
+      failedAssemblyCount: partial?.details.failedAssemblies.length ?? 0,
+    } : {}),
+  };
+}
+
 interface CodeQuery {
   action: "status" | "dump" | "type" | "body" | "search";
   target?: string;
@@ -88,14 +122,22 @@ export function createCodeInspector(host: DumpHost) {
       throw new Error("INVALID_ARGS: context must be an integer from 0 to 50.");
     }
     const cwd = ctx.cwd;
+    const output = (
+      text: string,
+      details: Record<string, unknown>,
+      status: InspectorStatus,
+      fields: InspectorFields = {},
+    ) => ({
+      content: [{ type: "text" as const, text: boundResult(text) }],
+      details,
+      structuredContent: { ...fields, status, action: params.action } satisfies InspectorResult,
+    });
     let cfg;
     try {
       cfg = host.loadConfig(cwd);
     } catch (error) {
-      return {
-        content: [{ type: "text" as const, text: boundResult(`FAIL: ${(error as Error).message}`) }],
-        details: { ok: false, reason: "CONFIG" },
-      };
+      const message = `FAIL: ${(error as Error).message}`;
+      return output(message, { ok: false, reason: "CONFIG" }, "FAIL", { message: boundResult(message), reason: "CONFIG" });
     }
 
     // Where the DLLs are. Its absence is a business result, not an exception:
@@ -188,23 +230,21 @@ export function createCodeInspector(host: DumpHost) {
       }
     };
 
-    const wrap = (text: string, details: Record<string, unknown> = {}) => ({
-      content: [{ type: "text" as const, text: boundResult(text) }],
-      details: { ok: true, ...details },
-    });
-    const failed = (text: string, details: Record<string, unknown> = {}) => ({
-      content: [{ type: "text" as const, text: boundResult(text) }],
-      details: { ok: false, ...details },
-    });
-
+    const wrap = (text: string, details: Record<string, unknown>, fields: InspectorFields = {}) =>
+      output(text, { ok: true, ...details }, "PASS", fields);
+    const failed = (text: string, details: Record<string, unknown>, status: "PARTIAL" | "FAIL", fields: InspectorFields) =>
+      output(text, { ok: false, ...details }, status, fields);
 
     try {
       if (params.action === "status") {
         const freshness = checkFreshness(cwd, cfg, managedDir, host.expandHome);
         const manifest = freshness.manifest;
         const partial = freshness.state === "fresh" && incomplete(manifest, true);
-        if (partial) return failed([partial.coverage, partial.retry].join("\n"),
-          { dir, freshness: "fresh", ...partial.details });
+        if (partial) {
+          const text = [partial.coverage, partial.retry].join("\n");
+          const details = { dir, freshness: "fresh", ...partial.details };
+          return failed(text, details, "PARTIAL", { dir, freshness: "fresh", ...dumpCoverage(manifest, partial), message: text });
+        }
         const problem = firstProblem();
         const dumpRung: Rung =
           freshness.state === "fresh"
@@ -223,24 +263,26 @@ export function createCodeInspector(host: DumpHost) {
         const coverage = (manifest?.assemblies ?? []).map((a) => `${a.name} (${a.files} files)`).join(", ");
         const facts = manifest ? [`  build: ${manifest.build?.label ?? "unknown"}`, `  coverage: ${coverage}`] : [];
         const fresh = freshness.state === "fresh";
-        const head = !fresh && problem
-          ? `FAIL: the dump cannot be used yet. Expected ${dir}.`
+        const [status, head] = !fresh && problem
+          ? ["FAIL", `FAIL: the dump cannot be used yet. Expected ${dir}.`] as const
           : freshness.state === "missing"
-            ? `FAIL: no dump for this repository. Expected ${dir}.`
+            ? ["FAIL", `FAIL: no dump for this repository. Expected ${dir}.`] as const
             : !fresh
-              ? "PARTIAL: the dump is stale."
+              ? ["PARTIAL", "PARTIAL: the dump is stale."] as const
               : problem
-                ? `PARTIAL: the dump is current, but a rebuild would stop at ${problem.name}.`
-                : `PASS: the dump is current. ${dir}`;
+                ? ["PARTIAL", `PARTIAL: the dump is current, but a rebuild would stop at ${problem.name}.`] as const
+                : ["PASS", `PASS: the dump is current. ${dir}`] as const;
         const next = problem
           ? problemText(problem)
           : fresh
             ? ""
             : "NEXT: action=search/type/body rebuild it by themselves; action=dump rebuilds now.";
         const text = [head, ...table, ...facts, next].filter(Boolean).join("\n");
-        return fresh && !problem
-          ? wrap(text, { dir, freshness: "fresh" })
-          : failed(text, { dir, freshness: freshness.state, reason: problem?.name ?? "DUMP" });
+        const fields = { dir, freshness: freshness.state, ...dumpCoverage(manifest) };
+        return status === "PASS"
+          ? wrap(text, { dir, freshness: "fresh" }, fields)
+          : failed(text, { dir, freshness: freshness.state, reason: problem?.name ?? "DUMP" }, status,
+            { ...fields, reason: problem?.name ?? "DUMP", message: boundResult(text) });
       }
 
       if (params.action === "dump") {
@@ -254,8 +296,12 @@ export function createCodeInspector(host: DumpHost) {
           const sameScope = !extra.length || (extra.length === previous.length && extra.every((name, i) => name === previous[i]));
           if (freshness.state === "fresh" && sameScope && !params.force) {
             const partial = incomplete(freshness.manifest);
-            if (partial) return failed([partial.coverage, partial.retry].join("\n"), { dir, ...partial.details });
-            return wrap(`SKIP: the dump is already current (${dir}). Pass force=true to rebuild it anyway.`);
+            const fields = { dir, freshness: "fresh", reused: true, ...dumpCoverage(freshness.manifest, partial) };
+            if (partial) {
+              const text = [partial.coverage, partial.retry].join("\n");
+              return failed(text, { dir, ...partial.details }, "PARTIAL", { ...fields, message: text });
+            }
+            return wrap(`SKIP: the dump is already current (${dir}). Pass force=true to rebuild it anyway.`, {}, fields);
           }
           const built = await rebuild(extra);
           const facts = [
@@ -263,11 +309,15 @@ export function createCodeInspector(host: DumpHost) {
             `  coverage: ${(built.manifest.assemblies ?? []).map((a) => a.name).join(", ")}`,
           ];
           const partial = incomplete(built.manifest);
-          if (partial) return failed([partial.coverage, partial.retry].join("\n"),
-            { dir, seconds: built.seconds, ...partial.details });
+          const fields = { dir, seconds: built.seconds, freshness: "fresh", reused: false, ...dumpCoverage(built.manifest, partial) };
+          if (partial) {
+            const text = [partial.coverage, partial.retry].join("\n");
+            return failed(text, { dir, seconds: built.seconds, ...partial.details }, "PARTIAL",
+              { ...fields, message: text });
+          }
           return wrap(
             [`PASS: rebuilt the dump in ${built.seconds.toFixed(1)}s.`, ...facts].join("\n"),
-            { dir, seconds: built.seconds },
+            { dir, seconds: built.seconds }, fields,
           );
         });
       }
@@ -284,7 +334,9 @@ export function createCodeInspector(host: DumpHost) {
       const coverage = partial?.coverage ?? "";
       const retry = partial?.retry ?? "";
       const noteText = truncate(note, Infinity, INSPECT_BYTES / 8);
-      const respond = (text: string, details: Record<string, unknown>) => {
+      const respond = (
+        text: string, details: Record<string, unknown>, fields: InspectorFields, status: "PASS" | "WARN" = "PASS",
+      ) => {
         if (partial) {
           const missed = (details.matches === 0 && offset === 0) || details.reason === "TYPE_NOT_FOUND" || details.reason === "METHOD_NOT_FOUND";
           const lookup = params.member ? target + "." + params.member : target;
@@ -293,9 +345,17 @@ export function createCodeInspector(host: DumpHost) {
             ? pageLine({ returned: 0, offset, next_offset: null }) : "";
           return failed([coverage, result, emptyPage, retry].filter(Boolean).join("\n"), {
             ...details, ...partial.details,
+          }, "PARTIAL", {
+            ...fields,
+            ...dumpCoverage(manifest, partial),
+            message: boundedInspection([coverage, missed || status === "WARN" ? result : ""].filter(Boolean).join("\n"),
+              retry, INSPECT_BYTES / 4),
           });
         }
-        return wrap([text, noteText].filter(Boolean).join("\n"), details);
+        const content = [text, noteText].filter(Boolean).join("\n");
+        return status === "WARN"
+          ? output(content, { ok: true, ...details }, status, { ...fields, message: boundResult(text) })
+          : wrap(content, details, fields);
       };
       const tree = treeDir(cwd);
       const boundedHeader = (text: string) => truncate(text, Infinity, INSPECT_BYTES / 8);
@@ -307,7 +367,7 @@ export function createCodeInspector(host: DumpHost) {
 
       if (params.action === "search") {
         const maxHeader = boundedHeader(searchHeader(target, limit, limit));
-        const { text, returned, files, next } = searchPage(tree, target, offset, limit, context, bodyBudget(maxHeader));
+        const { text, rows, nearby, returned, files, next } = searchPage(tree, target, offset, limit, context, bodyBudget(maxHeader));
         const header = boundedHeader(!returned && !offset
           ? `PASS: 0 matches for "${target}" in the dump.`
           : searchHeader(target, returned, files));
@@ -318,18 +378,21 @@ export function createCodeInspector(host: DumpHost) {
           files,
           capped: next !== null,
           ...metadata,
-        });
+        }, { rows, page: metadata, ...(nearby.length ? { context: nearby } : {}) });
       }
 
       const candidates = resolveDumpTypes(tree, target, () => listTree(tree));
       if (candidates.length > 1) {
         const names = candidates.map(t => t.assembly + "/" + t.full);
-        return respond(ambiguity(target, names), { ok: false, reason: "AMBIGUOUS_TYPE", candidateCount: names.length });
+        return respond(
+          ambiguity(target, names), { ok: false, reason: "AMBIGUOUS_TYPE", candidateCount: names.length },
+          { reason: "AMBIGUOUS_TYPE", candidates: boundedEntries(names), candidateCount: names.length }, "WARN",
+        );
       }
       if (!candidates.length) {
         return respond(
           `WARN: Type "${target}" was not found in the dump. Try action=search with a shorter name.`,
-          { reason: "TYPE_NOT_FOUND" },
+          { reason: "TYPE_NOT_FOUND" }, { reason: "TYPE_NOT_FOUND" }, "WARN",
         );
       }
       const type = candidates[0];
@@ -345,6 +408,7 @@ export function createCodeInspector(host: DumpHost) {
             listed.capped,
           )}\n${truncate(listed.hits.join("\n"), 60)}`,
           { reason: "METHOD_NOT_FOUND", capped: listed.capped },
+          { reason: "METHOD_NOT_FOUND", path: resolve(tree, rel) }, "WARN",
         );
       }
       const header = boundedHeader(found ? bodyHeader(rel, params.member, found.length) : `# ${rel}`);
@@ -354,17 +418,15 @@ export function createCodeInspector(host: DumpHost) {
       return respond(`${header}\n${pageLine(metadata)}\n${page.text}`, {
         ...(found ? { methods: found.length } : { file: rel }),
         ...metadata, capped: page.next !== null,
-      });
+      }, { path: resolve(tree, rel), text: page.text, page: metadata });
     } catch (error) {
       const message = (error as Error).message;
       if (message.startsWith("PROBE_DUMP_FAILED:")) throw error;
       if (!message.includes("\nNEXT:")) {
         throw new Error(`INSPECT_CODE_FAILED: ${message}`);
       }
-      return {
-        content: [{ type: "text" as const, text: boundResult(`FAIL: ${message}`) }],
-        details: { ok: false, reason: "DUMP", dir },
-      };
+      const text = `FAIL: ${message}`;
+      return failed(text, { dir, reason: "DUMP" }, "FAIL", { dir, reason: "DUMP", message: boundResult(text) });
     }
   };
 }
