@@ -28,7 +28,11 @@
   }
 
   function centerSpawn(view) {
-    const { x, y } = view.world.spawn;
+    return centerTile(view, view.world.spawn);
+  }
+
+  function centerTile(view, { x, y }) {
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= view.world.width || y >= view.world.height) return view;
     return center({ ...view, scale: clamp(view.scale, Math.max(SPAWN_SCALE, fitScale(view)), MAX_SCALE), fitted: false }, x + 0.5, y + 0.5);
   }
 
@@ -65,13 +69,51 @@
     };
   }
 
-  function tileAt(view, x, y) {
+  function tileAt(view, x, y, { clampToWorld = false } = {}) {
     const origin = mapPoint(view, 0, 0);
     const tileX = Math.floor((x - origin.x) / view.scale);
     const tileY = Math.floor((y - origin.y) / view.scale);
+    if (clampToWorld) {
+      return { x: clamp(tileX, 0, view.world.width - 1), y: clamp(tileY, 0, view.world.height - 1) };
+    }
     if (tileX < 0 || tileY < 0 || tileX >= view.world.width || tileY >= view.world.height) return null;
     return { x: tileX, y: tileY };
   }
 
-  globalThis.WorldViewport = { openView, centerSpawn, fitWorld, fitScale, resize, pan, zoomAt, mapPoint, tileAt, MAX_SCALE };
+  function selectionBounds(start, end) {
+    return {
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(start.x - end.x) + 1,
+      height: Math.abs(start.y - end.y) + 1,
+    };
+  }
+
+  function chestMarker(view, chest) {
+    if (view.scale < 0.75) return null;
+    return {
+      ...mapPoint(view, chest.x + chest.width / 2, chest.y + chest.height / 2),
+      radius: clamp(view.scale * Math.min(chest.width, chest.height) / 2, 4, 6),
+    };
+  }
+
+  function chestAt(view, chests, x, y) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const chest of chests) {
+      const marker = chestMarker(view, chest);
+      if (!marker) continue;
+      const distance = Math.hypot(x - marker.x, y - marker.y);
+      if (distance <= marker.radius && distance < nearestDistance) {
+        nearest = chest;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  globalThis.WorldViewport = {
+    openView, centerSpawn, centerTile, fitWorld, fitScale, resize, pan, zoomAt, mapPoint, tileAt,
+    selectionBounds, chestMarker, chestAt, MAX_SCALE,
+  };
 })();

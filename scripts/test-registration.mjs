@@ -81,14 +81,16 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
   ]);
 });
 
-test("the world viewer registers a read-only editor with local scripts", () => {
+test("the world viewer can send selections but exposes no save or apply command", () => {
   const directory = join("editors", "world_editor");
   const registration = JSON.parse(
     readFileSync(join(directory, ".editor.tool.json"), "utf8"),
   );
   assert.equal(registration.apiVersion, 1);
   assert.equal(registration.id, "world_editor");
-  assert.equal(registration.mode, "view");
+  // The host requires edit mode for editor:sendPrompt, even for a read-only map.
+  assert.equal(registration.mode, "edit");
+  assert.equal(registration.applyCommand, undefined);
   assert.equal(registration.readScope, "mod");
   assert.deepEqual(registration.match, ["your_mods/*/world/project.world.json"]);
 
@@ -104,6 +106,11 @@ test("the world viewer registers a read-only editor with local scripts", () => {
     );
     assert.equal(body.trim(), "", "the editor entry must avoid inline scripts");
     assert.ok(existsSync(join(directory, source)), source);
+    assert.doesNotMatch(
+      readFileSync(join(directory, source), "utf8"),
+      /editor:(?:save|apply|pickImage)\b/,
+      source,
+    );
   }
 });
 

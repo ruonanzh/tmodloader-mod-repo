@@ -1,9 +1,17 @@
 ---
 name: world-generation
-description: Generate and compare tModLoader world candidates from seeds, then save the player's chosen world and link to its read-only map. Also use for mods that change generation passes, terrain, ores, structures or Hardmode conversion.
+description: Inspect a tile selection sent from the tModLoader World Editor. Also use to generate and compare world candidates, keep the player's chosen world, or change generation rules in a mod.
 ---
 
 # World generation
+
+## Inspect a selection in the World Editor
+
+If the player's message includes a world manifest and a tile rectangle from the World Editor, open that manifest in the bound project. Resolve `working.wld` relative to the manifest directory. Use the zero-based rectangle to inspect the current working save with the [read-only JavaScript reader](../../../tools/world/README.md#inspect-a-selection).
+
+For a question about one chest, look for its saved coordinates in the selection and report its vanilla contents. If multiple chests match, give their coordinates so the player can identify the intended chest. If none match, report the rectangle checked and ask the player to include the entire chest.
+
+Keep both save pairs intact. Do not generate another world or claim that a world edit was applied through this inspection. If the player asks for a change, explain what it would affect in the inspected area. State that the change has not been applied. If a requested detail depends on modded tiles or items in `.twld`, check a matching runtime capture or report that detail as unverified.
 
 ## Generate or compare worlds
 
@@ -24,7 +32,7 @@ The reader covers vanilla `.wld` data. If the check depends on modded tiles or i
 Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
 
 Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present.
-Link `world/project.world.json` using its actual workspace-relative path and translate the label **Open in World Editor**. The player can pan, zoom, fit the map, center on spawn and inspect tile coordinates.
+Link `world/project.world.json` using its actual workspace-relative path and translate the label **Open in World Editor**. The player can pan, zoom, fit the map, center on spawn, inspect tile coordinates and send the agent a question about a selected area.
 The World Editor shows a cached map of the working `.wld`. Modded data in the `.twld` sidecar is outside the map's coverage.
 If the player asks to open a previously selected world without a map cache, follow [prepare the map](../../../tools/world/README.md#view-the-selected-world).
 Report selection as a workspace handoff. Game installation is a separate task.

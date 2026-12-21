@@ -10,13 +10,46 @@ const sectionTable = 26;
 const name = "Synthetic world";
 const seed = "test-seed";
 const spawn = { x: 2062, y: 171 };
+const namedChest = "\u7269\u8d44";
 
-function makeWorld() {
-  const formatHeader = Buffer.alloc(sectionTable + 10 * 4 + 2);
+const chestMarkers = [
+  { x: 2, y: 0, width: 2, height: 2, tileType: 21, style: 2 },
+  { x: 4, y: 0, width: 3, height: 2, tileType: 88, style: 63 },
+  { x: 7, y: 0, width: 2, height: 2, tileType: 467, style: 1 },
+];
+
+function chestRecord(x, y, name, items) {
+  const nameBytes = Buffer.from(name, "utf8");
+  const header = Buffer.alloc(9 + nameBytes.length);
+  header.writeInt32LE(x);
+  header.writeInt32LE(y, 4);
+  header[8] = nameBytes.length;
+  nameBytes.copy(header, 9);
+  return Buffer.concat([header, ...Array.from({ length: 40 }, (_, slot) => {
+    const item = items[slot];
+    if (!item) return Buffer.alloc(2);
+    const bytes = Buffer.alloc(7);
+    bytes.writeInt16LE(item.quantity);
+    bytes.writeInt32LE(item.id, 2);
+    bytes[6] = item.prefix;
+    return bytes;
+  })]);
+}
+
+function makeWorld({ withChests = false } = {}) {
+  const frameImportantCount = withChests ? 468 : 0;
+  const frameTable = sectionTable + 10 * 4;
+  const formatHeader = Buffer.alloc(frameTable + 2 + Math.ceil(frameImportantCount / 8));
   formatHeader.writeInt32LE(194);
   formatHeader.write("relogic", 4);
   formatHeader[11] = 2;
   formatHeader.writeInt16LE(10, 24);
+  formatHeader.writeUInt16LE(frameImportantCount, frameTable);
+  if (withChests) {
+    for (const { tileType } of chestMarkers) {
+      formatHeader[frameTable + 2 + Math.floor(tileType / 8)] |= 1 << (tileType % 8);
+    }
+  }
 
   const header = Buffer.alloc(341 + name.length + seed.length);
   header[0] = name.length;
@@ -43,9 +76,25 @@ function makeWorld() {
     3, 1, 8, 0, 1,   // Red paint on dirt: third flag byte has bit 3 set.
   ])];
   for (let x = 0; x < width; x++) {
+    let usedRows = x === 0 ? 8 : 0;
+    const marker = withChests && chestMarkers.find((entry) => x >= entry.x && x < entry.x + entry.width);
+    if (marker) {
+      const wideId = marker.tileType > 255;
+      for (let dy = 0; dy < marker.height; dy++) {
+        const tile = Buffer.alloc(wideId ? 7 : 6);
+        tile[0] = wideId ? 34 : 2;
+        if (wideId) tile.writeUInt16LE(marker.tileType, 1);
+        else tile[1] = marker.tileType;
+        const frameOffset = wideId ? 3 : 2;
+        tile.writeInt16LE((marker.style * marker.width + x - marker.x) * 18, frameOffset);
+        tile.writeInt16LE(dy * 18, frameOffset + 2);
+        tiles.push(tile);
+      }
+      usedRows += marker.height;
+    }
     const run = Buffer.alloc(3);
     run[0] = 0x80;
-    run.writeInt16LE(height - (x === 0 ? 9 : 1), 1);
+    run.writeInt16LE(height - usedRows - 1, 1);
     tiles.push(run);
   }
   const footer = Buffer.alloc(name.length + 6);
@@ -54,10 +103,21 @@ function makeWorld() {
   footer.write(name, 2);
   footer.writeInt32LE(37, name.length + 2);
 
+  const chests = withChests ? Buffer.concat([
+    Buffer.from([4, 0, 40, 0]),
+    chestRecord(2, 0, namedChest, {
+      0: { id: 1, quantity: 1, prefix: 81 },
+      7: { id: 2, quantity: 123, prefix: 0 },
+      39: { id: 99999, quantity: 4, prefix: 3 },
+    }),
+    chestRecord(4, 0, "", { 2: { id: 3, quantity: 12, prefix: 0 } }),
+    chestRecord(7, 0, "", {}),
+    chestRecord(width, 0, "Out of bounds", {}),
+  ]) : Buffer.alloc(4);
   const sections = [
     header,
     Buffer.concat(tiles),
-    Buffer.alloc(4), // Chests.
+    chests,
     Buffer.alloc(2), // Signs.
     Buffer.alloc(2), // NPCs.
     Buffer.alloc(4), // Tile entities.
@@ -73,7 +133,7 @@ function makeWorld() {
   return Buffer.concat([formatHeader, ...sections]);
 }
 
-async function renderInWorker(input, signal) {
+async function withWorker(signal, useWorker) {
   const bundle = readFileSync(new URL("../editors/world_editor/worker-bundle.js", import.meta.url), "utf8");
   const sandbox = {};
   runInNewContext(bundle, sandbox);
@@ -89,42 +149,57 @@ async function renderInWorker(input, signal) {
         throw new Error("Pixel buffer must be transferred");
     };
     globalThis.close = () => parentPort.close();
-    globalThis.addEventListener = (type, handler, options) => {
-      if (type !== "message" || !options?.once)
-        throw new Error("Expected a single request");
-      let received = false;
-      parentPort.on("message", data => {
-        if (received) return;
-        received = true;
-        handler({ data });
-      });
+    globalThis.addEventListener = (type, handler) => {
+      if (type !== "message") throw new Error("Expected a message listener");
+      parentPort.on("message", data => handler({ data }));
     };
     ${sandbox.WORLD_WORKER_SOURCE}
   `, { eval: true });
 
-  const replies = [];
-  worker.on("message", reply => replies.push(reply));
-  const exited = new Promise((resolve, reject) => {
-    worker.once("error", reject);
-    worker.once("exit", resolve);
+  const request = (data, transfer) => new Promise((resolve, reject) => {
+    if (worker.threadId === -1) {
+      reject(new Error("Worker exited before the next request"));
+      return;
+    }
+    const cleanup = () => {
+      worker.off("message", receive);
+      worker.off("error", fail);
+      worker.off("exit", exit);
+    };
+    const receive = (reply) => { cleanup(); resolve(reply); };
+    const fail = (error) => { cleanup(); reject(error); };
+    const exit = () => fail(new Error("Worker exited before replying"));
+    worker.once("message", receive);
+    worker.once("error", fail);
+    worker.once("exit", exit);
+    worker.postMessage(data, transfer);
   });
   const terminateOnAbort = () => { void worker.terminate(); };
   signal.addEventListener("abort", terminateOnAbort, { once: true });
   try {
-    const bytes = Uint8Array.from(input).buffer;
-    worker.postMessage({ bytes }, [bytes]);
-    assert.equal(bytes.byteLength, 0);
-    assert.equal(await exited, 0);
+    return await useWorker({
+      load(input) {
+        const bytes = Uint8Array.from(input).buffer;
+        const reply = request({ bytes }, [bytes]);
+        assert.equal(bytes.byteLength, 0);
+        return reply;
+      },
+      inspect(id, x, y) {
+        return request({ type: "inspect", id, x, y });
+      },
+    });
   } finally {
     signal.removeEventListener("abort", terminateOnAbort);
     await worker.terminate();
   }
-  assert.equal(replies.length, 1);
-  return replies[0];
+}
+
+function renderInWorker(input, signal) {
+  return withWorker(signal, (worker) => worker.load(input));
 }
 
 test("offline worker sends exact metadata and row-major RGBA tiles", { timeout: 10000 }, async ({ signal }) => {
-  const { pixels, ...metadata } = await renderInWorker(makeWorld(), signal);
+  const { pixels, chests, ...metadata } = await renderInWorker(makeWorld(), signal);
   assert.deepEqual(metadata, { width, height, spawn, name, seed });
   assert.equal(pixels.byteLength, width * height * 4);
   const rgba = new Uint8Array(pixels);
@@ -156,4 +231,79 @@ test("offline worker reports corrupted bytes and an out-of-bounds spawn", { time
   const rejected = await renderInWorker(badSpawn, signal);
   assert.match(rejected.error, /spawn.*bounds/i);
   assert.deepEqual(Object.keys(rejected), ["error"]);
+});
+
+test("worker stays available for tile queries after transferring its image", { timeout: 10000 }, async ({ signal }) => {
+  await withWorker(signal, async (worker) => {
+    const loaded = await worker.load(makeWorld());
+    assert.equal(loaded.pixels.byteLength, width * height * 4);
+    assert.deepEqual(await worker.inspect(1, 0, 0), {
+      type: "inspect", id: 1, x: 0, y: 0,
+      tile: { active: true, type: 0, wall: 0, liquid: 0, liquidType: 0, tileName: "Dirt", wallName: null, blockId: 0 },
+      chest: null,
+    });
+    const { tile: wall } = await worker.inspect(2, 0, 2);
+    assert.deepEqual(wall, {
+      active: false, type: null, wall: 30, liquid: 0, liquidType: 0, tileName: null, wallName: "GreenCandyCane", wallId: 30,
+    });
+    for (let liquidType = 1; liquidType <= 4; liquidType++) {
+      const { tile } = await worker.inspect(2 + liquidType, 0, 2 + liquidType);
+      assert.equal(tile.liquid, 255);
+      assert.equal(tile.liquidAmount, 255);
+      assert.equal(tile.liquidType, liquidType);
+    }
+    const { tile: painted } = await worker.inspect(7, 0, 7);
+    assert.equal(painted.blockColor, 1);
+    for (const [x, y] of [[-1, 0], [width, 0], [0, height], [0.5, 0]]) {
+      const { type, id, error } = await worker.inspect(8, x, y);
+      assert.equal(type, "inspect");
+      assert.equal(id, 8);
+      assert.match(error, /invalid tile coordinates/i);
+    }
+    const edge = await worker.inspect(9, width - 1, height - 1);
+    assert.equal(edge.tile.active, false);
+    assert.equal(edge.chest, null);
+  });
+});
+
+test("worker maps chest and dresser footprints to localized inventory with slot numbers", { timeout: 10000 }, async ({ signal }) => {
+  await withWorker(signal, async (worker) => {
+    const loaded = await worker.load(makeWorld({ withChests: true }));
+    assert.deepEqual(loaded.chests, chestMarkers);
+    const inventories = [
+      [
+        { slot: 0, id: 1, quantity: 1, prefix: 81, nameEn: "Iron Pickaxe", nameZh: "\u94c1\u9550" },
+        { slot: 7, id: 2, quantity: 123, prefix: 0, nameEn: "Dirt Block", nameZh: "\u571f\u5757" },
+        { slot: 39, id: 99999, quantity: 4, prefix: 3, nameEn: null, nameZh: null },
+      ],
+      [{ slot: 2, id: 3, quantity: 12, prefix: 0, nameEn: "Stone Block", nameZh: "\u77f3\u5757" }],
+      [],
+    ];
+    for (const [index, marker] of chestMarkers.entries()) {
+      const expected = { ...marker, name: index === 0 ? namedChest : "", items: inventories[index] };
+      for (let dx = 0; dx < marker.width; dx++) {
+        for (let dy = 0; dy < marker.height; dy++) {
+          const { chest, tile } = await worker.inspect(index, marker.x + dx, marker.y + dy);
+          assert.deepEqual(chest, expected);
+          assert.equal(tile.type, marker.tileType);
+        }
+      }
+    }
+    assert.equal((await worker.inspect(4, 6, 2)).chest, null);
+  });
+});
+
+test("worker reports queries before loading and clears the previous world on reload", { timeout: 10000 }, async ({ signal }) => {
+  await withWorker(signal, async (worker) => {
+    const before = await worker.inspect(10, 0, 0);
+    assert.deepEqual(before, { type: "inspect", id: 10, x: 0, y: 0, error: "Load a world before inspecting tiles" });
+    assert.equal((await worker.load(makeWorld({ withChests: true }))).chests.length, 3);
+    assert.ok((await worker.inspect(11, 2, 0)).chest);
+    const invalid = await worker.load(Buffer.alloc(0));
+    assert.ok(invalid.error);
+    assert.equal((await worker.inspect(12, 2, 0)).error, before.error);
+    const loaded = await worker.load(makeWorld());
+    assert.deepEqual(loaded.chests, []);
+    assert.equal((await worker.inspect(13, 2, 0)).chest, null);
+  });
 });

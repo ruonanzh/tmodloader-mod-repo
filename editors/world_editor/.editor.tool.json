@@ -4,7 +4,7 @@
   "name": "Terraria world map",
   "match": ["your_mods/*/world/project.world.json"],
   "entry": "index.html",
-  "mode": "view",
+  "mode": "edit",
   "readScope": "mod",
-  "description": "View the working Terraria world map."
+  "description": "Inspect the map and send selected tile coordinates to the agent."
 }

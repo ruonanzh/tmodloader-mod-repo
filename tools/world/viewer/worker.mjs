@@ -1,6 +1,7 @@
 import { FileReader } from "../../../vendor/terraria-world-file/index.mjs";
 import LAYERS from "../../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../../vendor/tedit-web/rendering/worldRenderer.js";
+import { indexChests, inspectTile } from "./query.mjs";
 
 const visible = {
   [LAYERS.BACKGROUND]: true,
@@ -12,11 +13,21 @@ const visible = {
   [LAYERS.WIRES]: false,
 };
 
+let world = null;
+
 self.addEventListener("message", async ({ data }) => {
+  const inspecting = data?.type === "inspect";
+  const query = inspecting ? { type: "inspect", id: data.id, x: data.x, y: data.y } : {};
   try {
+    if (inspecting) {
+      if (!world) throw new Error("Load a world before inspecting tiles");
+      self.postMessage({ ...query, ...inspectTile(world, data.x, data.y) });
+      return;
+    }
+    world = null;
     if (!(data?.bytes instanceof ArrayBuffer)) throw new Error("Expected world file bytes");
     const reader = await new FileReader().loadBuffer(data.bytes);
-    const { header, worldTiles: { tiles } } = reader.parse();
+    const { header, worldTiles: { tiles }, chests: { chests } } = reader.parse();
     const { width, height } = tiles;
     const spawn = { x: header.spawnTileX, y: header.spawnTileY };
     if (spawn.x < 0 || spawn.x >= width || spawn.y < 0 || spawn.y >= height) {
@@ -26,11 +37,11 @@ self.addEventListener("message", async ({ data }) => {
       throw new RangeError("Invalid world layer depth");
     }
     const pixels = renderRect({ header, tiles }, visible, { x: 0, y: 0, width, height });
+    const { markers, chestAt } = indexChests(tiles, chests);
 
-    self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels }, [pixels]);
+    world = { tiles, chestAt };
+    self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels, chests: markers }, [pixels]);
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : String(error) });
-  } finally {
-    self.close();
+    self.postMessage({ ...query, error: error instanceof Error ? error.message : String(error) });
   }
-}, { once: true });
+});

@@ -8,7 +8,7 @@ under the [MIT license](LICENSE). The checked-in JavaScript files match
 The world viewer uses TEdit Web's palette, tile variants, paint, coatings, liquids and
 backgrounds. The worker reads the map's `.wld` bytes with the separately vendored
 [Terraria world reader](../terraria-world-file/README.md). It draws the whole world
-once, transfers one row-major RGBA buffer with one pixel per tile, and closes.
+once, transfers one row-major RGBA buffer with one pixel per tile, and keeps the parsed tiles for hover and chest queries.
 Wiring is hidden in the world view. The editor supplies the worker source through
 a Blob URL so it can launch inside the sandbox.
 

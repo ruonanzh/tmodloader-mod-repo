@@ -116,7 +116,7 @@ An existing `world/` directory blocks selection, including a repeat of the same 
 
 ## View the selected world
 
-In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a read-only map from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates.
+In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a read-only map from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
 The map covers vanilla `.wld` data. Modded data in the `.twld` sidecar is outside the map's coverage. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
@@ -125,3 +125,15 @@ Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds re
 ```sh
 node tools/world/view-cache.mjs your_mods/river_world
 ```
+
+### Inspect a selection
+
+Open the manifest named in the player's message and resolve its `working.wld` path relative to the manifest directory. Use that `.wld` for inspection. For tile counts, pass the top left and size of the selection to `inspect-area.mjs`. Substitute the path and tile values from the current request.
+
+```sh
+node tools/world/examples/inspect-area.mjs your_mods/river_world/world/working/world.wld 2000 100 32 16
+```
+
+For a chest question, load the save with `loadWorld` and filter `world.chests` by each chest's `position.x` and `position.y`. A match has `x <= position.x < x + width` and `y <= position.y < y + height`. If one chest matches, read its non-null `items` entries. Each entry has an `id`, `stack` and `prefix`. Use `world.itemIds` to resolve a vanilla item ID to a name and report its stack count. If several chests match, give their coordinates. Include the entire chest in the selection to cover its saved location.
+
+Inspection leaves both save pairs intact. Use a matching runtime capture to verify modded details stored in `.twld`, or report them as unverified.

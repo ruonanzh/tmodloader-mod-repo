@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 const esbuildVersion = "0.25.12";
 const [toolsPath, option] = process.argv.slice(2);
@@ -19,10 +19,36 @@ const notices = await Promise.all(upstreamLicensePaths.map(async (path) => {
   return `${path}\n${license.replaceAll("\r\n", "\n").trimEnd()}`;
 }));
 
+const labelFields = new Map([
+  ["items.tsv", ["en", "zh"]],
+  ["tiles.tsv", ["key"]],
+  ["walls.tsv", ["key"]],
+]);
+
+const gameDataLabels = {
+  name: "world-viewer-labels",
+  setup(context) {
+    context.onLoad({ filter: /[\\/]docs[\\/]game-data[\\/](items|tiles|walls)\.tsv$/ }, async ({ path }) => {
+      const [header, ...lines] = (await readFile(path, "utf8")).trimEnd().split(/\r?\n/);
+      const fields = header.split("\t");
+      const [id, ...indexes] = ["id", ...labelFields.get(basename(path))].map((field) => fields.indexOf(field));
+      if (id < 0 || indexes.includes(-1)) throw new Error(`Missing label fields in ${path}`);
+      const labels = [];
+      for (const line of lines) {
+        const cells = line.split("\t");
+        const names = indexes.map((index) => cells[index] || null);
+        labels[Number(cells[id])] = names.length === 1 ? names[0] : names;
+      }
+      return { contents: JSON.stringify(labels), loader: "json" };
+    });
+  },
+};
+
 const result = await build({
   absWorkingDir: root,
   entryPoints: ["tools/world/viewer/worker.mjs"],
   alias: { "terraria-world-file": "./tools/world/viewer/tile-flags.mjs" },
+  plugins: [gameDataLabels],
   bundle: true,
   write: false,
   platform: "browser",
