@@ -1,9 +1,28 @@
 ---
 name: world-generation
-description: Add or modify tModLoader generation passes for terrain, ores, structures and Hardmode conversion. Covers pass order, seeded placement, world bounds and disposable-world tests.
+description: Generate and compare tModLoader world candidates from seeds, then save the player's chosen world. Also use for mods that change generation passes, terrain, ores, structures or Hardmode conversion.
 ---
 
 # World generation
+
+## Generate or compare worlds
+
+Use this route when the player wants a new world, a seed search, or a choice of terrain. For advice alone, answer from evidence without creating a project.
+
+For a generation request, translate the player's priorities into world settings and visible checks. A request for easy building near spawn can be checked against local slopes, open area and nearby water. Keep requested size, difficulty, evil and seed. Use defaults for unspecified settings. Search across random seeds when the player describes terrain without a seed.
+
+Follow [setup-workspace](../setup-workspace/SKILL.md) for tModLoader. Use the bound project. If none is bound, call `create_mod_folder` before writing files.
+Use the [world generation commands](../../../tools/world/README.md) to generate disposable candidates in `.preview/`. A standard generation request can use an empty project directory. Use `--mod` only when the player wants an existing confirmed mod's generation rules. Validate that package first.
+
+Compare the real maps and the matching survey or snapshot. Use the spawn preview for nearby details when available. Ground each comparison in observed facts such as distance from spawn or width of a dry surface. Treat survey biome ranges as estimates. Tell the player if the available evidence does not establish a requested feature.
+
+Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
+
+Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present. Link the manifest and report the workspace handoff. Opening the project in an editor and installing it in the game are outside this route.
+
+If the player changes the terrain preferences, generate additional candidates and revise the same comparison page. If generation fails, read the error and use the completed evidence you have. If selection reports an existing world directory, keep it and report the conflict.
+
+## Change the generation rules in a mod
 
 Use `ModSystem.ModifyWorldGenTasks()` for changes made while creating a new world.
 Use `ModifyHardmodeTasks()` for the initial Hardmode conversion.

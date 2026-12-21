@@ -160,7 +160,7 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
   if (process.platform === "darwin")
     env.DYLD_LIBRARY_PATH = join(cwd, "Libraries", "Native", "OSX");
   const log = join(root, "out.log");
-  async function run(extra: string[], monitor?: Monitor) {
+  async function run(extra: string[], monitor?: Monitor, timeoutMs = 180_000) {
     const args = [
       "tModLoader.dll",
       "-server",
@@ -178,7 +178,7 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
         await dotnetPath(),
         args,
         { cwd, env },
-        180000,
+        timeoutMs,
         (p, s) => {
           processHandle = p;
           p.stdout!.on("data", (data) => appendFileSync(log, data));

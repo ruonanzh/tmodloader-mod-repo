@@ -7,6 +7,9 @@ description: "Use to investigate tModLoader mechanics, write C# gameplay mods or
 
 ## Start with the request
 
+For a new world from a seed or a search for terrain in generated worlds, follow [world generation](../world-generation/SKILL.md#generate-or-compare-worlds).
+That route can generate disposable candidates in `.preview/` before the player chooses a world. Continue here for changes to the game's generation rules.
+
 Before proposing a lower stack limit, read the [save precautions](../../../docs/tml.md#lowering-a-stack-limit).
 Warn the player about first-load loss and include backups and advance splitting in the proposal.
 
