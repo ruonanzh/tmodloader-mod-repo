@@ -5,12 +5,19 @@
 
   function relativeManifestPath(path) {
     if (typeof path !== "string") throw invalid("INVALID_WORLD");
-    const [root, project, directory, filename] = path.replace(/\\/g, "/").split("/").slice(-4);
-    if (root !== "your_mods" || directory !== "world" || filename !== "project.world.json" ||
+    const parts = path.replace(/\\/g, "/").split("/");
+    const named = parts.at(-3) === "worlds" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(parts.at(-2));
+    const relative = parts.slice(named ? -5 : -4);
+    const [root, project] = relative;
+    if (root !== "your_mods" || (!named && parts.at(-2) !== "world") || parts.at(-1) !== "project.world.json" ||
         !project || project === "." || project === ".." || /[\u0000-\u001f\u007f]/.test(project)) {
       throw invalid("INVALID_WORLD");
     }
-    return [root, project, directory, filename].join("/");
+    return relative.join("/");
+  }
+
+  function worldDirectory(path) {
+    return relativeManifestPath(path).split("/").slice(2, -1).join("/");
   }
 
   function buildPrompt({ draft, worldPath, selection }) {
@@ -70,5 +77,5 @@
     return { send, receive, getState: () => state };
   }
 
-  globalThis.WorldAgent = { buildPrompt, create };
+  globalThis.WorldAgent = { buildPrompt, create, worldDirectory };
 })();

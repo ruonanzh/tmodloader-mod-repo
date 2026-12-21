@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { dirname, resolve } from "node:path";
+import { worldPaths } from "../../tools/world/paths.ts";
 import {
   modFile,
   portablePath,
@@ -23,7 +23,7 @@ export default function register(pi: ExtensionAPI) {
     parameters: Type.Object({
       world: Type.String({
         description:
-          "World project manifest at your_mods/<project>/world/project.world.json. Relative paths start at the workspace root.",
+          "Path to the selected project.world.json. Relative paths start at the workspace root.",
       }),
       out: Type.Optional(
         Type.String({
@@ -51,21 +51,25 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, args, _signal, _update, ctx) {
-      const manifest = resolve(ctx.cwd, args.world);
+      const {
+        file: manifest,
+        root,
+        workspace,
+      } = worldPaths(args.world, ctx.cwd);
       const target =
         args.out === undefined
           ? undefined
-          : modFile(ctx.cwd, dirname(dirname(manifest)), args.out, ".png");
+          : modFile(workspace, root, args.out, ".png");
       const { png, ...bounds } = await viewWorld(ctx.cwd, args);
       const { x, y, width, height } = bounds;
       const lines = [
         `PASS World map with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
-        worldEditorLink(ctx.cwd, manifest),
+        worldEditorLink(workspace, manifest),
       ];
-      const output = target && publishArtOutput(ctx.cwd, target, png);
+      const output = target && publishArtOutput(workspace, target, png);
       if (target && output) {
         lines.push(`[World PNG](${markdownPath(output)})`);
-        if (output !== portablePath(ctx.cwd, target)) {
+        if (output !== portablePath(workspace, target)) {
           lines.push(`NOTE: OUTPUT_CONFLICT. Renamed to ${output}.`);
         }
       }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, symlinkSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -116,4 +116,19 @@ test("view_world saves exactly the displayed PNG and links the actual file on co
   for (const bad of ["your_mods/other/map.png", "your_mods/test/../map.png", "your_mods/test/map.txt"]) {
     await assert.rejects(view(bad));
   }
+});
+
+test("a selected world can publish previews in the bound project without following linked worlds", async t => {
+  const { root, worldDir } = await setup(t);
+  const base = "your_mods/test/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96";
+  cpSync(worldDir, join(root, base), { recursive: true });
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  const args = { world: base + "/project.world.json", x: 0, y: 0, out: "your_mods/test/.preview/one.png" };
+  const result = await tool.execute("view", args, undefined, undefined, { cwd: root });
+  assert.equal(result.details.output, args.out);
+  assert.ok(result.content[0].text.includes(`[Open in World Editor](${args.world})`));
+  const linked = "your_mods/test/worlds/aba7f190-4225-4f49-a4a0-462e67a2fdef";
+  symlinkSync(worldDir, join(root, linked), "junction");
+  await assert.rejects(viewWorld(root, { world: linked + "/project.world.json" }), /LINK/);
 });

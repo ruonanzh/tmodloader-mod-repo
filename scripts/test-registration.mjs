@@ -98,7 +98,7 @@ test("the world editor uses a registered project apply command and local scripts
   assert.equal(registration.applyCommand, "apply-world-edit");
   assert.equal(typeof commands.get(registration.applyCommand)?.handler, "function");
   assert.equal(registration.readScope, "mod");
-  assert.deepEqual(registration.match, ["your_mods/*/world/project.world.json"]);
+  assert.deepEqual(registration.match, ["your_mods/*/world/project.world.json", "your_mods/*/worlds/*/project.world.json"]);
 
   const html = readFileSync(join(directory, registration.entry), "utf8");
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];

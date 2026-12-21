@@ -109,3 +109,13 @@ test("reports transport failure and waits for a fresh player action", () => {
   assert.equal(agent.send(input), true);
   assert.equal(attempts, 2);
 });
+
+test("routes preview, save and selection to the same named world directory", () => {
+  const directory = "worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96";
+  const path = worldPath.replace("/world/", "/" + directory + "/");
+  for (const native of [path, "C:\\workspace\\" + path.replaceAll("/", "\\")]) {
+    assert.equal(buildPrompt({ ...input, worldPath: native }), prompt.replace(worldPath, path));
+    assert.equal(globalThis.WorldAgent.worldDirectory(native), directory);
+  }
+  assert.throws(() => buildPrompt({ ...input, worldPath: path.replace(directory, "worlds/..") }));
+});

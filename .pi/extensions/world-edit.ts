@@ -21,7 +21,7 @@ export default function register(pi: ExtensionAPI) {
   pi.registerCommand("apply-world-edit", {
     handler: async (args, ctx) => {
       // The editor host checks the session binding before invoking this command.
-      const match = /^(your_mods\/(?!\.\.?\/)[^\\/:\0\r\n]+\/world\/project\.world\.json) ([a-zA-Z0-9_-]{1,128})$/.exec(args);
+      const match = /^(your_mods\/(?!\.\.?\/)[^\\/:\0\r\n]+\/(?:world|worlds\/[a-f0-9-]{36})\/project\.world\.json) ([a-zA-Z0-9_-]{1,128})$/.exec(args);
       assert.ok(match && match[0] === args, "Invalid world edit command");
       const [, relativeManifest, changeId] = match;
       const manifestPath = join(ctx.cwd, relativeManifest);

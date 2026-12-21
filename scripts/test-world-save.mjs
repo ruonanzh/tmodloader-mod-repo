@@ -7,7 +7,7 @@ const manifest = (revision, lastEditorChangeId) => ({
   revision, encoding: "utf8", data: JSON.stringify({ version: 1, lastEditorChangeId }),
 });
 
-function fixture(onMessage, onSaved = () => {}) {
+function fixture(onMessage, onSaved = () => {}, directory = "world") {
   let disk = manifest("first");
   const messages = [];
   const states = [];
@@ -16,6 +16,7 @@ function fixture(onMessage, onSaved = () => {}) {
       messages.push(message);
       onMessage?.(message, controller, (file) => { disk = file; });
     },
+    worldDirectory: () => directory,
     readManifest: async () => disk,
     onState: (state) => states.push(state.status),
     onSaved,
@@ -37,13 +38,13 @@ test("saves a snapshot under the project, applies it, and verifies its manifest 
       void controller.check();
       controller.receive({ type: "editor:applied", requestId });
     }
-  }, (file) => saved.push(file.revision));
+  }, (file) => saved.push(file.revision), "worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96");
 
   const saving = controller.save([operation]);
   assert.equal(await controller.save([operation]), false);
   assert.equal(await saving, true);
   const [{ path, data }, { changeId }] = messages;
-  assert.equal(path, `world/changes-${changeId}.json`);
+  assert.equal(path, `worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/changes-${changeId}.json`);
   assert.deepEqual(JSON.parse(data), { version: 1, changeId, baseRevision: "first", operations: [operation] });
   assert.deepEqual(saved, ["second"]);
   assert.deepEqual(states, ["idle", "saving", "idle"]);

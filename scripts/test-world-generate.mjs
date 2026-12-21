@@ -69,7 +69,7 @@ test("generate publishes distinct complete worlds without requiring mod source",
   });
   assert.equal(new Set(seeds).size, 2);
   assert.equal(existsSync(join(root, "src")), false);
-  assert.equal(existsSync(join(root, "world")), false);
+  assert.equal(existsSync(join(root, "worlds")), false);
   assert.equal(receipts.length, 2);
   assert.deepEqual(receipts.map(({ seed }) => seed), seeds);
   for (const receipt of receipts) {
@@ -94,8 +94,8 @@ test("select works without tModLoader and preserves exact source and working cop
   const first = select();
   assert.equal(first.status, 0, first.stderr);
   assert.match(first.stdout, /^PASS: Selected world /);
-  assert.equal(first.stdout.trim().split("\n").at(-1), "[Open in World Editor](your_mods/example/world/project.world.json)");
-  const world = join(root, "world");
+  assert.equal(first.stdout.trim().split("\n").at(-1), `[Open in World Editor](your_mods/example/worlds/${candidateId}/project.world.json)`);
+  const world = join(root, "worlds", candidateId);
   const metadata = JSON.parse(readFileSync(join(world, "project.world.json"), "utf8"));
   const cache = JSON.parse(readFileSync(join(world, "view", "meta.json"), "utf8"));
   assert.equal(cache.sha256, worldHashes.wld);
@@ -114,9 +114,19 @@ test("select works without tModLoader and preserves exact source and working cop
     }
   }
   writeFileSync(join(world, metadata.working.wld), "working edit");
+  const otherId = "aba7f190-4225-4f49-a4a0-462e67a2fdef";
+  const other = join(root, ".preview/candidates", otherId);
+  mkdirSync(other);
+  writeFixtureWorld(other, { target, worldHashes });
+  writeFileSync(join(other, "map.png"), "map fixture");
+  const next = spawnSync(process.execPath, [cli, projectPath, "--select", otherId], { cwd, encoding: "utf8" });
+  assert.equal(next.status, 0, next.stderr);
+  assert.ok(next.stdout.includes(`your_mods/example/worlds/${otherId}/project.world.json`));
+  assert.equal(readFileSync(join(root, "worlds", otherId, "working/world.wld"), "utf8"), "world contents");
   const second = select();
   assert.notEqual(second.status, 0);
   assert.match(second.stderr, /WORLD_EXISTS/);
+  assert.ok(second.stderr.includes(`your_mods/example/worlds/${candidateId}/project.world.json`));
   assert.equal(readFileSync(join(world, metadata.working.wld), "utf8"), "working edit");
   assert.equal(readFileSync(join(world, metadata.original.wld), "utf8"), "world contents");
   assert.equal(readFileSync(join(candidate, "world.wld"), "utf8"), "world contents");
@@ -136,7 +146,7 @@ test("invalid and incomplete inputs do not write a world", async (t) => {
   mkdirSync(candidate, { recursive: true });
   writeFixtureWorld(candidate);
   await assert.rejects(runWorldCommand([projectPath, "--select", candidateId], cwd), /map\.png/);
-  assert.equal(existsSync(join(root, "world")), false);
+  assert.equal(existsSync(join(root, "worlds", candidateId)), false);
 });
 
 test("--mod requires current validation before creating candidate files", async (t) => {
@@ -158,10 +168,10 @@ test("selection refuses an altered save pair and can be retried with the origina
   writeFileSync(join(candidate, "world.twld"), "bad world contents");
   const select = () => runWorldCommand([projectPath, "--select", candidateId], cwd, { print() {} });
   await assert.rejects(select(), /CANDIDATE_CHANGED.*world.twld/);
-  assert.equal(existsSync(join(root, "world")), false);
+  assert.equal(existsSync(join(root, "worlds", candidateId)), false);
   writeFileSync(join(candidate, "world.twld"), "mod world contents");
   await select();
-  assert.ok(existsSync(join(root, "world/project.world.json")));
+  assert.ok(existsSync(join(root, "worlds", candidateId, "project.world.json")));
 });
 
 test("linked project directories and linked candidate ancestors are refused", async (t) => {

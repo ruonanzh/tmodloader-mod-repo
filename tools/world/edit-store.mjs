@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { constants, createReadStream, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
-import { project, requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
+import { worldPaths } from "./paths.ts";
+import { requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
 import { readTmod } from "../../.pi/lib/tml-build.ts";
 import { makeEditRules } from "./edit-rules.mjs";
 import { createViewCache, maxWorldBytes } from "./view-cache.mjs";
@@ -28,12 +29,7 @@ async function pairHashes(dir, signal) {
 }
 
 export function readEditProject(manifestPath) {
-  const file = resolve(manifestPath);
-  const root = dirname(dirname(file));
-  const workspace = dirname(dirname(root));
-  project(workspace, root);
-  const world = join(root, "world");
-  assert.equal(file, join(world, "project.world.json"), "Expected a world project manifest");
+  const { file, world, root, workspace } = worldPaths(manifestPath);
   assert.ok(requirePlain(world)?.isDirectory() && requirePlain(file)?.isFile(), "Missing world project");
   const content = readFileSync(file);
   const manifest = JSON.parse(content.toString("utf8"));

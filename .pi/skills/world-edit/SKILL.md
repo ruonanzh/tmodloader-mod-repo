@@ -14,7 +14,7 @@ world or a region. To view the whole world, omit both coordinates.
 
 ```json
 {
-  "world": "your_mods/star/world/project.world.json"
+  "world": "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json"
 }
 ```
 
@@ -22,7 +22,7 @@ To view a region, pass both center coordinates.
 
 ```json
 {
-  "world": "your_mods/star/world/project.world.json",
+  "world": "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json",
   "x": 2100,
   "y": 250,
   "width": 600,
@@ -42,7 +42,7 @@ or chat. Omit it for a temporary view.
 ## Open the world
 
 Keep your JavaScript in the bound project's `.preview/` directory.
-Call `open` with the project's `world/project.world.json` path.
+Pass the selected world's manifest path to `open`. If several worlds match the request, ask which one to edit.
 If the player sends a World Editor selection, use the supplied manifest and rectangle.
 
 `world.wld` contains the vanilla world. `world.twld` contains tModLoader data.
@@ -101,7 +101,7 @@ a world. Use the actual workspace-relative manifest path. Translate
 the label into the player's language.
 
 ```markdown
-[Open in World Editor](your_mods/star/world/project.world.json)
+[Open in World Editor](your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json)
 ```
 
 If the World Editor is already open, tell the player to refresh it.

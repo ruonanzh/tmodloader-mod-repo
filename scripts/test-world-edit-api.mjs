@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -122,4 +122,22 @@ test("failed verification can be retried and concurrent saves are rejected", asy
   validate = () => receipt;
   await api.save(world);
   await assert.rejects(api.save(world), /saved/i);
+});
+
+test("saving one selected world preserves its sibling and the legacy world", async t => {
+  const { path, directory, manifest } = await setup(t);
+  const first = "worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96";
+  const other = "worlds/aba7f190-4225-4f49-a4a0-462e67a2fdef";
+  const file = id => join(dirname(path), id, "project.world.json");
+  for (const id of [first, other]) await cp(path, dirname(file(id)), { recursive: true });
+  const world = await api.open(file(first), { tmlDir: join(directory, "tModLoader") });
+  world.twld.name = "Changed";
+  validate = async () => receipt;
+  const result = await api.save(world);
+  assert.equal(result.editorLink, `[Open in World Editor](your_mods/river/${first}/project.world.json)`);
+  assert.equal((await api.open(file(first))).twld.name, "Changed");
+  for (const untouched of [file(other), manifest]) {
+    assert.equal((await api.open(untouched)).twld.name, "Lake");
+    assert.equal(JSON.parse(await readFile(untouched)).workingHashes, undefined);
+  }
 });

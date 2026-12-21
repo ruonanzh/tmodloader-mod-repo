@@ -1,10 +1,10 @@
 (() => {
   const invalid = () => Object.assign(new Error("Invalid map preview"), { code: "VIEW_CACHE_INVALID" });
   // The host reads unknown file types as text. Keep each transport part under its preview limit.
-  globalThis.readWorldBytes = async (read) => {
+  globalThis.readWorldBytes = async (read, directory) => {
     let header;
     try {
-      header = await read("world/view/meta.json");
+      header = await read(directory + "/view/meta.json");
     } catch (error) {
       if (error.name === "AbortError") throw error;
       throw Object.assign(new Error("Missing map preview"), { code: "VIEW_CACHE_MISSING" });
@@ -19,7 +19,7 @@
       const stream = new ReadableStream({
         async pull(controller) {
           if (index === parts) return controller.close();
-          const { data } = await read("world/view/" + index++ + ".txt");
+          const { data } = await read(directory + "/view/" + index++ + ".txt");
           if (typeof data !== "string" || !data.length || data.length > 3 * 1024 * 1024) throw invalid();
           const binary = atob(data);
           const chunk = new Uint8Array(binary.length);

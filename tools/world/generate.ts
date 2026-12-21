@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { parseArgs } from "node:util";
+import { candidatePattern } from "./paths.ts";
 import { worldEditorLink } from "./delivery.ts";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
 import { project, requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
@@ -23,7 +24,6 @@ const difficulties = ["classic", "expert", "master", "journey"] as const;
 const evils = ["random", "corruption", "crimson"] as const;
 const maxSeed = 2 ** 31 - 1;
 const maxCount = 10;
-const candidatePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const shaPattern = /^[a-f0-9]{64}$/;
 const worldFiles = { wld: "world.wld", twld: "world.twld" };
 const requiredFiles = [...Object.values(worldFiles), "snapshot.json", "survey.json", "map.png"];
@@ -166,13 +166,14 @@ async function select(root: string, id: string) {
     typeof expected.twld !== "string" || !shaPattern.test(expected.twld)) {
     throw Error("CANDIDATE_INVALID: The candidate has no valid save checksums. Generate the candidate again.");
   }
-  const world = join(root, "world");
+  const world = join(directory(join(root, "worlds"), true), id);
   // Reserve the destination before copying, including when two invocations race.
   try {
     mkdirSync(world);
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code === "EEXIST") {
-      throw Error("WORLD_EXISTS: This project already has a world directory. Use a project without a world to select another candidate.");
+      throw Error("WORLD_EXISTS: This candidate already has a world. Open its existing manifest. " +
+        worldEditorLink(dirname(dirname(root)), join(world, "project.world.json")));
     }
     throw cause;
   }

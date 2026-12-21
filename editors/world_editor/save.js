@@ -17,7 +17,7 @@
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
 
-  function create({ sendMessage, readManifest, onState, onSaved, pollInterval = 4000 }) {
+  function create({ sendMessage, worldDirectory, readManifest, onState, onSaved, pollInterval = 4000 }) {
     let state = { status: "unloaded" };
     let revision;
     let generation = 0;
@@ -113,7 +113,7 @@
         const baseRevision = revision;
         const data = JSON.stringify({ version: 1, changeId, baseRevision, operations });
         if (!await verifyRevision()) return false;
-        await request("editor:save", "editor:saved", { path: `world/changes-${changeId}.json`, data }, 30000);
+        await request("editor:save", "editor:saved", { path: `${worldDirectory()}/changes-${changeId}.json`, data }, 30000);
 
         // The native writer can run longer than a file request. Wait for the host's outcome.
         let applyError;

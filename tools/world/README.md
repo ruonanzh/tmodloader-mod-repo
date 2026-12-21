@@ -110,20 +110,20 @@ Use the candidate ID from the comparison. Substitute the confirmed ID in this ex
 node tools/world/generate.ts your_mods/river_world --select 3c73a2c1-2b3e-4150-b26c-b91ef4931a96
 ```
 
-Selection requires a complete candidate from the same project. It checks both save files against their recorded checksums and copies the exact pair into `world/original/` and `world/working/`. Keep the original pair as the baseline. Use the working pair for future edits. `world/project.world.json` records both pairs, the original SHA-256 hashes, candidate ID, seed, world settings and the package dependency when present. Manifest paths are relative to `world/`.
+Selection requires a complete candidate from the same project. It checks both save files against their recorded checksums and copies the exact pair into `original/` and `working/` under `worlds/<candidate-id>/`. Keep the original pair as the baseline. Use the working pair for future edits. `project.world.json` records both pairs, the original SHA-256 hashes, candidate ID, seed, world settings and the package dependency when present. Manifest paths are relative to the directory containing the manifest.
 
-An existing `world/` directory blocks selection, including a repeat of the same ID. The command returns the manifest path after both pairs are present.
+Select each confirmed candidate by ID. Each one has its own saves, map cache and editor link, even when names match. Selecting the same ID again leaves the saved world intact. Existing `world/project.world.json` links still work.
 
 ## View the selected world
 
-In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
+In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
 The map displays vanilla `.wld` data. To inspect modded data in the `.twld` sidecar, open the pair in a script. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
-Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `world/view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual project directory and open the manifest again.
+Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual manifest path and open the manifest again.
 
 ```sh
-node tools/world/view-cache.mjs your_mods/river_world
+node tools/world/view-cache.mjs your_mods/river_world/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json
 ```
 
 ### Inspect a selection
@@ -144,7 +144,7 @@ Inspection leaves both save pairs intact. Use a matching runtime capture to veri
 
 Use **Brush** to paint a stroke, **Fill area** to drag a rectangle or fill the current selection, and **Eraser** to clear the active layer. Choose a block, wall, or liquid layer in the tool panel. Search the material swatches by English or Chinese name, internal key, or exact numeric ID. **Pick material** samples the active layer and switches to Brush. With the map focused, press Ctrl or Command + Z to undo, and Ctrl or Command + Shift + Z or Y to redo. Use the arrow keys to pan, + and − to zoom, Home to center on spawn, F to fit the map, and Esc to clear a selection.
 
-In a writable editor, choose **Save** to apply the preview to the working world. Wait for tModLoader verification and the map reload. The editor stages the operations in `world/changes-<changeId>.json` and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
+In a writable editor, choose **Save** to apply the preview to the working world. Wait for tModLoader verification and the map reload. The editor stages the operations in `changes-<changeId>.json` beside the manifest and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
 
 If the preview has pending edits, **Send to Agent** saves the world before sending the message. If the world changes on disk, the editor keeps the current preview visible and blocks Save and Send to Agent. Use the reload action to discard the preview and open the current world. You can also undo the preview edits or close the editor tab to discard them.
 
@@ -152,8 +152,8 @@ The swatch catalog combines the checked-in game tables with TEdit Web renderer c
 
 ### Apply persistent edits from a script
 
-Import `open` and `save` from `tools/world/edit.mjs`. Pass the bound project's
-`world/project.world.json` to `open`. The result contains `wld`, the vanilla
+Import `open` and `save` from `tools/world/edit.mjs`. Pass the selected world's
+`project.world.json` path to `open`. The result contains `wld`, the vanilla
 world data, and `twld`, the tModLoader sidecar data.
 
 Save this example as `your_mods/river_world/.preview/edit-area.mjs`. Run it from

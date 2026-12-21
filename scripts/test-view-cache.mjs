@@ -118,3 +118,15 @@ test("the CLI prepares an existing world in your_mods", (t) => {
   assert.match(prepared.stdout, /^PASS: /);
   assert.ok(existsSync(join(cache, "meta.json")));
 });
+
+test("cache CLI rebuilds only the requested candidate", t => {
+  const { cwd, world, cache } = fixture(t);
+  const dir = join(cwd, project, "worlds", "3c73a2c1-2b3e-4150-b26c-b91ef4931a96");
+  mkdirSync(join(dir, "working"), { recursive: true });
+  writeFileSync(join(dir, "working/world.wld"), "selected");
+  writeFileSync(join(dir, "project.world.json"), readFileSync(join(world, "project.world.json")));
+  const cmd = spawnSync(process.execPath, [cli, join(dir, "project.world.json")], { cwd, encoding: "utf8" });
+  assert.equal(cmd.status, 0, cmd.stderr);
+  assert.ok(existsSync(join(dir, "view/meta.json")));
+  assert.equal(existsSync(cache), false);
+});

@@ -19,10 +19,10 @@ test("world editing provides a directly usable view_world crop example", () => {
   const examples = [...skill.matchAll(/```json\s+([\s\S]*?)```/g)];
   const args = examples.map((match) => JSON.parse(match[1]));
   assert.ok(args.some((example) => Object.keys(example).length === 1 &&
-    example.world === "your_mods/star/world/project.world.json"));
+    example.world === "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json"));
   const crop = args.find((example) => example.x !== undefined);
   assert.deepEqual(crop, {
-    world: "your_mods/star/world/project.world.json",
+    world: "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json",
     x: 2100,
     y: 250,
     width: 600,

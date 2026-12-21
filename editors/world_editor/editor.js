@@ -204,7 +204,9 @@ let saveNotice;
 let draftRequest;
 let refreshView;
 
+const worldDirectory = () => globalThis.WorldAgent.worldDirectory(worldPath);
 const worldSave = globalThis.WorldSave.create({
+  worldDirectory,
   sendMessage: (message) => window.parent.postMessage(message, "*"),
   readManifest: () => read(undefined, undefined, AbortSignal.timeout(30000)),
   onState(next) {
@@ -393,7 +395,7 @@ async function loadMap(savedFile) {
     }
     if (manifest?.version !== 1 || manifest.working?.wld !== "working/world.wld") throw codedError("MANIFEST_INVALID");
 
-    const bytes = await globalThis.readWorldBytes((path, encoding) => read(path, encoding, signal));
+    const bytes = await globalThis.readWorldBytes((path, encoding) => read(path, encoding, signal), worldDirectory());
     signal.throwIfAborted();
     setState("decoding");
     const map = await decodeMap(bytes, signal);

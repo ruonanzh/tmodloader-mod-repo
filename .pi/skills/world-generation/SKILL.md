@@ -26,6 +26,8 @@ The reader covers vanilla `.wld` data. If the check depends on modded tiles or i
 
 Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
 
+Each selected candidate has its own directory. Use the returned manifest link for that world.
+
 Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present.
 
 Always include the World Editor link in your final reply after selecting
@@ -33,7 +35,7 @@ a world. Use the returned manifest path. Translate the label into the
 player's language.
 
 ```markdown
-[Open in World Editor](your_mods/star/world/project.world.json)
+[Open in World Editor](your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json)
 ```
 
 The player can explore the map, edit terrain and send selected
@@ -47,7 +49,7 @@ If the map cache is missing, follow
 
 Game installation is a separate task.
 
-If the player changes the terrain preferences, generate additional candidates and revise the same comparison page. If generation fails, read the error and use the completed evidence you have. If selection reports an existing world directory, keep it and report the conflict.
+If the player changes the terrain preferences, generate additional candidates and revise the same comparison page. If generation fails, read the error and use the completed evidence you have.
 
 ## Change the generation rules in a mod
 

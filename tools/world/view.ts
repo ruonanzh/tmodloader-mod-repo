@@ -1,6 +1,5 @@
-import { dirname, join, resolve } from "node:path";
 import { encodePng } from "../../.pi/lib/art-png.ts";
-import { project } from "../../.pi/lib/mod-artifacts.ts";
+import { worldPaths } from "./paths.ts";
 import LAYERS from "../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../vendor/tedit-web/rendering/worldRenderer.js";
 import { readEditProject, readWorkingWorld } from "./edit-store.mjs";
@@ -45,13 +44,7 @@ export async function viewWorld(root: string, args: WorldViewArgs) {
   }
 
   if (typeof args.world !== "string" || !args.world.trim()) throw new Error("Expected a world project manifest path");
-  const manifestPath = resolve(root, args.world);
-  const projectPath = dirname(dirname(manifestPath));
-  if (manifestPath !== join(projectPath, "world", "project.world.json")) {
-    throw new Error("Expected a world project manifest path");
-  }
-  const projectDir = project(root, projectPath);
-  const context = readEditProject(join(projectDir, "world", "project.world.json"));
+  const context = readEditProject(worldPaths(args.world, root).file);
   const { wld } = await readWorkingWorld(context);
   const { header, worldTiles: { tiles } } = wld;
   if (!Number.isFinite(header.worldSurface) || !Number.isFinite(header.rockLayer)) {

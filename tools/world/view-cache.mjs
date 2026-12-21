@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { worldPaths } from "./paths.ts";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
 import { project, requirePlain } from "../../.pi/lib/mod-artifacts.ts";
@@ -13,7 +14,7 @@ const maxCompressedBytes = maxWorldBytes + 64 * 1024;
 const partCharacters = 3 * 1024 ** 2;
 const partBytes = partCharacters * 3 / 4;
 const maxParts = Math.ceil(maxCompressedBytes / partBytes);
-const usage = "Usage: node tools/world/view-cache.mjs your_mods/<project>";
+const usage = "Usage: node tools/world/view-cache.mjs your_mods/<project>/worlds/<candidate-id>/project.world.json";
 
 function requireDirectory(path) {
   if (!requirePlain(path)?.isDirectory()) throw Error("DIRECTORY: Expected a directory at " + path);
@@ -46,8 +47,8 @@ async function readBounded(path, limit) {
   }
 }
 
-function invalidCache(cause) {
-  return Error("VIEW_CACHE_INVALID: Move the existing world/view directory aside before preparing the map again.", { cause });
+function invalidCache(directory, cause) {
+  return Error("VIEW_CACHE_INVALID: Move the existing " + directory + " directory aside before preparing the map again.", { cause });
 }
 
 async function reuseCache(directory, bytes, sha256) {
@@ -57,15 +58,15 @@ async function reuseCache(directory, bytes, sha256) {
     meta = JSON.parse(await readBounded(join(directory, "meta.json"), 1024));
   } catch (cause) {
     if (cause.message.startsWith("LINK:")) throw cause;
-    throw invalidCache(cause);
+    throw invalidCache(directory, cause);
   }
   if (meta?.version !== 1 || typeof meta.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
     !Number.isSafeInteger(meta.bytes) || meta.bytes < 1 || meta.bytes > maxWorldBytes ||
     !Number.isSafeInteger(meta.parts) || meta.parts < 1 || meta.parts > maxParts) {
-    throw invalidCache();
+    throw invalidCache(directory);
   }
   if (meta.sha256 !== sha256 || meta.bytes !== bytes.length) {
-    throw Error("VIEW_CACHE_STALE: Move the existing world/view directory aside before preparing the current map.");
+    throw Error("VIEW_CACHE_STALE: Move the existing " + directory + " directory aside before preparing the current map.");
   }
   try {
     const chunks = [];
@@ -84,7 +85,7 @@ async function reuseCache(directory, bytes, sha256) {
     }
   } catch (cause) {
     if (cause.message.startsWith("LINK:")) throw cause;
-    throw invalidCache(cause);
+    throw invalidCache(directory, cause);
   }
   return meta;
 }
@@ -128,7 +129,9 @@ if (import.meta.main) {
       console.log(usage);
     } else {
       if (args.length !== 1) throw Error("ARGUMENT: Supply one project.\n" + usage);
-      const worldDir = join(project(process.cwd(), args[0]), "world");
+      const worldDir = basename(args[0]) === "project.world.json"
+        ? worldPaths(args[0], process.cwd()).world
+        : join(project(process.cwd(), args[0]), "world");
       requireDirectory(worldDir);
       if (!requirePlain(join(worldDir, "project.world.json"))?.isFile()) {
         throw Error("WORLD_REQUIRED: Select a world before preparing its map.");
