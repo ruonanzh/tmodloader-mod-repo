@@ -70,6 +70,24 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 
 ## Look up an open question
 
+When the request depends on game mechanics, APIs, existing
+implementations or patch targets, follow
+[game-inspector](../game-inspector/SKILL.md).
+
+Both inspectors default to tModLoader.dll, which includes
+Terraria gameplay code and tModLoader APIs.
+
+For inspect_game_api, use the following assembly selectors:
+
+- `dll=game` for tModLoader.dll.
+- `dll=engine` for FNA and ReLogic.
+- `dll=hooks` for TerrariaHooks.
+- `dll=all` for all four assemblies.
+
+Use `targetDll` when the definition belongs to another assembly.
+The source cache covers only tModLoader.dll.
+Do not guess APIs or game behavior.
+
 For gameplay, use the [inventory and Void Bag example](../../../docs/tml.md) to trace a candidate hook from its XML entry to each caller. Compare the requested case with a case that should stay unchanged.
 For a Void Bag question, distinguish closing the storage window from toggling the item. Verify both item IDs and the stored item's eligibility.
 
@@ -80,10 +98,8 @@ For a Void Bag question, distinguish closing the storage window from toggling th
    - For hooks, examples and in-game checks, read the matching row in the [tModLoader task map](../../../reference/tmodloader-wiki/INDEX.md).
    - For textures, use `find_game_asset`. For mod-created content, read the bound source.
    - If the build differs or the tables leave a question open, check the installed game with the tools below.
-3. Follow [game-inspector](../game-inspector/SKILL.md). Check signatures with `inspect_game_api`. For a known member, use `action=references` to find callers and accesses.
+3. Check signatures with `inspect_game_api`. For a known member, use `action=references` to find callers and accesses.
 4. Use `inspect_game_code` to search source text or read the relevant caller when behavior remains unclear. Record the build and relevant paths.
-
-Both tools inspect `tModLoader.dll`, which includes Terraria game code with tModLoader's patches and ModLoader APIs.
 
 Use vanilla textures as references. Check the tModLoader drawing code before choosing a frame layout.
 

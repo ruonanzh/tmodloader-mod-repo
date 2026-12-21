@@ -7,7 +7,9 @@ description: Use when investigating game mechanics, inspecting APIs, tracing cal
 
 ## Choose the tool
 
-Check the game's assembly configuration and keep the requested scope.
+Check the game's assembly configuration.
+Stay within the player's explicit scope, even after zero matches
+or incomplete results. Ask before expanding it.
 
 | Task | Tool | Action |
 | --- | --- | --- |
@@ -52,30 +54,26 @@ filtering, comparisons and statistics.
 
 - Batch independent queries with `Promise.allSettled`.
 - Run dependent queries in order.
-- Reuse results, including the first page. Use `store(key, value)`
-  and `load(key)` across CodeMode calls when needed.
-- Collect related statistics in one traversal.
+- Collect counts, categories and examples in one CodeMode
+  call and one traversal. Reuse the first page.
+- Across calls, store only small summaries, IDs or selected
+  fields. Avoid storing entire results or large row collections.
+- Read stored values in the same shape they were saved.
 - Filter and aggregate inside CodeMode. Return only relevant
   signatures, source excerpts and counts.
 - Read full method bodies when control flow matters.
 - Use direct tool calls when CodeMode is unavailable.
 
-For a large single-source result, save it and return matching lines.
-Replace the query and pattern for the task.
+Keep large results in local variables. Save only what a later
+call needs.
 
 ```javascript
-const r = await tools.inspect_game_api(query);
-store("source", r);
+store("summary", { groups, sites, complete });
 
-return {
-  status: r.status,
-  page: r.page,
-  message: r.message,
-  lines: r.text?.split("\n").filter(line => pattern.test(line))
-};
+// In a later CodeMode call
+const summary = load("summary");
+return summary;
 ```
-
-Use `load("source")` to inspect surrounding lines later.
 
 ## Pagination
 
@@ -150,7 +148,8 @@ Code search rows include `path`, `line` and `text`. Line zero identifies a file 
 - Static analysis can miss reflection and dynamic dispatch.
 - Report missing assemblies and failed types on `PARTIAL`.
 - Limit conclusions to the assemblies the query actually read.
-- Zero matches in an incomplete dump do not prove absence.
+- On `PARTIAL`, never infer absence, uniqueness or safe name
+  reuse from missing matches. Report the coverage gap.
 - Use `inspect_game_api` when the dump cannot cover a type.
 - Avoid repeated rebuilds with unchanged inputs.
 - Use `force=true` only for an intentional retry.

@@ -29,7 +29,7 @@ export default function register(pi: ExtensionAPI) {
     promptSnippet:
       "Inspect types, signatures, static relationships, IL and C# in tModLoader.dll",
     promptGuidelines: [
-      "Read the game-inspector skill before using inspect_game_api for multiple queries, impact analysis, counting or pagination.",
+      "Before using inspect_game_api for impact analysis, reference counting, multiple queries or paginated investigation, read the game-inspector skill. Use codemode when available to process results and aggregate statistics in one traversal.",
       "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
       "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
       "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Verify implementations with inspect_game_code.",

@@ -1,6 +1,6 @@
 ---
 name: setup-workspace
-description: 'Use before inspecting game code, creating or revising a tModLoader mod, after a path or machine change, or when the player asks whether the workspace is ready.'
+description: "Always read and follow this skill before starting any task in the tModLoader workspace, including answering simple questions. Complete the required workspace checks before investigating game data, reading examples or creating a project. Reuse successful checks only as allowed by this skill."
 ---
 
 # Get the workspace ready
