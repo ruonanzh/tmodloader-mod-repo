@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { effectPlan, checkEffect } from "../tools/headless-test/effect.ts";
+
+test("effect selects local scripts and runs an optional control per script", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "effect-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, ".preview", "tests");
+  mkdirSync(dir, { recursive: true });
+  assert.throws(() => effectPlan(root, []), /No tests/);
+  for (const file of ["weapon.cs", "npc-debuff.cs", "info.txt"])
+    writeFileSync(join(dir, file), "// test");
+  assert.deepEqual(effectPlan(root, []), {
+    files: ["npc-debuff.cs", "weapon.cs"],
+    control: false,
+  });
+  assert.deepEqual(effectPlan(root, ["weapon.cs", "--control"]), {
+    files: ["weapon.cs"],
+    control: true,
+  });
+  for (const arg of ["../weapon.cs", "missing.cs", "--bad", "info.txt"])
+    assert.throws(() => effectPlan(root, [arg]));
+  assert.throws(() => effectPlan(root, ["weapon.cs", "npc-debuff.cs"]));
+  symlinkSync(dir, join(dir, "link.cs"), "junction");
+  assert.throws(() => effectPlan(root, []));
+});
+
+test("effect rejects missing, stale, failed and wrong-target observations", () => {
+  const expected = { run: "id", name: "Example", file: "weapon.cs" };
+  const ok = {
+    ...expected,
+    loaded: ["ModLoader", "LabEffect", "Example"],
+    ok: true,
+    result: { damage: 20 },
+  };
+  checkEffect(ok, expected);
+  for (const change of [
+    { run: "old" },
+    { file: "other.cs" },
+    { name: "" },
+    { loaded: [] },
+    { ok: false },
+    { result: null },
+  ])
+    assert.throws(() => checkEffect({ ...ok, ...change }, expected));
+  checkEffect(
+    { ...ok, name: "", loaded: ["ModLoader", "LabEffect"] },
+    { ...expected, name: "" },
+  );
+});

@@ -23,6 +23,36 @@ List every expected recipe in registration order in `.preview/recipes.json` insi
 
 Run `node tools/headless-test/run.ts your_mods/clay_recipe recipes`. The probe compares the owner, output, ingredients, crafting stations, condition count and recipe groups. An empty list fails. Registration alone cannot verify ingredient consumption.
 
+## Test gameplay effects
+
+Copy a relevant example into the project's `.preview/tests/` directory. Adapt the internal names, setup and expected values to the request. Add checks for any conditions or interactions the example omits. Keep the test code out of `src/`.
+
+| Example | What it checks |
+|---|---|
+| [Accessory](examples/item/accessory.cs) | Four damage modifiers, defense and reset |
+| [Consumable](examples/item/consumable.cs) | Stack count, buff duration and movement speed |
+| [Weapon](examples/item/weapon.cs) | Base damage, damage class and the hit callback |
+| [Player buff](examples/buff/player-buff.cs) | Defense, reapplication and removal with an optional baseline |
+| [NPC debuff](examples/buff/npc-debuff.cs) | Poison refresh and immunity |
+| [Craft](examples/recipe/craft.cs) | Material consumption, output, insufficient materials and a missing station |
+| [Tooltip](examples/localization/tooltip.cs) | Resolved item and buff text when switching languages |
+
+Use one public class per file in the `LabEffect` namespace. Implement `IEffectTest.Run(Mod? target)` with a public instance method that returns `object`. Name the class after the file without hyphens and add `Test`. For example, `npc-debuff.cs` uses `NpcDebuffTest`. Return a non-null JSON-serializable observation. Throw an exception when an expectation fails.
+
+Run all tests, select a single file, or add a control phase for a change to existing behavior.
+
+```sh
+node tools/headless-test/run.ts your_mods/power_ring effect
+node tools/headless-test/run.ts your_mods/power_ring effect accessory.cs
+node tools/headless-test/run.ts your_mods/ironskin effect player-buff.cs --control
+```
+
+The runner builds the selected files together once. Each file runs in a fresh tModLoader process. With `--control`, each file runs first without the target mod (`target == null`), then with it. Use the control option only for scripts that handle both cases. The target must load without additional mod dependencies.
+
+The test runs in `PostSetupRecipes` on a dedicated server before a world opens. Direct callback checks do not exercise player input, world ticks, rendering or network synchronization. Use `world` for the separate save and reload check.
+
+Read `results.json` in the printed directory for each file and phase. A failed assertion returns a nonzero exit status. If test compilation fails, check the compiler diagnostics for the test file. Staged filenames have a `Test_` prefix. Changes confined to test scripts do not require rebuilding the target.
+
 ## Run regression tests
 
 Run `node scripts/acceptance/tml.mjs <loader-directory> <existing-test-directory>` to copy the example, check registration, remove and restore it, then reopen the world in a fresh process. Run `node --test scripts/headless-runner.test.mjs` for offline checks.

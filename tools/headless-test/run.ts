@@ -1,3 +1,4 @@
+import { checkEffect, effectPlan, loaded, stageEffects } from "./effect.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -30,12 +31,8 @@ type Target = {
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const sha = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
-function loaded(actual: string[], probe: string, name: string) {
-  assert.deepEqual(
-    [...actual].sort(),
-    ["ModLoader", probe, ...(name ? [name] : [])].sort(),
-  );
-}
+type Mode =
+  "recipe" | "world" | { dir: string; files: string[]; control: boolean };
 
 export function checkRecipe(
   r: any,
@@ -261,7 +258,7 @@ function fingerprint(root: string) {
 
 export async function exercise(
   target: Target,
-  mode: "recipe" | "world",
+  mode: Mode,
   count: number | unknown[],
   root: string,
 ) {
@@ -275,7 +272,7 @@ export async function exercise(
   );
   try {
     // .NET expands Windows 8.3 aliases before reporting the save directory.
-    await trial(target, mode, count, realpathSync.native(root));
+    return await trial(target, mode, count, realpathSync.native(root));
   } finally {
     const after = fingerprint(player);
     writeFileSync(
@@ -287,7 +284,7 @@ export async function exercise(
 }
 async function trial(
   target: Target,
-  mode: "recipe" | "world",
+  mode: Mode,
   count: number | unknown[],
   root: string,
 ) {
@@ -295,25 +292,49 @@ async function trial(
   assert.ok(name && !["LabObserver", "LabTick", "ModLoader"].includes(name));
   assert.equal(sha(artifact), artifactHash);
   assert.deepEqual(readTmod(artifact), { name, version });
-  const probe = mode === "recipe" ? "LabObserver" : "LabTick";
+  const effect = typeof mode === "object" ? mode : undefined;
+  const probe = effect
+    ? "LabEffect"
+    : mode === "recipe"
+      ? "LabObserver"
+      : "LabTick";
+  assert.notEqual(
+    name.toLowerCase(),
+    probe.toLowerCase(),
+    "Reserved probe name",
+  );
   const build = await buildTml({
     tmlDir,
-    sourceDir: join(import.meta.dirname, probe),
+    sourceDir: effect
+      ? stageEffects(effect.dir, effect.files, root)
+      : join(import.meta.dirname, probe),
     root: join(root, "probe"),
+  }).catch((error) => {
+    if (!effect) throw error;
+    throw Error("Test compilation failed: " + error);
   });
   assert.equal(build.version, version);
   let previous: string | undefined;
-  for (const phase of mode === "recipe"
-    ? ["control", "recipe"]
-    : ["fresh", "cold"]) {
+  const runs = effect
+    ? effect.files.flatMap((file) =>
+        (effect.control ? ["control", "modified"] : ["modified"]).map(
+          (phase) => ({ file, phase }),
+        ),
+      )
+    : (mode === "recipe" ? ["control", "recipe"] : ["fresh", "cold"]).map(
+        (phase) => ({ file: "", phase }),
+      );
+  const tests = [];
+  for (const { file, phase } of runs) {
     const run = randomUUID(),
-      ctx = prepare(tmlDir, join(root, phase));
+      ctx = prepare(tmlDir, join(root, file, phase));
     const current = phase === "control" ? "" : name;
     Object.assign(ctx.env, {
       TERRA_PROBE_RUN: run,
       TERRA_PROBE_ROOT: ctx.save,
       TERRA_TARGET: current,
     });
+    if (effect) ctx.env.TERRA_EFFECT_FILE = file;
     const packages: Record<string, string> = {};
     for (const path of [build.artifact, ...(current ? [artifact] : [])]) {
       const dest = join(ctx.mods, readTmod(path).name + ".tmod");
@@ -330,12 +351,27 @@ async function trial(
       join(ctx.mods, "enabled.json"),
       JSON.stringify(Object.keys(packages)),
     );
-    if (mode === "recipe") {
-      await ctx.run(["-modpath", ctx.mods, "-noupnp", "-ip", "127.0.0.1"]);
-      const receipt = json(join(ctx.save, "observed.json"));
-      assert.equal(receipt.save, ctx.save);
-      assert.equal(receipt.mods, ctx.mods);
-      checkRecipe(receipt, { run, name: current, count });
+    if (mode === "recipe" || effect) {
+      const observe = async () => {
+        await ctx.run(["-modpath", ctx.mods, "-noupnp", "-ip", "127.0.0.1"]);
+        return json(join(ctx.save, "observed.json"));
+      };
+      if (effect) {
+        try {
+          const receipt = await observe();
+          checkEffect(receipt, { run, name: current, file });
+          tests.push({ file, phase, status: "PASS", result: receipt.result });
+        } catch (error) {
+          tests.push({ file, phase, status: "FAIL", error: String(error) });
+          assert.equal(sha(artifact), artifactHash);
+          continue;
+        }
+      } else {
+        const receipt = await observe();
+        assert.equal(receipt.save, ctx.save);
+        assert.equal(receipt.mods, ctx.mods);
+        checkRecipe(receipt, { run, name: current, count });
+      }
     } else previous = await world(ctx, run, name, previous);
     const log = readFileSync(
       join(ctx.cwd, "tModLoader-Logs", "server.log"),
@@ -349,13 +385,35 @@ async function trial(
       assert.ok(log.includes(match), match);
     assert.equal(sha(artifact), artifactHash);
   }
+  if (effect) {
+    const ok = tests.every((t) => t.status === "PASS");
+    const path = join(root, "results.json");
+    writeFileSync(
+      path,
+      JSON.stringify(
+        { status: ok ? "PASS" : "FAIL", target: name, artifactHash, tests },
+        null,
+        2,
+      ),
+    );
+    for (const test of tests)
+      console.log(
+        test.status,
+        test.file,
+        test.phase,
+        test.error ?? JSON.stringify(test.result),
+      );
+    console.log("Results:", path);
+    return ok;
+  }
 }
 
 if (import.meta.main) {
   const [dir, mode, count] = process.argv.slice(2);
   assert.ok(
     dir &&
-      (mode === "world" ||
+      (mode === "effect" ||
+        mode === "world" ||
         mode === "recipes" ||
         (mode === "recipe" &&
           Number.isSafeInteger(Number(count)) &&
@@ -375,6 +433,16 @@ if (import.meta.main) {
       Array.isArray(expected) && expected.length > 0,
       "Provide a nonempty recipe list",
     );
-  await exercise(target as Target, custom ? "recipe" : mode, expected, root);
-  console.log("PASS", mode);
+  const plan =
+    mode === "effect"
+      ? {
+          dir: resolve(dir),
+          ...effectPlan(resolve(dir), process.argv.slice(4)),
+        }
+      : custom
+        ? "recipe"
+        : mode;
+  const ok = await exercise(target as Target, plan, expected, root);
+  if (ok === false) process.exitCode = 1;
+  else console.log("PASS", mode);
 }
