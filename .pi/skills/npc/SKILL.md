@@ -1,0 +1,151 @@
+---
+name: npc
+description: Create or modify Terraria enemies, critters and other non-town NPCs with tModLoader. Covers defaults, natural spawning, AI, animation, loot and multiplayer.
+---
+
+# NPCs
+
+Use `ModNPC` to create an NPC and `GlobalNPC` to change an existing NPC.
+Use [bosses](../boss/SKILL.md) for encounters and [town NPCs](../town-npc/SKILL.md) for residents.
+
+For a question, look up the relevant behavior and answer without creating a project.
+For implementation, follow [mod-creator](../mod-creator/SKILL.md).
+
+## Find an existing NPC
+
+Search [npcs.tsv](../../../docs/game-data/npcs.tsv) or [enemies.tsv](../../../docs/game-data/enemies.tsv) by name, key or ID.
+
+```sh
+rg -w 'Zombie|BlueSlime' docs/game-data/npcs.tsv
+```
+
+Check whether the request affects one type or several variants.
+Use the table's `type` column for the base type and `id` for the net ID.
+Check `NPC.type` or `NPC.netID` as appropriate.
+Use `SetDefaultsFromNetId()` when a default change depends on a negative net ID.
+Inspect game code for type-specific checks in AI, spawning and drops.
+
+## Create an NPC
+
+Set per-instance stats and behavior in `SetDefaults()`.
+Set shared properties such as frame count and NPC sets in `SetStaticDefaults()`.
+
+For example, create a Cave Walker with the Zombie sprite and behavior.
+It has 70 maximum health and can spawn in the Caverns outside towns and invasions.
+
+```csharp
+using Terraria;
+using Terraria.GameContent.ItemDropRules;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+namespace MyMod.NPCs;
+
+public sealed class CaveWalker : ModNPC
+{
+    public override string Texture => $"Terraria/Images/NPC_{NPCID.Zombie}";
+
+    public override void SetStaticDefaults()
+    {
+        Main.npcFrameCount[Type] = Main.npcFrameCount[NPCID.Zombie];
+    }
+
+    public override void SetDefaults()
+    {
+        NPC.CloneDefaults(NPCID.Zombie);
+        NPC.lifeMax = 70;
+        AIType = NPCID.Zombie;
+        AnimationType = NPCID.Zombie;
+    }
+
+    public override float SpawnChance(NPCSpawnInfo spawnInfo)
+    {
+        return spawnInfo.Player.ZoneRockLayerHeight
+            && !spawnInfo.PlayerInTown
+            && !spawnInfo.Invasion
+            && !spawnInfo.Water
+            ? 0.15f : 0f;
+    }
+
+    public override void ModifyNPCLoot(NPCLoot npcLoot)
+    {
+        npcLoot.Add(ItemDropRule.Common(ItemID.StoneBlock, 4, 1, 3));
+    }
+}
+```
+
+`CloneDefaults()` copies instance defaults and preserves the mod NPC's identity.
+`AIType` and `AnimationType` reuse vanilla behavior and framing separately.
+Register the frame count for the modded type to match its texture.
+Use [NPC art](../2d-npc/SKILL.md) for a new sprite sheet.
+Use [localization](../localization/SKILL.md) for `Mods.MyMod.NPCs.CaveWalker.DisplayName` and other player-facing text.
+
+## Modify an existing NPC
+
+Use `AppliesToEntity()` to scope per-NPC hooks to the intended type.
+For example, change only the regular Blue Slime's base defense.
+
+```csharp
+public sealed class BlueSlimeDefense : GlobalNPC
+{
+    public override bool AppliesToEntity(NPC entity, bool lateInstantiation)
+    {
+        return entity.type == NPCID.BlueSlime;
+    }
+
+    public override void SetDefaults(NPC npc)
+    {
+        npc.defense = 5;
+    }
+}
+```
+
+Use `InstancePerEntity` when the global class owns separate mutable state for each NPC.
+Use `EditSpawnPool()` to change the relative availability of existing types.
+Match the spawn context and change the intended entries.
+Use `ModifyNPCLoot()` for rules scoped to one NPC type.
+For removals, identify the particular rule and condition before deleting it.
+Loot rules register during loading. Put conditions that change during play inside the rule.
+
+## Choose the behavior and lifecycle hooks
+
+| Hook | Use |
+| --- | --- |
+| `OnSpawn()` | Initialize state from the spawn source |
+| `SpawnChance()` | Give a new entity a relative natural spawn weight |
+| `AI()` | Advance custom movement or combat behavior |
+| `PreAI()` | Decide whether vanilla AI and the `AI()` hook run |
+| `PostAI()` | Apply changes after the normal AI path |
+| `FindFrame()` | Select a frame for a custom animation |
+| `CheckDead()` | Allow death or defer it for a controlled transition |
+| `OnKill()` | Apply a one-time effect after death |
+| `SetBestiary()` | Register biome and descriptive information |
+
+The spawn weight is relative to the current pool.
+Use `spawnInfo.Player` for player context.
+For critters, check `NPC.friendly`, `NPC.catchItem` and `NPCID.Sets.CountsAsCritter`.
+If the caught item releases the critter, set its `Item.makeNPC` and verify that the intended NPC appears.
+
+Keep shared decisions and NPC or hostile projectile spawning on the server or in single-player.
+AI hooks can execute on both server and clients.
+Use `NPC.ai` for synchronized AI values and set `NPC.netUpdate` on state changes that clients need.
+Use matching `SendExtraAI()` and `ReceiveExtraAI()` hooks for state outside the AI array.
+See [multiplayer](../multiplayer/SKILL.md).
+
+Check normal despawn, death and any parent or child entities the NPC creates.
+If a custom NPC must survive a world reload, verify `NeedSaving()`, `SaveData()` and `LoadData()`.
+Check the despawn effect of `NeedSaving()` before using it.
+
+## Test an NPC
+
+Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md).
+Copy the [NPC test](../../../reference/effect-tests/npc.cs) into the bound project's `.preview/tests/` directory and adapt it to the requested behavior.
+
+```sh
+node tools/headless-test/run.ts your_mods/cave_walker effect npc.cs
+```
+
+The example checks spawned defaults on a test instance, the spawn-weight hook with allowed and blocked conditions, and the registered drop rule.
+Use a disposable world to observe natural spawn frequency, movement, animation, combat, drops and despawn.
+For changes to vanilla NPCs, compare the targeted type and an unrelated type.
+For shared effects, check one spawn or drop and its visibility on two clients.

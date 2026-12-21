@@ -320,7 +320,7 @@ Search [projectiles.tsv](../../../docs/game-data/projectiles.tsv) for existing p
 Use `Item.shoot` for a standard projectile.
 Use `ModifyShootStats()` or `Shoot()` to change how the weapon fires.
 
-Create a `ModProjectile` for custom movement, collision or attack behavior.
+For custom movement, collision or attack behavior, follow [projectiles](../projectile/SKILL.md).
 
 For artwork, follow [projectile art](../2d-projectile/SKILL.md).
 
@@ -436,7 +436,7 @@ Use `Item.DefaultToPlaceableWall()` for background walls.
 
 For custom furniture, use `ModItem` for the inventory item and `ModTile` for the placed furniture.
 
-Configure the furniture's size, placement, interaction and drops in `ModTile`.
+Follow [tiles](../tile/SKILL.md) for furniture size, placement, interaction and drops.
 
 Follow [tile and furniture art](../2d-tile/SKILL.md) for the texture layout.
 

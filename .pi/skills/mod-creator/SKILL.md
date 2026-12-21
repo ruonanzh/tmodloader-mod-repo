@@ -24,6 +24,22 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 
    Until confirmation, prohibit paid generation, implementation, writes to `src/`, and installation. If the player changes the request, update the same page. Wait for confirmation of the revised design. Ask about the design alone. Never include installation in that question. Never write another project.
 
+## Choose the gameplay guide
+
+Read the guide for the behavior you need. Use existing game assets for visuals.
+
+| Behavior | Guide |
+|---|---|
+| Movement, collision and hits of fired objects | [Projectiles](../projectile/SKILL.md) |
+| Character stats, abilities and per-player data | [Players](../player/SKILL.md) |
+| Enemies, spawns and loot | [NPCs](../npc/SKILL.md) |
+| Boss encounters and phases | [Bosses](../boss/SKILL.md) |
+| Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
+| Blocks, furniture and placement | [Tiles](../tile/SKILL.md) |
+| Terrain and structures in new worlds | [World generation](../world-generation/SKILL.md) |
+| Events, shared progress and world saves | [World state](../world/SKILL.md) |
+| Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |
+
 ## Look up an open question
 
 For gameplay, use the [inventory and Void Bag example](../../../docs/tml.md) to trace a candidate hook from its XML entry to each caller. Compare the requested case with a case that should stay unchanged.

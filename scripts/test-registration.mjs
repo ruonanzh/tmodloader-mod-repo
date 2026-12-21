@@ -49,6 +49,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "2d-static",
     "2d-tile",
     "2d-town-npc",
+    "boss",
     "buff",
     "how-to-speak",
     "item",
@@ -57,8 +58,16 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "mod-installer",
     "mod-page",
     "multiplayer",
+    "npc",
+    "player",
+    "projectile",
     "recipe",
     "setup-workspace",
+    "tile",
+    "town-npc",
+    "ui",
+    "world",
+    "world-generation",
   ]);
   for (const name of skills)
     assert.ok(
@@ -181,4 +190,19 @@ test("asset replies distinguish evidence, source paths and preview targets", () 
   assert.match(reply, /numeric build/i);
   assert.match(reply, /fallback behavior/i);
   assert.match(skill("mod-creator"), /tableKey/);
+});
+
+test("gameplay guides link to dedicated, discoverable effect tests", () => {
+  const creator = skill("mod-creator");
+  for (const name of [
+    "boss", "npc", "player", "projectile", "tile", "town-npc",
+    "ui", "world", "world-generation",
+  ]) {
+    assert.ok(creator.includes(`(../${name}/SKILL.md)`), name);
+    const path = `reference/effect-tests/${name}.cs`;
+    assert.ok(skill(name).includes(`(../../../${path})`), path);
+    const code = readFileSync(path, "utf8");
+    const testName = name.replaceAll("-", "") + "Test";
+    assert.match(code, new RegExp(`class\\s+${testName}\\s*:\\s*IEffectTest\\b`, "i"), path);
+  }
 });

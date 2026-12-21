@@ -1,0 +1,115 @@
+---
+name: tile
+description: Create or modify Terraria blocks, furniture and crafting stations with tModLoader. Covers placeable items, tile styles, placement rules, drops, interaction and wiring.
+---
+
+# Tiles and furniture
+
+Use `ModTile` for a new foreground block or piece of furniture.
+Use `GlobalTile` to change the behavior of existing tiles.
+Use `ModWall` or `GlobalWall` for background walls.
+For new-world placement, follow [world generation](../world-generation/SKILL.md).
+
+## Find a matching tile
+
+Look up the tile and placing item in the [game data index](../../../docs/game-data/INDEX.md).
+Use `inspect_game_api` and `inspect_game_code` to check the vanilla tile's style, anchors, interaction and drops.
+Check whether the requested change applies to all styles or just one style.
+For sprite changes and layout, follow [tile and furniture art](../2d-tile/SKILL.md).
+
+## Create a tile and its placing item
+
+Set shared properties in `SetStaticDefaults()`.
+For a solid terrain block, check `Main.tileSolid`, framing or merge behavior, dust and mining requirements.
+For furniture, set `Main.tileFrameImportant[Type]` and register the footprint, placement origin, anchors and sprite frames with `TileObjectData`.
+Copy an existing template or a suitable vanilla style, change the required fields, and call `TileObjectData.addTile(Type)`.
+
+This workbench uses vanilla sprites and qualifies as a vanilla workbench for nearby recipes.
+The placing item uses style zero.
+
+```csharp
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Terraria.ObjectData;
+
+namespace MyMod.Tiles;
+
+public sealed class TrailWorkbench : ModTile
+{
+    public override string Texture => $"Terraria/Images/Tiles_{TileID.WorkBenches}";
+
+    public override void SetStaticDefaults()
+    {
+        Main.tileFrameImportant[Type] = true;
+        Main.tileSolidTop[Type] = true;
+        Main.tileNoAttach[Type] = true;
+        Main.tileTable[Type] = true;
+        AdjTiles = new int[] { TileID.WorkBenches };
+        DustType = DustID.WoodFurniture;
+
+        TileObjectData.newTile.CopyFrom(TileObjectData.GetTileData(TileID.WorkBenches, 0));
+        TileObjectData.addTile(Type);
+        RegisterItemDrop(ModContent.ItemType<TrailWorkbenchItem>(), 0);
+        AddMapEntry(new Color(127, 88, 53), CreateMapEntryName());
+    }
+}
+
+public sealed class TrailWorkbenchItem : ModItem
+{
+    public override string Texture => $"Terraria/Images/Item_{ItemID.WorkBench}";
+
+    public override void SetDefaults()
+    {
+        Item.DefaultToPlaceableTile(ModContent.TileType<TrailWorkbench>(), 0);
+        Item.width = 28;
+        Item.height = 14;
+    }
+}
+```
+
+Use the [localization skill](../localization/SKILL.md) for the item's display name and the tile's map entry.
+Use the [recipe skill](../recipe/SKILL.md) if players should craft the placing item.
+For multiple styles, verify `Item.placeStyle`, the style's texture region and the registered drop together.
+Use `GetItemDrops()` when the item or quantity depends on game state.
+
+## Modify an existing tile
+
+Filter each `GlobalTile` hook by tile type before applying the change.
+For furniture with multiple styles, read the placed style using `TileObjectData.GetTileStyle(Main.tile[i, j])` after checking that the tile is active and of the intended type.
+
+For example, reduce the dust from a failed hit on a Stone Block.
+
+```csharp
+public sealed class StoneDust : GlobalTile
+{
+    public override void NumDust(int i, int j, int type, bool fail, ref int num)
+    {
+        if (type == TileID.Stone && fail)
+            num = 1;
+    }
+}
+```
+
+## Handle placement, interaction and removal
+
+- Use `CanPlace()` for placement rules. The preview can call this hook, so keep it free of world changes. Use `PlaceInWorld()` for actions after item placement.
+- Use `RightClick()` for local interaction and `MouseOver()` for cursor feedback. For a shared action, route the request to the server and check the sender, range, tile type and state before changing the tile.
+- Use `HitWire()` for wiring. Normalize the clicked cell to the furniture's top-left cell using its frame and object data. Skip the other cells with `Wiring.SkipWire()` when the activation affects the entire piece of furniture.
+- Use `ModTileEntity` if each placed tile needs its own data. Store the entity at the furniture's top-left cell and remove it from `KillMultiTile()`. For a one-cell tile, use the successful removal path in `KillTile()`.
+- Use the existing placement and destruction APIs when changing tiles in code. Check their synchronization behavior. For a custom server-side frame change, send the affected rectangle with `NetMessage.SendTileSquare()`.
+
+Follow [multiplayer](../multiplayer/SKILL.md) for shared actions and [world state](../world/SKILL.md) for per-world data.
+The tile APIs above were checked against tModLoader build `27054496` in `ModTile`, `GlobalTile`, `TileLoader` and `TileObjectData`.
+
+## Test a tile
+
+Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
+Adapt the [tile effect test](../../../reference/effect-tests/tile.cs) to check registration, the placing item, footprint, adjacency and the style's drop mapping.
+The effect test runs before a world opens.
+
+Use an isolated world to test valid and invalid anchors, adjacent placements, interaction and breaking each part of the furniture with the expected drop count.
+Save and reopen the world if the tile stores data or uses alternate styles.
+For shared interaction, check that the action occurs once and that connected clients see the same result.
+Report which checks used a loaded world or a client.
