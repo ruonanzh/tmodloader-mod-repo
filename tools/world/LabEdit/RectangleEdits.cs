@@ -42,17 +42,7 @@ internal static class RectangleEdits
     public static (int Tiles, int Walls, int Liquids) Apply(Operation[] operations)
     {
         Require(operations is { Length: > 0 and <= 256 }, "Expected 1 to 256 edit rectangles");
-        var protectedPositions = TileEntity.ByPosition.Keys.ToHashSet();
-        foreach (Chest chest in Main.chest)
-        {
-            if (chest == null) continue;
-            Tile tile = Main.tile[chest.x, chest.y];
-            ProtectFootprint(chest.x, chest.y, TileID.Sets.BasicDresser[tile.TileType] ? 3 : 2, 2);
-        }
-        foreach (Sign sign in Main.sign)
-        {
-            if (sign != null) ProtectFootprint(sign.x, sign.y, 2, 2);
-        }
+        var protectedPositions = ProtectedPositions();
 
         var plan = new Dictionary<(int X, int Y), Layers>();
         long totalArea = 0;
@@ -69,13 +59,12 @@ internal static class RectangleEdits
             for (int y = operation.Y; y < endY; y++)
             {
                 Tile tile = Main.tile[x, y];
-                Require(!protectedPositions.Contains(new Point16(x, y)) && !IsComplex(tile) &&
-                    tile.WallType < WallID.Count, $"Protected world cell ({x}, {y})");
+                Require(!IsProtected(tile, protectedPositions, x, y), $"Protected world cell ({x}, {y})");
                 var point = (x, y);
                 if (!plan.TryGetValue(point, out Layers state)) state = Layers.Read(tile);
                 if (operation.Layer == "tile" && state.Tile != operation.Id)
                 {
-                    Require(!tile.HasActuator && !tile.IsActuated && !SupportsObject(x, y),
+                    Require(!IsForegroundProtected(tile, x, y),
                         $"Protected foreground at ({x}, {y})");
                 }
                 plan[point] = state.With(operation);
@@ -85,10 +74,7 @@ internal static class RectangleEdits
         foreach (var (point, state) in plan)
         {
             Layers before = Layers.Read(Main.tile[point.X, point.Y]);
-            bool newLiquid = before.LiquidAmount != state.LiquidAmount || before.LiquidType != state.LiquidType;
-            bool newSolid = before.Tile == null && state.Tile != null;
-            Require(state.Tile == null || state.LiquidAmount == 0 || !(newLiquid || newSolid),
-                $"Liquid requires an open cell ({point.X}, {point.Y})");
+            CheckLiquid(before, state, point.X, point.Y);
         }
 
         int tiles = 0, walls = 0, liquids = 0;
@@ -96,38 +82,68 @@ internal static class RectangleEdits
         {
             Tile tile = Main.tile[point.X, point.Y];
             Layers before = Layers.Read(tile);
-            if (before.Tile != state.Tile)
-            {
-                if (state.Tile is int id)
-                {
-                    tile.HasTile = true;
-                    tile.TileType = (ushort)id;
-                    tile.TileFrameX = 0;
-                    tile.TileFrameY = 0;
-                }
-                else
-                {
-                    tile.Clear(TileDataType.Tile | TileDataType.TilePaint | TileDataType.Slope);
-                }
-                tiles++;
-            }
-            if (before.Wall != state.Wall)
-            {
-                tile.WallType = state.Wall;
-                tile.WallFrameX = 0;
-                tile.WallFrameY = 0;
-                if (state.Wall == WallID.None) tile.ClearWallPaintAndCoating();
-                walls++;
-            }
-            if (before.LiquidAmount != state.LiquidAmount || before.LiquidType != state.LiquidType)
-            {
-                tile.Clear(TileDataType.Liquid);
-                tile.LiquidAmount = state.LiquidAmount;
-                tile.LiquidType = state.LiquidType;
-                liquids++;
-            }
+            ApplyCell(tile, before, state, ref tiles, ref walls, ref liquids);
         }
         return (tiles, walls, liquids);
+    }
+
+    internal static void CheckLiquid(Layers before, Layers state, int x, int y)
+    {
+        bool newLiquid = before.LiquidAmount != state.LiquidAmount || before.LiquidType != state.LiquidType;
+        bool newSolid = before.Tile == null && state.Tile != null;
+        if (state.Tile != null && state.LiquidAmount != 0 && (newLiquid || newSolid))
+            throw new InvalidOperationException($"Liquid requires an open cell ({x}, {y})");
+    }
+
+    internal static void ApplyCell(Tile tile, Layers before, Layers state, ref int tiles, ref int walls, ref int liquids)
+    {
+        if (before.Tile != state.Tile)
+        {
+            if (state.Tile is int id)
+            {
+                tile.HasTile = true;
+                tile.TileType = (ushort)id;
+                tile.TileFrameX = 0;
+                tile.TileFrameY = 0;
+            }
+            else
+            {
+                tile.Clear(TileDataType.Tile | TileDataType.TilePaint | TileDataType.Slope);
+            }
+            tiles++;
+        }
+        if (before.Wall != state.Wall)
+        {
+            tile.WallType = state.Wall;
+            tile.WallFrameX = 0;
+            tile.WallFrameY = 0;
+            if (state.Wall == WallID.None) tile.ClearWallPaintAndCoating();
+            walls++;
+        }
+        if (before.LiquidAmount != state.LiquidAmount || before.LiquidType != state.LiquidType)
+        {
+            tile.Clear(TileDataType.Liquid);
+            tile.LiquidAmount = state.LiquidAmount;
+            tile.LiquidType = state.LiquidType;
+            liquids++;
+        }
+    }
+
+    internal static HashSet<Point16> ProtectedPositions()
+    {
+        var protectedPositions = TileEntity.ByPosition.Keys.ToHashSet();
+        foreach (Chest chest in Main.chest)
+        {
+            if (chest == null) continue;
+            Tile tile = Main.tile[chest.x, chest.y];
+            ProtectFootprint(chest.x, chest.y, TileID.Sets.BasicDresser[tile.TileType] ? 3 : 2, 2);
+        }
+        foreach (Sign sign in Main.sign)
+        {
+            if (sign != null) ProtectFootprint(sign.x, sign.y, 2, 2);
+        }
+
+        return protectedPositions;
 
         void ProtectFootprint(int x, int y, int width, int height)
         {
@@ -137,6 +153,12 @@ internal static class RectangleEdits
         }
     }
 
+    internal static bool IsProtected(Tile tile, HashSet<Point16> positions, int x, int y) =>
+        IsComplex(tile) || tile.WallType >= WallID.Count || positions.Contains(new Point16(x, y));
+
+    internal static bool IsForegroundProtected(Tile tile, int x, int y) =>
+        tile.HasActuator || tile.IsActuated || SupportsObject(x, y);
+
     private static void CheckOperation(Operation operation)
     {
         Require(operation.X > 0 && operation.Y > 0 && operation.Width > 0 && operation.Height > 0 &&
@@ -144,7 +166,7 @@ internal static class RectangleEdits
             (long)operation.Y + operation.Height < Main.maxTilesY, "Edit rectangle outside editable world bounds");
         bool validId = operation.Id == null || operation.Layer switch
         {
-            "tile" => operation.Id is int tile && IsOrdinaryTile(tile) && !TileID.Sets.Falling[tile],
+            "tile" => operation.Id is int tile && CanPlaceTile(tile),
             "wall" => operation.Id > WallID.None && operation.Id < WallID.Count,
             "liquid" => operation.Id is >= 1 and <= 4,
             _ => false,
@@ -154,6 +176,8 @@ internal static class RectangleEdits
             (operation.Layer == "liquid" && operation.Id != null && operation.Amount is > 0 and <= byte.MaxValue),
             "Invalid liquid amount");
     }
+
+    internal static bool CanPlaceTile(int id) => IsOrdinaryTile(id) && !TileID.Sets.Falling[id];
 
     private static bool IsOrdinaryTile(int id) => id >= 0 && id < TileID.Count &&
         Main.tileSolid[id] && !Main.tileSolidTop[id] && !Main.tileFrameImportant[id] &&

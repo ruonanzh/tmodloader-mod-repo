@@ -19,7 +19,8 @@ public sealed class LabEdit : Mod { }
 
 internal sealed record EditRequest(
     string Run, string Mode, string Save, string World, string Report, string TmlVersion,
-    string Target, string TargetVersion, Operation[] Operations, string ExpectedReport);
+    string Target, string TargetVersion, Operation[] Operations, string ExpectedReport,
+    string PatchPath, string ProtectedIndexPath);
 
 internal sealed record EditReport(
     string Run, string Mode, int Width, int Height, int TilesChanged, int WallsChanged,
@@ -38,7 +39,7 @@ public sealed class EditSystem : ModSystem
         try
         {
             request = JsonSerializer.Deserialize<EditRequest>(File.ReadAllText(path), Json);
-            Require(request != null && Guid.TryParse(request.Run, out _) && request.Mode is "edit" or "verify",
+            Require(request != null && Guid.TryParse(request.Run, out _) && request.Mode is "edit" or "verify" or "protection",
                 "Invalid native edit request");
             Require(Main.dedServ && SamePath(Program.SavePath, request.Save) &&
                 SamePath(Loader.ModPath, Path.Combine(request.Save, "Mods")), "Save isolation mismatch");
@@ -49,6 +50,13 @@ public sealed class EditSystem : ModSystem
             Require(WithinRun(request.Report) && !File.Exists(request.Report), "Report path isolation mismatch");
             Require(request.Mode == "verify" ? !string.IsNullOrEmpty(request.ExpectedReport) :
                 string.IsNullOrEmpty(request.ExpectedReport), "Expected edit report mismatch");
+            Require(request.PatchPath == null ||
+                (request.Mode == "edit" && request.Operations == null && WithinRun(request.PatchPath) &&
+                    File.Exists(request.PatchPath) && !SamePath(request.Report, request.PatchPath)), "Patch path isolation mismatch");
+            Require(request.Mode == "protection"
+                ? WithinRun(request.ProtectedIndexPath) && !File.Exists(request.ProtectedIndexPath) &&
+                    !SamePath(request.Report, request.ProtectedIndexPath)
+                : request.ProtectedIndexPath == null, "Protection index path isolation mismatch");
             Require(Program.LaunchParameters.TryGetValue("-ip", out string ip) &&
                 ip == "127.0.0.1" && !Netplay.UseUPNP, "Expected loopback-only server options");
             Require(BuildInfo.tMLVersion.ToString() == request.TmlVersion, "Loader version mismatch");
@@ -101,7 +109,13 @@ public sealed class EditSystem : ModSystem
             Require(header.GetList<string>("usedMods").SequenceEqual(target), "World mod list mismatch");
             Require(header.GetCompound("saveModDataErrors").Count == 0, "Source world contains mod save errors");
 
-            EditReport report = request.Mode == "edit" ? Edit(sidecar, before) : Verify();
+            EditReport report = request.Mode switch
+            {
+                "edit" => Edit(sidecar, before),
+                "verify" => Verify(),
+                "protection" => ExportProtection(),
+                _ => throw new InvalidOperationException("Invalid native edit mode"),
+            };
             using (var output = new FileStream(request.Report, FileMode.CreateNew))
                 JsonSerializer.Serialize(output, report, Json);
             Environment.Exit(0);
@@ -114,7 +128,9 @@ public sealed class EditSystem : ModSystem
 
     private EditReport Edit(string sidecar, TagCompound before)
     {
-        var (tiles, walls, liquids) = Apply(request.Operations);
+        var (tiles, walls, liquids) = request.PatchPath == null
+            ? Apply(request.Operations)
+            : BinaryEdits.Apply(request.PatchPath);
         string digest = CaptureDigest();
         WorldFile.SaveWorld(useCloudSaving: false);
         Require(File.Exists(request.World + ".bak") && File.Exists(sidecar + ".bak"), "Native pair save did not complete");
@@ -138,6 +154,12 @@ public sealed class EditSystem : ModSystem
         TagIO.ToFile(after, temporary);
         File.Move(temporary, sidecar, overwrite: true);
         return new EditReport(request.Run, request.Mode, Main.maxTilesX, Main.maxTilesY, tiles, walls, liquids, digest);
+    }
+
+    private EditReport ExportProtection()
+    {
+        BinaryEdits.ExportProtection(request.ProtectedIndexPath);
+        return new EditReport(request.Run, request.Mode, Main.maxTilesX, Main.maxTilesY, 0, 0, 0, CaptureDigest());
     }
 
     private EditReport Verify()

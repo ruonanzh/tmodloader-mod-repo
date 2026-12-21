@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { saveWorldEdits, readEditProject } from "../tools/world/edit-store.mjs";
+import { saveWorldEdits, readEditProject, readProtectedIndex } from "../tools/world/edit-store.mjs";
 import { createViewCache } from "../tools/world/view-cache.mjs";
 
 async function fixture(t) {
@@ -167,4 +167,94 @@ test("the editor command accepts a spaced project path and validates the staged 
   assert.equal(existsSync(staged), false);
   assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).lastEditorChangeId, undefined);
   assert.equal(readFileSync(join(relocated, "world", "working", "world.wld"), "utf8"), "oldwld");
+});
+
+test("binary script save requires the loaded revision and exact working pair", async t => {
+  const { input, world, manifest, get } = await fixture(t);
+  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
+  manifest.hashes = {
+    wld: sha(join(world, "working/world.wld")),
+    twld: sha(join(world, "working/world.twld")),
+  };
+  writeFileSync(input.manifestPath, JSON.stringify(manifest));
+  const baseRevision = sha(input.manifestPath);
+  const { operations, ...script } = input;
+  const patch = [{ x: 120, y: 80, blockId: 1, wallId: null, liquidType: 2, liquidAmount: 60 }];
+  const unexpected = () => assert.fail("native save should not start");
+  await assert.rejects(saveWorldEdits({ ...script, patch }, unexpected), /revision/i);
+  writePair(join(world, "working"), "player");
+  await assert.rejects(saveWorldEdits({ ...script, patch, baseRevision }, unexpected), /changed/i);
+
+  writePair(join(world, "working"), "old");
+  await saveWorldEdits({ ...script, patch, baseRevision }, async args => {
+    assert.deepEqual(args.expectedWorkingHashes, manifest.hashes);
+    assert.equal(args.operations, undefined);
+    const path = join(args.stage, "sample.bin");
+    await args.writePatch(path);
+    assert.equal(readFileSync(path).toString("hex"), "5457503101000000780000005000000007010000003c01");
+    return run(args);
+  });
+  assert.equal(get("working/world.wld"), "newwld");
+});
+
+test("protection lookup returns x-major masks from the matching saved pair", async t => {
+  const { input, world, manifest } = await fixture(t);
+  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
+  manifest.width = 2;
+  manifest.height = 3;
+  manifest.hashes = {
+    wld: sha(join(world, "working/world.wld")),
+    twld: sha(join(world, "working/world.twld")),
+  };
+  writeFileSync(input.manifestPath, JSON.stringify(manifest));
+  const baseRevision = sha(input.manifestPath);
+  const request = { ...input, baseRevision };
+  async function scan({ stage, expectedWorkingHashes }) {
+    assert.deepEqual(expectedWorkingHashes, manifest.hashes);
+    const path = join(stage, "protection.bin");
+    writeFileSync(path, Buffer.from("545749310200000003000000000102030407", "hex"));
+    return { path, dimensions: { width: 2, height: 3 } };
+  }
+  assert.deepEqual([...await readProtectedIndex(request, scan)], [0, 1, 2, 3, 4, 7]);
+  await assert.rejects(readProtectedIndex(request, async args => {
+    const result = await scan(args);
+    writePair(join(world, "working"), "later");
+    return result;
+  }), /changed/i);
+});
+
+test("the binary writer streams more than one million scripted changes", async t => {
+  const { input, world, manifest } = await fixture(t);
+  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
+  const { open } = await import("node:fs/promises");
+  manifest.hashes = {
+    wld: sha(join(world, "working/world.wld")),
+    twld: sha(join(world, "working/world.twld")),
+  };
+  writeFileSync(input.manifestPath, JSON.stringify(manifest));
+  const { operations, ...script } = input;
+  const count = 1_001_000;
+  const patch = {
+    *[Symbol.iterator]() {
+      for (let index = 0; index < count; index++) {
+        yield { x: 1 + Math.floor(index / 1000), y: 1 + index % 1000, blockId: 1 };
+      }
+    }
+  };
+  await saveWorldEdits({ ...script, baseRevision: sha(input.manifestPath), patch }, async args => {
+    const path = join(args.stage, "large.bin");
+    await args.writePatch(path);
+    const file = await open(path, "r");
+    try {
+      const header = Buffer.alloc(8);
+      const { bytesRead } = await file.read(header, 0, 8, 0);
+      assert.equal(bytesRead, 8);
+      assert.equal(header.toString("ascii", 0, 4), "TWP1");
+      assert.equal(header.readUInt32LE(4), count);
+      assert.equal((await file.stat()).size, 8 + count * 11);
+    } finally {
+      await file.close();
+    }
+    return run(args);
+  });
 });

@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runNativeEdit } from "../tools/world/edit-native.ts";
+import { runNativeEdit, runNativeProtection } from "../tools/world/edit-native.ts";
 import { tmodBytes } from "./fixtures/tmod.mjs";
 
 const probe = `
@@ -44,7 +44,21 @@ const probe = `
     const report = {run: req.run, mode: req.mode, width: 4200, height: 1200, tilesChanged: 1,
       wallsChanged: 0, liquidsChanged: 0, digest: 'd'.repeat(64), pid: process.pid, world: req.world};
     const sidecar = req.world.slice(0, -4) + '.twld';
-    if (req.mode === 'edit') {
+    if (req.mode === 'protection') {
+      assert.equal(req.target, 'Target');
+      assert.equal(req.operations, undefined);
+      assert.equal(req.patchPath, undefined);
+      assert.equal(path.dirname(req.protectedIndexPath), path.dirname(req.report));
+      assert.equal(fs.readFileSync(req.world, 'utf8'), 'original wld');
+      assert.equal(fs.readFileSync(sidecar, 'utf8'), 'original twld');
+      fs.writeFileSync(req.protectedIndexPath, 'TWI1');
+    } else if (req.mode === 'edit') {
+      if (!req.operations) {
+        assert.equal(path.dirname(req.patchPath), path.dirname(req.report));
+        assert.equal(fs.readFileSync(req.patchPath).toString('hex'), '5457503100000000');
+        assert.equal(req.protectedIndexPath, undefined);
+        report.binary = true;
+      }
       assert.equal(fs.readFileSync(req.world, 'utf8'), 'original wld');
       assert.equal(fs.readFileSync(sidecar, 'utf8'), 'original twld');
       fs.writeFileSync(req.world, 'edited wld');
@@ -53,14 +67,19 @@ const probe = `
       assert.equal(req.mode, 'verify');
       const before = JSON.parse(fs.readFileSync(req.expectedReport));
       assert.equal(before.mode, 'edit');
+      if (before.binary) {
+        assert.equal(req.operations, undefined);
+        assert.equal(req.patchPath, undefined);
+        assert.equal(req.protectedIndexPath, undefined);
+      }
       assert.equal(before.run, req.run);
       assert.notEqual(before.pid, process.pid);
       assert.notEqual(before.world, req.world);
       assert.equal(fs.readFileSync(req.world, 'utf8'), 'edited wld');
       assert.equal(fs.readFileSync(sidecar, 'utf8'), 'edited twld');
-      if (req.operations[0].x === 71) report.digest = 'b'.repeat(64);
-      if (req.operations[0].x === 72) fs.writeFileSync(sidecar, 'unexpected verify save');
-      if (req.operations[0].x === 73) process.exit(3);
+      if (req.operations?.[0].x === 71) report.digest = 'b'.repeat(64);
+      if (req.operations?.[0].x === 72) fs.writeFileSync(sidecar, 'unexpected verify save');
+      if (req.operations?.[0].x === 73) process.exit(3);
     }
     fs.writeFileSync(req.report, JSON.stringify(report));
   }
@@ -195,4 +214,26 @@ test("rejects a missing sidecar, unsafe staging directory, and mismatched target
   await rm(join(options.working, "world.twld"));
   await assert.rejects(runNativeEdit(options), /world\.twld/);
   assert.deepEqual(await readdir(options.stage), []);
+});
+
+test("reads back the binary edit independently", async t => {
+  const { operations, ...options } = await setup(t);
+  const expectedWorkingHashes = Object.fromEntries(["wld", "twld"].map(ext =>
+    [ext, createHash("sha256").update("original " + ext).digest("hex")]));
+  const result = await runNativeEdit({
+    ...options,
+    expectedWorkingHashes,
+    writePatch: async patch => {
+      await writeFile(patch, Buffer.from("5457503100000000", "hex"));
+    },
+  });
+  assert.deepEqual(await pair(result.directory), ["edited wld", "edited twld"]);
+  assert.deepEqual(await pair(options.working), ["original wld", "original twld"]);
+});
+
+test("exports protection from an isolated working pair", async t => {
+  const { operations, ...options } = await setup(t);
+  const result = await runNativeProtection(options);
+  assert.equal(await readFile(result.path, "utf8"), "TWI1");
+  assert.deepEqual(await pair(options.working), ["original wld", "original twld"]);
 });

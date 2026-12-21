@@ -152,32 +152,41 @@ The swatch catalog combines the checked-in game tables with TEdit Web renderer c
 
 ### Apply persistent edits from a script
 
-Use `openWorldEditor` from a script in the bound project's `.preview/` directory. Pass that project's `world/project.world.json`. Read the working world with `edit.world` and `edit.getTile(x, y)` to confirm where to apply the change. Both read from the save as it was when the editor opened.
+Import `openWorld` from a script in the bound project's `.preview/` directory and pass that project's `world/project.world.json`. The returned editor exposes the working world's name, seed, dimensions, spawn, layer heights, saved objects and vanilla ID catalogs. `getTile(x, y)` reads the current draft, including changes made earlier in the script.
 
-For example, save this script as `your_mods/river_world/.preview/edit-area.mjs`. Pass the manifest path and the top left of an inspected three-by-two area where you want solid Stone blocks.
+For example, save this script as `your_mods/river_world/.preview/edit-area.mjs`. Pass the manifest path and the top left of an inspected three-by-two area to replace editable Dirt with Stone.
 
 ```js
-import { openWorldEditor } from "../../../tools/world/edit.mjs";
+import { openWorld } from "../../../tools/world/edit.mjs";
 
 const [manifestPath, left, top] = process.argv.slice(2);
-const edit = await openWorldEditor(manifestPath);
-edit.fill("tile", "Stone", Number(left), Number(top), 3, 2);
-const result = await edit.save();
+const world = await openWorld(manifestPath);
+for (let x = Number(left); x < Number(left) + 3; x++) {
+  for (let y = Number(top); y < Number(top) + 2; y++) {
+    if (world.canEdit(x, y, "tile") && world.getTile(x, y).blockId === world.tileIds.Dirt) {
+      world.setTile(x, y, { blockId: world.tileIds.Stone });
+    }
+  }
+}
+const result = await world.save();
 console.log(JSON.stringify(result));
 ```
 
-| Method | Queued change |
+| Method | Behavior |
 |---|---|
-| `setTile(x, y, idOrKey)` and `clearTile(x, y)` | Set or clear one foreground cell. |
-| `setWall(x, y, idOrKey)` and `clearWall(x, y)` | Set or clear one background wall. |
-| `setLiquid(x, y, id, amount)` | Set the liquid and amount in one cell. |
-| `fill(layer, idOrKey, x, y, width, height, amount?)` | Set a rectangle on the `tile`, `wall` or `liquid` layer. |
-| `clear(layer, x, y, width, height)` | Clear a rectangle on one layer. Use a one-by-one rectangle to clear one liquid cell. |
+| `getTile(x, y)` | Read the current cell. Absent layers are omitted. |
+| `setTile(x, y, patch)` | Change one or more of `blockId`, `wallId`, `liquidType` and `liquidAmount`. Omitted fields retain their current values. |
+| `canEdit(x, y, layer)` | Check whether the source cell is protected on the `tile`, `wall` or `liquid` layer. |
+| `fill(layer, idOrKey, x, y, width, height, amount?)` | Set a rectangle on one layer. A liquid fill defaults to `255` per cell. |
+| `clear(layer, x, y, width, height)` | Clear a rectangle on one layer. |
+| `save()` | Persist the final changes and verify the saved pair through tModLoader. |
 
-Coordinates start at zero and grow right and down. Use positive integer rectangle sizes. Tile and wall IDs and keys come from the [game tables](../../docs/game-data/). Dirt has tile ID `0`. Use `clearTile` or `clear` to empty a foreground cell. Liquid IDs are water (`1`), lava (`2`), honey (`3`) and shimmer (`4`). A set amount is an integer from `1` to `255`. A liquid fill defaults to `255` per cell.
+Coordinates start at zero and grow right and down. Leave the outermost row and column untouched on each edge. Use positive integer rectangle sizes. `setTile` accepts vanilla numeric IDs and `null` to clear a layer. `blockId: 0` places Dirt. Tile and wall IDs and keys are listed in the [game tables](../../docs/game-data/).
 
-Each call queues a change. `save()` applies the batch in order through tModLoader in an isolated save directory and reloads the result for verification. The result includes edit counts, reload verification, timings and working save hashes. After a verified save, it replaces the working pair, refreshes the map cache for supported file sizes and records the new working hashes in the manifest. The original pair remains the baseline. To inspect the new state or start another batch, open the manifest again.
+Liquid types are water (`1`), lava (`2`), honey (`3`) and shimmer (`4`). Set both type and amount when adding liquid to a dry cell. Update either field independently when liquid is present. Amounts are integers from `1` to `255`. Set either liquid field to `null` to clear both. Liquid placement requires an open foreground cell in the final draft. For example, `{ blockId: null, liquidType: 1, liquidAmount: 255 }` replaces a foreground block with water in one patch.
 
-This API places simple solid vanilla tiles such as Dirt and Stone, along with vanilla walls and liquids. Native validation protects complex and modded tiles, modded walls, and saved objects such as chests, signs and tile entities. It also protects foreground tiles that support nearby objects. Liquid placement requires an open foreground cell. Leave the outermost row and column untouched on each edge. A batch can include at most 256 operations and 1,000,000 requested cells, counting overlapping operations separately. If a save fails validation, read the reported reason and any coordinates before changing the request or retrying.
+For vanilla worlds, `canEdit` uses the viewer's protection rules. Worlds with a target mod load a native protection index before editing, so scripts can avoid touching modded content. Pass `{ nativeProtection: true }` to request the native index for a vanilla world. The protection query describes the source cell. Native validation also checks the requested material and the final combination of layers before saving.
+
+Calls stage changes in memory. At save time, repeated changes to the same cell are combined and values restored to their starting state are skipped. A save with no final changes reports an error. The result includes edit counts, reload verification, timings and working save hashes. After a verified save, it replaces the working pair, refreshes the map cache for supported file sizes and records the new working hashes in the manifest. The original pair remains the baseline. Open the manifest again to start another batch.
 
 By default, the editor uses the tModLoader installation recorded for the workspace. Pass `{ tmlDir }` as the second argument to use a specific installation. A world generated with a mod requires its matching validated package. To supply the package explicitly, pass `{ artifact }` with the path to the matching `.tmod` file.

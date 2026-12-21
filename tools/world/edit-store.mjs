@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, createReadStream, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
 import { project, requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
@@ -8,8 +8,15 @@ import { readTmod } from "../../.pi/lib/tml-build.ts";
 import { createViewCache, maxWorldBytes } from "./view-cache.mjs";
 
 const pair = ["wld", "twld"];
-function pairHashes(dir) {
-  return { wld: sha(join(dir, "world.wld")), twld: sha(join(dir, "world.twld")) };
+async function pairHashes(dir, signal) {
+  const [wld, twld] = await Promise.all(pair.map(async ext => {
+    const path = join(dir, "world." + ext);
+    assert.ok(requirePlain(path)?.isFile(), "Missing working ." + ext);
+    const hash = createHash("sha256");
+    for await (const bytes of createReadStream(path, { signal })) hash.update(bytes);
+    return hash.digest("hex");
+  }));
+  return { wld, twld };
 }
 
 export function readEditProject(manifestPath) {
@@ -44,6 +51,40 @@ async function dependency({ manifest, root }, artifact) {
   return { ...identity, modVersion, artifactHash, artifact: path };
 }
 
+function assertScriptBaseline(context, input, hashes) {
+  assert.ok(input.baseRevision === context.revision || input.baseRevision === context.revision.slice(0, 32),
+    "World manifest revision changed");
+  assert.deepEqual(hashes, context.manifest.workingHashes ?? context.manifest.hashes, "World changed since the manifest was saved");
+}
+
+export async function readProtectedIndex(input, run) {
+  const context = readEditProject(input.manifestPath);
+  const { working, world, workspace, manifest, file, revision } = context;
+  const stage = join(world, ".world-edit");
+  mkdirSync(stage);
+  try {
+    const before = await pairHashes(working, input.signal);
+    assertScriptBaseline(context, input, before);
+    const tmlDir = input.tmlDir ?? readPaths(workspace).tmlDir;
+    assert.ok(tmlDir, "Missing tModLoader installation");
+    const target = await dependency(context, input.artifact);
+    const execute = run ?? (await import("./edit-native.ts")).runNativeProtection;
+    const { path, dimensions } = await execute({
+      stage, working, target, tmlDir, tmlVersion: manifest.tmlVersion,
+      signal: input.signal, expectedWorkingHashes: before,
+    });
+    assert.equal(dimensions.width, manifest.width, "Protection index world width");
+    assert.equal(dimensions.height, manifest.height, "Protection index world height");
+    const { readProtectionIndex } = await import("./edit-patch.mjs");
+    const index = await readProtectionIndex(path, dimensions);
+    assert.deepEqual(await pairHashes(working, input.signal), before, "World changed during protection scan");
+    assert.equal(sha(file), revision, "Manifest changed during protection scan");
+    return index;
+  } finally {
+    rmSync(stage, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
 export async function saveWorldEdits(input, run) {
   const context = readEditProject(input.manifestPath);
   const { manifest, working, world, workspace, file, revision } = context;
@@ -53,7 +94,12 @@ export async function saveWorldEdits(input, run) {
   let cleanup = true;
   try {
     assert.equal(sha(file), revision, "Manifest changed before save");
-    const before = pairHashes(working);
+    const before = await pairHashes(working, input.signal);
+    const binary = input.patch !== undefined;
+    if (binary) {
+      assert.ok(input.operations === undefined && input.changeId === undefined, "Unexpected editor operations in script save");
+      assertScriptBaseline(context, input, before);
+    }
     if (input.changeId !== undefined) {
       if (manifest.lastEditorChangeId === input.changeId) {
         assert.deepEqual(before, manifest.workingHashes, "World changed after save");
@@ -70,9 +116,14 @@ export async function saveWorldEdits(input, run) {
     const native = join(stage, "native");
     mkdirSync(native);
     const execute = run ?? (await import("./edit-native.ts")).runNativeEdit;
+    const writePatch = binary ? async patchPath => {
+      const { writeBinaryPatch } = await import("./edit-patch.mjs");
+      writeBinaryPatch(patchPath, input.patch, input.signal);
+    } : undefined;
     const { directory, edit, verification, timings } = await execute({
       stage: native, working, target, tmlDir, operations: input.operations,
-      tmlVersion: manifest.tmlVersion, signal: input.signal,
+      tmlVersion: manifest.tmlVersion, signal: input.signal, writePatch,
+      expectedWorkingHashes: binary ? before : undefined,
     });
     const next = join(stage, "working");
     mkdirSync(next);
@@ -82,15 +133,15 @@ export async function saveWorldEdits(input, run) {
       assert.ok(stat?.isFile() && stat.size > 0, "Incomplete saved pair");
       copyFileSync(source, join(next, basename(source)));
     }
-    const hashes = pairHashes(next);
+    const hashes = await pairHashes(next, input.signal);
     const preview = requirePlain(join(next, "world.wld")).size <= maxWorldBytes;
     if (preview) await createViewCache(stage);
     const metadata = { ...manifest, workingHashes: hashes };
     if (input.changeId === undefined) delete metadata.lastEditorChangeId;
     else metadata.lastEditorChangeId = input.changeId;
     writeFileSync(join(stage, basename(file)), JSON.stringify(metadata, null, 2) + "\n");
+    assert.deepEqual(await pairHashes(working, input.signal), before, "World changed during save");
     assert.equal(sha(file), revision, "Manifest changed during save");
-    assert.deepEqual(pairHashes(working), before, "World changed during save");
     assert.deepEqual(readdirSync(working).sort(), ["world.twld", "world.wld"], "Unexpected files in working directory");
     const existing = requirePlain(join(world, "view"));
     if (existing) assert.ok(existing.isDirectory() && readdirSync(join(world, "view")).every(

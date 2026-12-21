@@ -31,7 +31,9 @@ type Target = {
   modVersion?: string;
 };
 
-type Mode = "edit" | "verify";
+type Mode = "edit" | "verify" | "protection";
+type WorkingHashes = { wld: string; twld: string };
+type WritePatch = (patchPath: string) => void | Promise<void>;
 type Report = {
   run: string;
   mode: Mode;
@@ -108,12 +110,15 @@ async function readReport(
   return report;
 }
 
-export async function runNativeEdit({
+async function runNative({
   tmlDir,
   tmlVersion,
   stage,
   working,
   operations,
+  writePatch,
+  expectedWorkingHashes,
+  protectionOnly,
   target,
   signal,
 }: {
@@ -121,10 +126,15 @@ export async function runNativeEdit({
   tmlVersion?: string;
   stage: string;
   working: string;
-  operations: readonly NativeEditOperation[];
+  operations?: readonly NativeEditOperation[];
+  writePatch?: WritePatch;
+  expectedWorkingHashes?: WorkingHashes;
+  protectionOnly?: boolean;
   target?: Target;
   signal?: AbortSignal;
 }) {
+  assert.equal(Number(operations !== undefined) + Number(writePatch !== undefined) + Number(Boolean(protectionOnly)),
+    1, "Expected one native edit format");
   const started = performance.now();
   signal?.throwIfAborted();
   assert.ok(
@@ -151,6 +161,8 @@ export async function runNativeEdit({
     "Staging directory must be outside the working world directory",
   );
   for (const name of pairNames) await checkFile(join(working, name));
+  const baseline = expectedWorkingHashes && [expectedWorkingHashes.wld, expectedWorkingHashes.twld];
+  if (baseline) assert.deepEqual(await hashPair(working, signal), baseline, "Working world pair changed");
   if (target) {
     assert.match(
       target.name,
@@ -192,12 +204,21 @@ export async function runNativeEdit({
     assert.equal(built.version, target.version, "Target loader build version");
   const buildMs = Math.round(performance.now() - buildStarted);
   const run = randomUUID();
+  const protectedIndexPath = join(stage, "protection", "protection.bin");
 
   async function invoke(mode: Mode, source: string, expectedReport?: string) {
     const ctx = prepare(tmlDir, join(stage, mode), signal);
+    const patchPath = mode === "edit" && writePatch ? join(ctx.root, "patch.bin") : undefined;
+    if (writePatch && patchPath) {
+      await writePatch(patchPath);
+      signal?.throwIfAborted();
+      await checkFile(patchPath);
+    }
     const directory = join(ctx.save, "Worlds");
     const world = join(directory, "world.wld");
     await copyPair(source, directory);
+    if (baseline && mode !== "verify")
+      assert.deepEqual(await hashPair(directory, signal), baseline, "Staged world pair changed");
     const enabled = ["LabEdit"];
     await copyFile(
       built.artifact,
@@ -241,6 +262,8 @@ export async function runNativeEdit({
         target: target?.name,
         targetVersion: target?.modVersion,
         operations,
+        patchPath,
+        protectedIndexPath: mode === "protection" ? protectedIndexPath : undefined,
         expectedReport,
       }),
     );
@@ -260,6 +283,14 @@ export async function runNativeEdit({
     ]);
     return { directory, report, observed: await readReport(report, run, mode) };
   }
+
+  async function scanProtection() {
+    const scan = await invoke("protection", working);
+    await checkFile(protectedIndexPath);
+    if (baseline) assert.deepEqual(await hashPair(scan.directory, signal), baseline, "Protection scan changed the world pair");
+    return { protectedIndexPath, dimensions: scan.observed };
+  }
+  if (protectionOnly) return scanProtection();
 
   const editStarted = performance.now();
   const edited = await invoke("edit", working);
@@ -317,4 +348,20 @@ export async function runNativeEdit({
       totalMs: Math.round(performance.now() - started),
     },
   };
+}
+
+type NativeInput = Parameters<typeof runNative>[0];
+
+export async function runNativeEdit(input: Omit<NativeInput, "protectionOnly">) {
+  const result = await runNative(input);
+  assert.ok("directory" in result, "Missing native edit result");
+  return result;
+}
+
+export async function runNativeProtection(
+  input: Omit<NativeInput, "operations" | "writePatch" | "protectionOnly">,
+) {
+  const result = await runNative({ ...input, protectionOnly: true });
+  assert.ok("protectedIndexPath" in result, "Missing native protection result");
+  return { path: result.protectedIndexPath, dimensions: result.dimensions };
 }
