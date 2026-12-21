@@ -94,6 +94,7 @@ test("select works without tModLoader and preserves exact source and working cop
   const first = select();
   assert.equal(first.status, 0, first.stderr);
   assert.match(first.stdout, /^PASS: Selected world /);
+  assert.equal(first.stdout.trim().split("\n").at(-1), "[Open in World Editor](your_mods/example/world/project.world.json)");
   const world = join(root, "world");
   const metadata = JSON.parse(readFileSync(join(world, "project.world.json"), "utf8"));
   const cache = JSON.parse(readFileSync(join(world, "view", "meta.json"), "utf8"));

@@ -27,6 +27,7 @@ test("world editing provides a directly usable view_world crop example", () => {
     y: 250,
     width: 600,
     height: 360,
+    out: "your_mods/star/.preview/island_v1.png",
   });
 });
 

@@ -19,6 +19,13 @@ Your audience is a Terraria player who may have no experience with programming o
 6. When you show a picture to the player, put the picture directly in your chat reply. Use Markdown image syntax, for example `![Star](your_mods/my_mod/.preview/star.png)`. Use the actual path to the image, relative to the session’s working directory.
 7. Link the design page in the same message as its image when both exist. Use actual workspace-relative paths.
 
+## Deliver a world
+
+After selecting or editing a world, always include its World Editor
+link in your final reply.
+
+Translate the label and keep the actual workspace-relative path.
+
 ## Deliver finished art
 
 For tool-created art, link the finished PNG for the selected version once.

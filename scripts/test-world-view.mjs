@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -85,10 +85,35 @@ test("returns visible PNG content through the registered Pi tool", async (t) => 
   const result = await tool.execute("view", { world, x: 0, y: 0, width: 2, height: 1 }, undefined, undefined, { cwd: root });
   assert.deepEqual(result.details, { x: 0, y: 0, width: 2, height: 1 });
   assert.match(result.content[0].text, /^PASS/);
+  assert.ok(result.content[0].text.includes(`[Open in World Editor](${world})`));
+  assert.doesNotMatch(result.content[0].text, /World PNG/);
   const image = result.content[1];
   assert.equal(image.type, "image");
   assert.equal(image.mimeType, "image/png");
   const png = decodePng(Buffer.from(image.data, "base64"));
   assert.equal(png.width, 4);
   assert.equal(png.height, 2);
+});
+
+test("view_world saves exactly the displayed PNG and links the actual file on conflict", async (t) => {
+  const { root } = await setup(t);
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  assert.ok((tool.parameters.properties ?? tool.parameters).out);
+  const view = (out, x = 0) => tool.execute("view", { world, x, y: 0, width: 2, height: 1, out }, undefined, undefined, { cwd: root });
+  const out = "your_mods/test/.preview/map (1).png";
+  const first = await view(out);
+  const original = Buffer.from(first.content[1].data, "base64");
+  assert.deepEqual(readFileSync(join(root, out)), original);
+  assert.ok(first.content[0].text.includes("[World PNG](your_mods/test/.preview/map%20%281%29.png)"));
+  assert.ok(first.content[0].text.includes(`[Open in World Editor](${world})`));
+  const second = await view(out, 100);
+  assert.match(second.details.output, /^your_mods\/test\/\.preview\/map \(1\)_[0-9a-f-]{36}\.png$/);
+  assert.ok(second.content[0].text.includes("NOTE: OUTPUT_CONFLICT. Renamed to " + second.details.output));
+  assert.ok(second.content[0].text.includes(second.details.output.slice(-40) + ")"));
+  assert.deepEqual(readFileSync(join(root, out)), original);
+  assert.deepEqual(readFileSync(join(root, second.details.output)), Buffer.from(second.content[1].data, "base64"));
+  for (const bad of ["your_mods/other/map.png", "your_mods/test/../map.png", "your_mods/test/map.txt"]) {
+    await assert.rejects(view(bad));
+  }
 });

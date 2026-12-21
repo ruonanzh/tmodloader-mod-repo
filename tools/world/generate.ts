@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { parseArgs } from "node:util";
+import { worldEditorLink } from "./delivery.ts";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
 import { project, requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
 import type { createGenerator } from "./native.ts";
@@ -216,7 +217,8 @@ export async function runWorldCommand(argv: string[], cwd = process.cwd(), servi
   const root = project(cwd, command.modDir);
   if (command.select !== undefined) {
     const manifest = await select(root, command.select);
-    return print("PASS: Selected world " + JSON.stringify({ candidateId: command.select, project: manifest }));
+    print("PASS: Selected world " + JSON.stringify({ candidateId: command.select, project: manifest }));
+    return print(worldEditorLink(dirname(dirname(root)), manifest));
   }
   const { tmlDir } = readPaths(dirname(dirname(root)));
   if (!tmlDir || !isAbsolute(tmlDir) || !statSync(join(tmlDir, "tModLoader.dll"), { throwIfNoEntry: false })?.isFile()) {

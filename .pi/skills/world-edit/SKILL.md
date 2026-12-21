@@ -26,7 +26,8 @@ To view a region, pass both center coordinates.
   "x": 2100,
   "y": 250,
   "width": 600,
-  "height": 360
+  "height": 360,
+  "out": "your_mods/star/.preview/island_v1.png"
 }
 ```
 
@@ -34,6 +35,9 @@ To view a region, pass both center coordinates.
 are also in tiles. Each dimension is optional and defaults independently
 to 600 tiles wide or 360 tiles high. The tool chooses the zoom and returns
 an image directly.
+
+Supply `out` to save the rendered PNG for later inspection, a Mod Page
+or chat. Omit it for a temporary view.
 
 ## Open the world
 
@@ -71,8 +75,6 @@ and keeps the original world intact.
 
 Check the saved result against the player's request.
 A successful load alone does not establish that the design works.
-Link the workspace-relative world manifest and tell the player to refresh
-the World Editor if it is already open.
 
 ## Example
 
@@ -91,3 +93,15 @@ if (tile.blockId === 0) {
   await save(world);
 }
 ```
+
+## Deliver the world
+
+Always include the World Editor link in your final reply after editing
+a world. Use the actual workspace-relative manifest path. Translate
+the label into the player's language.
+
+```markdown
+[Open in World Editor](your_mods/star/world/project.world.json)
+```
+
+If the World Editor is already open, tell the player to refresh it.

@@ -1,4 +1,5 @@
 import { readEditProject, readWorkingWorld, saveWorldEdits } from "./edit-store.mjs";
+import { worldEditorLink } from "./delivery.ts";
 
 const opened = new WeakMap();
 
@@ -8,7 +9,12 @@ export async function open(manifestPath, { tmlDir, artifact, signal } = {}) {
   }
   const context = readEditProject(manifestPath);
   const world = await readWorkingWorld(context, signal);
-  opened.set(world, { manifestPath: context.file, baseRevision: context.revision, tmlDir, artifact, signal });
+  opened.set(world, {
+    editorLink: worldEditorLink(context.workspace, context.file),
+    manifestPath: context.file,
+    baseRevision: context.revision,
+    tmlDir, artifact, signal,
+  });
   return world;
 }
 
@@ -17,13 +23,16 @@ export async function save(world) {
   if (!input) throw new TypeError("Expected a world returned by open");
   if (input.state === "saving") throw new Error("World is already saving");
   if (input.state === "saved") throw new Error("World has already saved");
+  const { editorLink, ...options } = input;
   input.state = "saving";
+  let result;
   try {
-    const result = await saveWorldEdits({ ...input, raw: world });
+    result = await saveWorldEdits({ ...options, raw: world });
     input.state = "saved";
-    return result;
   } catch (error) {
     input.state = undefined;
     throw error;
   }
+  console.log(editorLink);
+  return { ...result, editorLink };
 }

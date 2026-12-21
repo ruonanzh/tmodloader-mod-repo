@@ -70,7 +70,10 @@ test("open and save expose only the raw pair and preserve changes through public
     assert.deepEqual(await readFile(join(path, "working/world.twld")), files.twld);
     return receipt;
   };
+  const log = t.mock.method(console, "log", () => {});
   const result = await api.save(world);
+  assert.equal(result.editorLink, "[Open in World Editor](your_mods/river/world/project.world.json)");
+  assert.deepEqual(log.mock.calls.map(c => c.arguments), [[result.editorLink]]);
   assert.deepEqual(result.verification, receipt.verification);
   assert.deepEqual(JSON.parse(await readFile(manifest)).workingHashes, result.hashes);
   const saved = await api.open(manifest);
@@ -106,12 +109,14 @@ test("failed verification can be retried and concurrent saves are rejected", asy
     return finish.promise;
   };
   world.twld.name = "Changed";
+  const log = t.mock.method(console, "log", () => {});
   const pending = api.save(world);
   const failure = assert.rejects(pending, /native verification failed/i);
   await Promise.race([reached.promise, pending]);
   await assert.rejects(api.save(world), /saving/i);
   finish.reject(new Error("Native verification failed"));
   await failure;
+  assert.equal(log.mock.callCount(), 0);
   assert.deepEqual(await readFile(join(path, "working/world.wld")), files.wld);
   assert.deepEqual(await readFile(join(path, "working/world.twld")), files.twld);
   validate = () => receipt;

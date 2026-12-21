@@ -1,5 +1,13 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { dirname, resolve } from "node:path";
+import {
+  modFile,
+  portablePath,
+  publishArtOutput,
+} from "../lib/art-tool-files.ts";
+import { markdownPath } from "../lib/asset-worker.ts";
+import { worldEditorLink } from "../../tools/world/delivery.ts";
 import { viewWorld } from "../../tools/world/view.ts";
 
 export default function register(pi: ExtensionAPI) {
@@ -17,6 +25,12 @@ export default function register(pi: ExtensionAPI) {
         description:
           "World project manifest at your_mods/<project>/world/project.world.json. Relative paths start at the workspace root.",
       }),
+      out: Type.Optional(
+        Type.String({
+          description:
+            "Optional workspace-relative PNG output path. Save the rendered image for reuse in previews, Mod Pages or chat.",
+        }),
+      ),
       x: Type.Optional(
         Type.Integer({ minimum: 0, description: "Center tile X coordinate." }),
       ),
@@ -37,13 +51,29 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, args, _signal, _update, ctx) {
+      const manifest = resolve(ctx.cwd, args.world);
+      const target =
+        args.out === undefined
+          ? undefined
+          : modFile(ctx.cwd, dirname(dirname(manifest)), args.out, ".png");
       const { png, ...bounds } = await viewWorld(ctx.cwd, args);
       const { x, y, width, height } = bounds;
+      const lines = [
+        `PASS World map with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
+        worldEditorLink(ctx.cwd, manifest),
+      ];
+      const output = target && publishArtOutput(ctx.cwd, target, png);
+      if (target && output) {
+        lines.push(`[World PNG](${markdownPath(output)})`);
+        if (output !== portablePath(ctx.cwd, target)) {
+          lines.push(`NOTE: OUTPUT_CONFLICT. Renamed to ${output}.`);
+        }
+      }
       return {
         content: [
           {
             type: "text",
-            text: `PASS World map with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
+            text: lines.join("\n\n"),
           },
           {
             type: "image",
@@ -51,7 +81,7 @@ export default function register(pi: ExtensionAPI) {
             mimeType: "image/png",
           },
         ],
-        details: bounds,
+        details: output ? { ...bounds, output } : bounds,
       };
     },
   });
