@@ -68,6 +68,15 @@ Test in tModLoader. Use disposable test worlds and characters. Never copy player
 
 1. For tModLoader, immediately after validation follow the [runner instructions](../../../tools/headless-test/README.md). Keep all probes and test data outside the delivery tree.
 2. Exercise the game action the player would use. Check loading, the changed behavior, and an unaffected case.
+
+   For gameplay effects, adapt the [C# examples](../../../tools/headless-test/README.md#test-gameplay-effects) to the player's request. Add tests for specific conditions and interactions. Keep scripts in `.preview/tests/` inside the bound project.
+
+   ```sh
+   node tools/headless-test/run.ts your_mods/power_ring effect
+   ```
+
+   Use `--control` to compare behavior with and without the mod. The script receives a null target in the control phase.
+
 3. Run the appropriate command from the workspace root. Replace the example path with the bound directory. For dirt to clay, use the approved quantity. For world data, use the second command.
 
 ```sh
@@ -76,7 +85,7 @@ node tools/headless-test/run.ts your_mods/clay_recipe world
 ```
 
 4. For other recipes, write expected records to `.preview/recipes.json` and use `recipes` instead of `recipe 7`. Match the current package hash. Update the expectation after a quantity change. For persistence, verify the specific saved effect in a fresh process. The world probe checks only its own checkpoint.
-5. If the probe fails, read the probe log. Fix the cause of the failure. Run `validate_mod` again. Repeat the failed probe. Check [documented discrepancies](../../../docs/traps.md) when the symptom matches.
+5. If the probe fails, read the probe log. Fix the cause of the failure. If the mod changed, run `validate_mod` again. Repeat the failed probe. Check [documented discrepancies](../../../docs/traps.md) when the symptom matches.
 6. Report observed values and log paths. Identify checks that remain pending, including headless gameplay on unsupported platforms and visible input or layout. Recipe registration alone cannot prove ingredient consumption. Separate build, server and client evidence. Update the result page in a writable bound project.
 
 Trace each final texture for a new or changed item to the packaged file or the vanilla key in C#.

@@ -503,6 +503,8 @@ Use the player's requested name and description.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
 
+Adapt the [accessory](../../../tools/headless-test/examples/item/accessory.cs), [consumable](../../../tools/headless-test/examples/item/consumable.cs) or [weapon](../../../tools/headless-test/examples/item/weapon.cs) example to the requested effect.
+
 Check the behavior the player requested.
 
 For equipment, compare the player's stats before equipping, while equipped and after removal.

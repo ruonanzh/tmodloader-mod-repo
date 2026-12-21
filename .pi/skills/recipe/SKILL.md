@@ -208,6 +208,8 @@ CreateRecipe()
 
 Run `validate_mod` and follow the [server tests](../../../tools/headless-test/README.md) for recipe registration.
 
+For actual crafting, adapt the [crafting example](../../../tools/headless-test/examples/recipe/craft.cs) to the requested ingredients, conditions and output.
+
 For a new recipe, check the output, ingredients, quantities, crafting stations and conditions.
 
 For a modified or disabled recipe, check the affected crafting method and an unchanged alternative.

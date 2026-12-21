@@ -28,7 +28,7 @@ public sealed class TooltipTest : IEffectTest
             "Increases magic damage by 30%\nLasts 5 minutes", "Starlight", "Magic damage increased by 30%");
         return new[] {
             English(),
-            Read("zh-Hans", "星辉药剂", "魔法伤害提高 30%\n持续 5 分钟", "星辉", "魔法伤害提高 30%"),
+            Read("zh-Hans", "\u661f\u8f89\u836f\u5242", "\u9b54\u6cd5\u4f24\u5bb3\u63d0\u9ad8 30%\n\u6301\u7eed 5 \u5206\u949f", "\u661f\u8f89", "\u9b54\u6cd5\u4f24\u5bb3\u63d0\u9ad8 30%"),
             English()
         };
     }

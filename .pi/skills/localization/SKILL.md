@@ -248,6 +248,8 @@ Include each part of the localization key only once.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
 
+Adapt the [tooltip example](../../../tools/headless-test/examples/localization/tooltip.cs) to check resolved names and descriptions when switching languages.
+
 Check that the game resolves the expected names and descriptions in each supported language.
 
 For a custom key, inspect the resolved text.

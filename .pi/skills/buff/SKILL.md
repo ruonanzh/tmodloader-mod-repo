@@ -357,6 +357,8 @@ The description should explain the effect in the player's language.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
 
+Adapt the [player buff](../../../tools/headless-test/examples/buff/player-buff.cs) or [NPC debuff](../../../tools/headless-test/examples/buff/npc-debuff.cs) example to the requested behavior.
+
 Compare the affected stats before applying the buff, while it is active and after it expires.
 
 Check the duration and what happens when the same buff is applied again.
