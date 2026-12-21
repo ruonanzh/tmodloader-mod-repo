@@ -55,8 +55,59 @@ function settle(requestId, value) {
   }
 }
 
+let statusText = () => translate("Loading page…");
+let sending = false;
+let cardLabels = [];
+
 function say(text) {
-  state.textContent = text;
+  statusText = typeof text === "function" ? text : () => translate(text);
+  state.textContent = statusText();
+}
+
+function commentKind(kind) {
+  return translate({ comment: "Comment", delete: "Delete", replace: "Replace" }[kind] ?? kind);
+}
+
+// Cache original labels on load. Never translate the saved HTML or rebuild live controls.
+function collectCardLabels() {
+  cardLabels = [];
+  const card = page.querySelector(":scope > .art-card");
+  if (!card) return;
+  for (const node of card.querySelectorAll("h2, th, p, label")) {
+    const text = node.firstChild;
+    if (text?.nodeType !== Node.TEXT_NODE) continue;
+    const original = text.nodeValue;
+    if (cardLabel(original, "zh-CN") !== original) {
+      cardLabels.push(() => {
+        if (node.querySelector("mark")) return;
+        if (node.firstChild?.nodeType === Node.TEXT_NODE) node.firstChild.nodeValue = cardLabel(original);
+      });
+    }
+  }
+  for (const image of card.querySelectorAll("img[alt]")) {
+    const original = image.alt;
+    cardLabels.push(() => { image.alt = cardAlt(original); });
+  }
+  for (const apply of cardLabels) apply();
+}
+
+function applyLanguage(locale) {
+  if (typeof locale === "string") language = ["zh-CN", "zh-TW"].includes(locale) ? locale : "en-US";
+  document.documentElement.lang = language;
+  document.title = translate("Terraria mod page");
+  for (const button of document.querySelectorAll("#bar [data-label], #toolbar [data-label], #prompt [data-label]")) {
+    button.dataset.original ??= button.textContent;
+    button.textContent = translate(button.dataset.original);
+  }
+  promptLabel.textContent = translate(pending?.kind === "replace" ? "Replace with" : "Comment text");
+  saveButton.title = writable ? "" : translate("Files outside the mod are read-only.");
+  state.textContent = statusText();
+  for (const apply of cardLabels) apply();
+  for (const mark of page.querySelectorAll("mark[data-comment]")) {
+    const entry = comments.find(c => c.id === mark.dataset.comment);
+    if (entry && !entry.text) mark.title = commentKind(entry.kind);
+  }
+  updateBar();
 }
 
 /** Reload from disk. Discard unsent comments by convention. */
@@ -104,6 +155,8 @@ function renderPage(content) {
   page.replaceChildren();
   doc.head.querySelectorAll("style").forEach((element) => page.append(element.cloneNode(true)));
   Array.from(doc.body.childNodes).forEach((node) => page.append(node.cloneNode(true)));
+  if (doc.body.classList.contains("art-document")) collectCardLabels();
+  else cardLabels = [];
 }
 
 /* ---------- Form controls ---------- */
@@ -210,7 +263,7 @@ function wrapQuote(quote, comment, occurrence) {
     const element = document.createElement("mark");
     element.dataset.comment = comment.id;
     element.dataset.kind = comment.kind;
-    element.title = comment.text || comment.kind;
+    element.title = comment.text || commentKind(comment.kind);
     range.surroundContents(element);
   });
   return true;
@@ -237,9 +290,9 @@ function paintComments() {
 }
 
 function updateBar() {
-  count.textContent = comments.length === 0 ? "" : `${comments.length} ${comments.length === 1 ? "comment" : "comments"}`;
+  count.textContent = comments.length === 0 ? "" : `${comments.length} ${translate(comments.length === 1 ? "comment" : "comments")}`;
   // Keep the button enabled for empty feedback unless the file is read-only.
-  saveButton.disabled = !writable;
+  saveButton.disabled = sending || !writable;
   removeButton.hidden = selectedId === null;
 }
 
@@ -318,7 +371,7 @@ function commitPrompt() {
 document.getElementById("promptAdd").addEventListener("click", commitPrompt);
 
 promptText.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") commitPrompt();
+  if (event.key === "Enter" && !event.isComposing) commitPrompt();
   if (event.key === "Escape") closePrompt();
 });
 
@@ -363,7 +416,7 @@ function askForText(kind) {
   if (!lastRange) return;
   pending = { kind, quote: lastRange.toString(), occurrence: occurrenceFor(lastRange) };
   if (!pending.quote) return;
-  promptLabel.textContent = kind === "replace" ? "Replace with" : "Comment text";
+  promptLabel.textContent = translate(kind === "replace" ? "Replace with" : "Comment text");
   promptText.value = "";
   promptForm.hidden = false;
   promptText.focus();
@@ -406,7 +459,7 @@ page.addEventListener("click", (event) => {
   selectedId = mark ? mark.dataset.comment : null;
   if (selectedId) {
     const found = comments.find((item) => item.id === selectedId);
-    say(found ? `${{ comment: "Comment", delete: "Delete", replace: "Replace" }[found.kind] ?? found.kind}: ${found.text || found.quote}` : "");
+    say(() => found ? `${commentKind(found.kind)}: ${found.text || found.quote}` : "");
   }
   updateBar();
 });
@@ -430,6 +483,7 @@ saveButton.addEventListener("click", async () => {
     say("Add a comment or change an option before sending.");
     return;
   }
+  sending = true;
   saveButton.disabled = true;
   say("Sending…");
   const next = withBlock(source, comments, controls);
@@ -446,13 +500,14 @@ saveButton.addEventListener("click", async () => {
       say("Feedback sent. The agent will review your changes.");
     } else {
       const code = sent?.code ?? "NO_REPLY";
-      say(SEND_ERROR_TEXT[code] ?? `Page saved. Delivery failed (${code}). Send /page-annotated in chat.`);
+      say(() => translate(SEND_ERROR_TEXT[code] ?? "Page saved. Delivery failed ({code}). Send /page-annotated in chat.").replace("{code}", () => code));
     }
   } else {
     const code = result?.code ?? "SAVE_FAILED";
-    say(SAVE_ERROR_TEXT[code] ?? `Could not save the page (${code}).`);
+    say(() => translate(SAVE_ERROR_TEXT[code] ?? "Could not save the page ({code}).").replace("{code}", () => code));
   }
-  saveButton.disabled = !writable;
+  sending = false;
+  updateBar();
 });
 
 /* ---------- Host bridge ---------- */
@@ -471,12 +526,13 @@ window.addEventListener("message", (event) => {
     writable = data.writable === true;
     pagePath = typeof data.file?.path === "string" ? data.file.path : "";
     setTheme(data);
-    if (!writable) saveButton.title = "Files outside the mod are read-only.";
+    applyLanguage(data.language);
     post({ type: "editor:readFile", requestId: `r${++seq}` });
     return;
   }
   if (data.type === "editor:theme") {
     setTheme(data);
+    if (data.language && data.language !== language) applyLanguage(data.language);
     return;
   }
   if (data.type === "editor:fileContent") {
@@ -497,7 +553,7 @@ window.addEventListener("message", (event) => {
     paintComments();
     if (reload) {
       const head = reload === "changed" ? "Page updated" : "Page reloaded";
-      say(dropped ? `${head}. Unsent comments were discarded.` : `${head}. You have the latest version.`);
+      say(() => translate(head) + translate(dropped ? ". Unsent comments were discarded." : ". You have the latest version."));
     } else {
       say(comments.length ? "Showing previous comments." : "Select text to add a comment.");
     }
