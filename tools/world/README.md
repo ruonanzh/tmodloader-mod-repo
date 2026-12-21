@@ -116,9 +116,9 @@ An existing `world/` directory blocks selection, including a repeat of the same 
 
 ## View the selected world
 
-In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a read-only map from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
+In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
-The map covers vanilla `.wld` data. Modded data in the `.twld` sidecar is outside the map's coverage. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
+The map covers vanilla `.wld` data. Inspecting or editing modded data in the `.twld` sidecar requires the matching native tModLoader runtime. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
 Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `world/view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual project directory and open the manifest again.
 
@@ -139,6 +139,16 @@ For a chest question, load the save with `loadWorld` and filter `world.chests` b
 Inspection leaves both save pairs intact. Use a matching runtime capture to verify modded details stored in `.twld`, or report them as unverified.
 
 ## Edit a selected world
+
+### Preview edits in the map editor
+
+Use **Brush** to paint a stroke, **Fill area** to drag a rectangle or fill the current selection, and **Eraser** to clear the active layer. Choose a block, wall, or liquid layer in the tool panel. Search the material swatches by English or Chinese name, internal key, or exact numeric ID. **Pick material** samples the active layer and switches to Brush. With the map focused, press Ctrl or Command + Z to undo, and Ctrl or Command + Shift + Z or Y to redo. Use the arrow keys to pan, + and − to zoom, Home to center on spawn, F to fit the map, and Esc to clear a selection.
+
+Refresh and Send to Agent are disabled while the preview has pending edits. Close the editor tab to discard the draft, or undo the edits to return to a clean preview. For persistent world edits, use the script API below.
+
+The swatch catalog combines the checked-in game tables with TEdit Web renderer colors. The worker supplies the editable IDs for the loaded world. Rebuild the catalog from the repository root with `node scripts/build-world-materials.mjs` and check it with `node scripts/build-world-materials.mjs --check`.
+
+### Apply persistent edits from a script
 
 Use `openWorldEditor` from a script in the bound project's `.preview/` directory. Pass that project's `world/project.world.json`. Read the working world with `edit.world` and `edit.getTile(x, y)` to confirm where to apply the change. Both read from the save as it was when the editor opened.
 

@@ -87,9 +87,54 @@ const {
   openView, fitWorld, fitScale, centerSpawn, centerTile, resize, pan, zoomAt, tileAt, mapPoint,
   selectionBounds, chestMarker, chestAt, MAX_SCALE,
 } = globalThis.WorldViewport;
+const { editLine, brushBounds, editsAllowReload } = globalThis.WorldEditGestures;
+const editCopy = {
+  "en-US": {
+    local: "Draft changes in this tab.",
+    failed: "Could not complete the edit.",
+    protected: "This edit touches a protected tile or its support.",
+    liquidConflict: "Liquid can only fill open tiles.",
+    edge: "The edge of the world is protected.",
+    oversized: "This area is too large to edit at once.",
+    empty: "This tile has no material on the selected layer.",
+    unsupported: "This material is unavailable for painting.",
+    changed: "The world changed on disk. Refresh is available after undoing local changes.",
+  },
+  "zh-CN": {
+    local: "\u8349\u7a3f\u4ec5\u4fdd\u7559\u5728\u5f53\u524d\u6807\u7b7e\u9875。",
+    failed: "\u65e0\u6cd5\u5b8c\u6210\u6b64\u7f16\u8f91。",
+    protected: "\u6b64\u7f16\u8f91\u6d89\u53ca\u53d7\u4fdd\u62a4\u7684\u56fe\u683c\u6216\u5176\u652f\u6491\u65b9\u5757。",
+    liquidConflict: "\u6db2\u4f53\u53ea\u80fd\u586b\u5165\u7a7a\u56fe\u683c。",
+    edge: "\u4e16\u754c\u8fb9\u7f18\u53d7\u4fdd\u62a4。",
+    oversized: "\u6b64\u533a\u57df\u8fc7\u5927，\u65e0\u6cd5\u4e00\u6b21\u7f16\u8f91。",
+    empty: "\u5f53\u524d\u56fe\u683c\u5728\u6240\u9009\u56fe\u5c42\u4e0a\u6ca1\u6709\u6750\u6599。",
+    unsupported: "\u65e0\u6cd5\u4f7f\u7528\u6b64\u6750\u6599\u7ed8\u5236。",
+    changed: "\u78c1\u76d8\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u64a4\u9500\u672c\u5730\u4fee\u6539\u540e\u53ef\u4ee5\u5237\u65b0。",
+  },
+  "zh-TW": {
+    local: "\u8349\u7a3f\u50c5\u4fdd\u7559\u5728\u76ee\u524d\u7684\u5206\u9801。",
+    failed: "\u7121\u6cd5\u5b8c\u6210\u9019\u9805\u7de8\u8f2f。",
+    protected: "\u9019\u9805\u7de8\u8f2f\u6d89\u53ca\u53d7\u4fdd\u8b77\u7684\u5716\u683c\u6216\u5176\u652f\u6490\u78da\u584a。",
+    liquidConflict: "\u6db2\u9ad4\u53ea\u80fd\u586b\u5165\u7a7a\u5716\u683c。",
+    edge: "\u4e16\u754c\u908a\u7de3\u53d7\u4fdd\u8b77。",
+    oversized: "\u9019\u500b\u5340\u57df\u904e\u5927，\u7121\u6cd5\u4e00\u6b21\u7de8\u8f2f。",
+    empty: "\u76ee\u524d\u5716\u683c\u5728\u6240\u9078\u5716\u5c64\u4e0a\u6c92\u6709\u6750\u6599。",
+    unsupported: "\u7121\u6cd5\u4f7f\u7528\u9019\u9805\u6750\u6599\u7e6a\u88fd。",
+    changed: "\u78c1\u789f\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u5fa9\u539f\u672c\u6a5f\u4fee\u6539\u5f8c\u53ef\u4ee5\u91cd\u65b0\u6574\u7406。",
+  },
+};
 const $ = (id) => document.getElementById(id);
 const canvas = $("map");
 const context = canvas.getContext("2d");
+const brushFootprint = document.createElement("div");
+brushFootprint.id = "brush-footprint";
+brushFootprint.hidden = true;
+brushFootprint.setAttribute("aria-hidden", "true");
+Object.assign(brushFootprint.style, {
+  position: "absolute", pointerEvents: "none", zIndex: "1",
+  border: "1px solid white", boxShadow: "0 0 0 1px black", boxSizing: "border-box",
+});
+$("viewport").append(brushFootprint);
 const buttons = {
   zoomIn: $("zoom-in"), zoomOut: $("zoom-out"), spawn: $("spawn"), fit: $("fit"), reload: $("reload"),
   panMode: $("pan-mode"), selectMode: $("select-mode"),
@@ -101,6 +146,7 @@ const reads = new Map();
 const pointers = new Map();
 const ZOOM_STEP = Math.SQRT2;
 const DRAG_THRESHOLD = 4;
+const editRequests = new Set();
 
 let language = "en-US";
 let strings = { ...copy[language], ...interactionCopy[language] };
@@ -125,6 +171,21 @@ let selection;
 let selecting;
 let agentState = { status: "idle" };
 let animation = 0;
+let stroke;
+let picker;
+let dirty = false;
+let diskChanged = false;
+let editNotice;
+let canUndo = false;
+let canRedo = false;
+
+const palette = globalThis.TerrariaPalette.create({
+  locale: "en-US",
+  onChange() {
+    picker = undefined;
+    updateBrushFootprint();
+  },
+});
 
 const agent = globalThis.WorldAgent.create({
   sendMessage: (message) => window.parent.postMessage(message, "*"),
@@ -159,6 +220,7 @@ function applyPreferences(message) {
   if (Object.hasOwn(copy, message.language)) language = message.language;
   strings = { ...copy[language], ...interactionCopy[language] };
   percent = percentFormatter();
+  palette.setLocale(language);
   document.documentElement.lang = language;
   document.title = strings.title;
   $("toolbar").setAttribute("aria-label", strings.toolbar);
@@ -224,10 +286,19 @@ function decodeMap(bytes, signal) {
     const onFailure = (detail) => {
       if (signal.aborted) return;
       if (opening) reject(codedError("DECODE_FAILED", detail));
-      else {
+      else if (editsAreClean()) {
         loader?.abort();
         clearMap();
         setState("decode", detail, true);
+      } else {
+        worker?.terminate();
+        decoder = undefined;
+        dirty = true;
+        editRequests.clear();
+        stroke = undefined;
+        canUndo = canRedo = false;
+        editNotice = "failed";
+        setMode("pan");
       }
     };
     try {
@@ -238,6 +309,8 @@ function decodeMap(bytes, signal) {
         if (signal.aborted) return;
         if (data?.type === "inspect") {
           if (!opening) receiveInspection(data);
+        } else if (data?.type === "edit") {
+          if (!opening) receiveEdit(data);
         } else if (opening) {
           if (typeof data?.error === "string") onFailure(data.error.slice(0, 240));
           else {
@@ -287,13 +360,12 @@ async function loadMap() {
     if (!validMap(map)) throw codedError("DECODE_FAILED");
     if (manifest.width !== map.width || manifest.height !== map.height ||
         String(manifest.seed) !== map.seed) throw codedError("VIEW_CACHE_INVALID");
-    const pixels = new ImageData(new Uint8ClampedArray(map.pixels), map.width, map.height);
-    const bitmap = await createImageBitmap(pixels);
-    if (signal.aborted) {
-      bitmap.close();
-      return;
-    }
-    artwork = bitmap;
+    artwork = document.createElement("canvas");
+    artwork.width = map.width;
+    artwork.height = map.height;
+    artwork.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(map.pixels), map.width, map.height), 0, 0);
+    palette.setMaterials(map.materials ?? {});
+    setMode("pan");
     chests = Array.isArray(map.chests) ? map.chests : [];
     const { width, height } = canvas.getBoundingClientRect();
     const name = (typeof map.name === "string" && map.name.trim()) || (typeof manifest.name === "string" && manifest.name.trim());
@@ -333,7 +405,12 @@ window.addEventListener("message", ({ data, source }) => {
       applyPreferences(data);
       break;
     case "editor:fileChanged":
-      if (initialized) void loadMap();
+      if (initialized && editsAreClean()) void loadMap();
+      else if (initialized) {
+        diskChanged = true;
+        updateControls();
+        renderAgent();
+      }
       break;
     case "editor:fileContent":
       if (typeof data.data === "string" && typeof data.encoding === "string") reads.get(data.requestId)?.(data);
@@ -345,7 +422,14 @@ window.addEventListener("message", ({ data, source }) => {
 });
 
 function clearMap() {
-  artwork?.close();
+  if (artwork) artwork.width = artwork.height = 0;
+  editRequests.clear();
+  stroke = undefined;
+  picker = undefined;
+  dirty = false;
+  diskChanged = false;
+  editNotice = undefined;
+  canUndo = canRedo = false;
   artwork = undefined;
   view = undefined;
   chests = [];
@@ -418,6 +502,19 @@ function receiveInspection(data) {
       renderHover();
     }
     requestHover();
+  } else if (data.id === picker?.request.id) {
+    const layer = picker.layer;
+    picker = undefined;
+    const tile = data.tile;
+    const id = layer === "tile" ? (tile?.active ? tile.type : null)
+      : layer === "wall" ? tile?.wall || null : tile?.liquid ? tile.liquidType : null;
+    if (id == null) editNotice = data.error ? "failed" : "empty";
+    else if (!palette.select(layer, id, layer === "liquid" ? tile.liquid : undefined)) editNotice = "unsupported";
+    else {
+      editNotice = undefined;
+      setMode("brush");
+    }
+    updateControls();
   } else if (data.id === inspector?.request.id) {
     inspector.result = data;
     renderInspector();
@@ -493,7 +590,7 @@ function renderAgent() {
   summary.textContent = selection ? boundsLabel(selection) : "";
   const pending = agentState.status === "pending";
   agentDraft.disabled = !writable;
-  $("send-to-agent").disabled = !selection || !writable || pending || !agentDraft.value.trim();
+  $("send-to-agent").disabled = !selection || !writable || pending || diskChanged || !editsAreClean() || !agentDraft.value.trim();
   const message = $("agent-status");
   const error = agentState.status === "error";
   const notice = !writable ? strings.unavailable : pending ? strings.sending : error ? strings[agentState.code] ?? strings.sendFailed
@@ -503,7 +600,23 @@ function renderAgent() {
   message.toggleAttribute("data-error", writable && error);
 }
 
+function updateBrushFootprint() {
+  const isBrush = mode === "brush" || mode === "eraser";
+  let bounds;
+  if (isBrush && view && hover && hover.x >= 0 && hover.y >= 0 && hover.x < view.screenWidth && hover.y < view.screenHeight) {
+    const tile = tileAt(view, hover.x, hover.y, { clampToWorld: Boolean(stroke) });
+    if (tile) bounds = brushBounds(tile, stroke?.size ?? palette.getSettings().size, view.world);
+  }
+  brushFootprint.hidden = !bounds;
+  if (!bounds) return;
+  const { x, y } = mapPoint(view, bounds.x, bounds.y);
+  Object.assign(brushFootprint.style, {
+    left: `${x}px`, top: `${y}px`, width: `${bounds.width * view.scale}px`, height: `${bounds.height * view.scale}px`,
+  });
+}
+
 function updateCoordinates() {
+  updateBrushFootprint();
   const tile = view && hover && hover.x >= 0 && hover.y >= 0 && hover.x < view.screenWidth && hover.y < view.screenHeight
     ? tileAt(view, hover.x, hover.y)
     : null;
@@ -525,8 +638,13 @@ function updateControls() {
   buttons.zoomIn.disabled = !view || view.scale >= MAX_SCALE;
   buttons.zoomOut.disabled = !view || view.scale <= fitScale(view);
   buttons.spawn.disabled = buttons.fit.disabled = !view;
-  buttons.panMode.disabled = buttons.selectMode.disabled = !view;
-  buttons.reload.disabled = !initialized;
+  palette.setEnabled(Boolean(view));
+  palette.setHistory(!stroke && canUndo, !stroke && canRedo);
+  buttons.reload.disabled = !initialized || !editsAreClean();
+  const notices = [editNotice, diskChanged ? "changed" : undefined, dirty ? "local" : undefined];
+  const editStatus = $("edit-status");
+  editStatus.textContent = notices.filter(Boolean).map((key) => editCopy[language][key]).join(" ");
+  editStatus.title = editStatus.textContent;
   $("jump").disabled = jumpX.disabled = jumpY.disabled = !view;
   if (view) {
     jumpX.max = view.world.width - 1;
@@ -607,12 +725,10 @@ function measure() {
 
 new ResizeObserver(measure).observe(canvas);
 window.addEventListener("resize", measure);
-window.addEventListener("pagehide", () => {
-  loader?.abort();
-  clearMap();
-});
-window.addEventListener("pageshow", (event) => {
-  if (event.persisted && initialized) void loadMap();
+window.addEventListener("beforeunload", (event) => {
+  if (editsAreClean()) return;
+  event.preventDefault();
+  event.returnValue = true;
 });
 
 function adjust(change) {
@@ -629,16 +745,19 @@ buttons.zoomIn.addEventListener("click", () => zoomCenter(ZOOM_STEP));
 buttons.zoomOut.addEventListener("click", () => zoomCenter(1 / ZOOM_STEP));
 buttons.spawn.addEventListener("click", () => adjust(centerSpawn));
 buttons.fit.addEventListener("click", () => adjust(fitWorld));
-buttons.reload.addEventListener("click", () => void loadMap());
+buttons.reload.addEventListener("click", () => {
+  if (editsAreClean()) void loadMap();
+});
 
 function setMode(next) {
+  finishStroke();
+  picker = undefined;
   mode = next;
   pointers.clear();
   selecting = undefined;
   canvas.removeAttribute("data-dragging");
-  canvas.toggleAttribute("data-selecting", mode === "select");
-  buttons.panMode.setAttribute("aria-pressed", String(mode === "pan"));
-  buttons.selectMode.setAttribute("aria-pressed", String(mode === "select"));
+  canvas.toggleAttribute("data-selecting", ["select", "brush", "eraser", "picker", "fill"].includes(mode));
+  palette.setMode(mode);
   renderAgent();
   update();
 }
@@ -660,6 +779,91 @@ function selectArea(bounds) {
 
 buttons.panMode.addEventListener("click", () => setMode("pan"));
 buttons.selectMode.addEventListener("click", () => setMode("select"));
+for (const tool of ["brush", "eraser", "picker", "fill"]) {
+  $(`${tool}-mode`).addEventListener("click", () => setMode(tool));
+}
+$("undo-edit").addEventListener("click", () => changeHistory("undo"));
+$("redo-edit").addEventListener("click", () => changeHistory("redo"));
+
+function editsAreClean() {
+  return editsAllowReload(dirty, editRequests.size, Boolean(stroke));
+}
+
+function postEdit(action, operation) {
+  if (!decoder || !view) return;
+  const id = ++requestSequence;
+  editRequests.add(id);
+  decoder.postMessage({ type: "edit", id, action, operation });
+}
+
+function editErrorNotice(error) {
+  if (/^Protected (world cell|foreground)/.test(error)) return "protected";
+  if (error.startsWith("Liquid requires an open cell")) return "liquidConflict";
+  if (error === "Edit rectangle outside editable world bounds") return "edge";
+  if (error.startsWith("Edit area exceeds")) return "oversized";
+  return "failed";
+}
+
+function receiveEdit(data) {
+  if (!editRequests.delete(data.id) || !artwork) return;
+  if (typeof data.error === "string") editNotice = editErrorNotice(data.error);
+  const drawing = artwork.getContext("2d");
+  const patches = data.patches ?? (data.patch ? [data.patch] : []);
+  for (const patch of patches) {
+    const { x, y, width, height, pixels } = patch;
+    drawing.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), x, y);
+  }
+  if (typeof data.canUndo === "boolean") canUndo = data.canUndo;
+  if (typeof data.canRedo === "boolean") canRedo = data.canRedo;
+  if (typeof data.dirty === "boolean") dirty = data.dirty;
+  if (hoverTile && patches.some((patch) => containsTile(patch, hoverTile))) {
+    hoverResult = undefined;
+    hoverRequest = undefined;
+    requestHover();
+  }
+  if (inspector && patches.some((patch) => containsTile(patch, inspector.request.target))) {
+    inspector.request = sendInspection(inspector.request.target);
+    inspector.selectionAtClick = null;
+  }
+  renderAgent();
+  update();
+}
+
+function changeHistory(action) {
+  if (!view || !decoder || stroke || (action === "undo" ? !canUndo : !canRedo)) return;
+  editNotice = undefined;
+  postEdit(action);
+  updateControls();
+  renderAgent();
+}
+
+function containsTile(bounds, tile) {
+  return tile.x >= bounds.x && tile.y >= bounds.y
+    && tile.x < bounds.x + bounds.width && tile.y < bounds.y + bounds.height;
+}
+
+function paintBrush(tile) {
+  const bounds = brushBounds(tile, stroke.size, view.world);
+  if (bounds) postEdit("paint", { ...stroke.material, ...bounds });
+  else if (editNotice !== "edge") {
+    editNotice = "edge";
+    updateControls();
+  }
+}
+
+function extendStroke(point) {
+  const end = tileAt(view, point.x, point.y, { clampToWorld: true });
+  for (const tile of editLine(stroke.last, end)) paintBrush(tile);
+  stroke.last = end;
+}
+
+function finishStroke() {
+  if (!stroke) return;
+  stroke = undefined;
+  postEdit("end");
+  renderAgent();
+  updateControls();
+}
 $("clear-selection").addEventListener("click", () => {
   clearSelection();
   canvas.focus({ preventScroll: true });
@@ -685,7 +889,7 @@ agentDraft.addEventListener("input", () => {
   renderAgent();
 });
 function sendToAgent() {
-  if (!writable || !selection || !agentDraft.value.trim()) return;
+  if (!writable || !selection || diskChanged || !editsAreClean() || !agentDraft.value.trim()) return;
   agent.send({ draft: agentDraft.value, selection, worldPath });
 }
 $("send-to-agent").addEventListener("click", sendToAgent);
@@ -708,7 +912,7 @@ function pointerPoint(event) {
 canvas.addEventListener("wheel", (event) => {
   if (!view) return;
   event.preventDefault();
-  if (selecting) return;
+  if (selecting || stroke) return;
   const point = pointerPoint(event);
   const unit = [1, 16, view.screenHeight][event.deltaMode] ?? 1;
   const delta = Math.max(-150, Math.min(150, event.deltaY * unit));
@@ -718,9 +922,26 @@ canvas.addEventListener("wheel", (event) => {
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (!view || event.button !== 0) return;
+  if (!view || event.button !== 0 || (!decoder && !["pan", "select"].includes(mode))) return;
   const point = pointerPoint(event);
-  if (mode === "select") {
+  if (mode === "brush" || mode === "eraser") {
+    if (stroke) return;
+    const tile = tileAt(view, point.x, point.y);
+    if (!tile) return;
+    const { layer, id, size, amount } = palette.getSettings();
+    if (mode === "brush" && id == null) return;
+    const material = { layer, id: mode === "eraser" ? null : id };
+    if (layer === "liquid" && mode === "brush") material.amount = amount;
+    stroke = { pointer: event.pointerId, last: tile, size, material };
+    editNotice = undefined;
+    postEdit("begin");
+    paintBrush(tile);
+    renderAgent();
+    updateControls();
+  } else if (mode === "picker") {
+    const tile = tileAt(view, point.x, point.y);
+    if (tile && decoder) picker = { layer: palette.getSettings().layer, request: sendInspection(tile) };
+  } else if (mode === "select" || mode === "fill") {
     if (selecting) return;
     const start = tileAt(view, point.x, point.y);
     if (!start) return;
@@ -741,6 +962,11 @@ canvas.addEventListener("pointermove", (event) => {
   if (!view) return;
   const point = pointerPoint(event);
   hover = event.pointerType === "touch" ? undefined : point;
+  if (stroke?.pointer === event.pointerId) {
+    extendStroke(point);
+    updateBrushFootprint();
+    return;
+  }
   if (selecting?.id === event.pointerId) {
     selecting.end = tileAt(view, point.x, point.y, { clampToWorld: true });
     renderAgent();
@@ -777,10 +1003,24 @@ canvas.addEventListener("pointermove", (event) => {
 
 function endPointer(event) {
   const point = pointerPoint(event);
+  if (stroke?.pointer === event.pointerId) {
+    if (event.type === "pointerup") extendStroke(point);
+    finishStroke();
+  }
   if (selecting?.id === event.pointerId) {
     if (event.type === "pointerup") {
       const end = tileAt(view, point.x, point.y, { clampToWorld: true });
-      selectArea(selectionBounds(selecting.start, end));
+      const bounds = selectionBounds(selecting.start, end);
+      if (mode === "fill") {
+        const useSelection = sameTile(selecting.start, end) && selection && containsTile(selection, end);
+        const target = useSelection ? selection : bounds;
+        const { layer, id, amount } = palette.getSettings();
+        editNotice = undefined;
+        if (id != null) postEdit("paint", { layer, id, amount: layer === "liquid" ? amount : undefined, ...target });
+        selecting = undefined;
+        renderAgent();
+        update();
+      } else selectArea(bounds);
     } else {
       selecting = undefined;
       renderAgent();
@@ -803,7 +1043,16 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 canvas.addEventListener("keydown", (event) => {
-  if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!view || event.altKey) return;
+  if (event.ctrlKey || event.metaKey) {
+    const key = event.key.toLowerCase();
+    if (key === "z" || key === "y") {
+      event.preventDefault();
+      changeHistory(key === "y" || event.shiftKey ? "redo" : "undo");
+    }
+    return;
+  }
+  if (stroke || selecting) return;
   const step = event.shiftKey ? 120 : 40;
   const move = {
     ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step],

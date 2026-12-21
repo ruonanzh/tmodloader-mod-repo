@@ -1,6 +1,8 @@
 import { FileReader } from "../../../vendor/terraria-world-file/index.mjs";
 import LAYERS from "../../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../../vendor/tedit-web/rendering/worldRenderer.js";
+import { createDraft, protectedCells } from "./draft.mjs";
+import { materials, rules } from "./materials.mjs";
 import { indexChests, inspectTile } from "./query.mjs";
 
 const visible = {
@@ -17,17 +19,29 @@ let world = null;
 
 self.addEventListener("message", async ({ data }) => {
   const inspecting = data?.type === "inspect";
-  const query = inspecting ? { type: "inspect", id: data.id, x: data.x, y: data.y } : {};
+  const editing = data?.type === "edit";
+  const query = inspecting ? { type: "inspect", id: data.id, x: data.x, y: data.y } :
+    editing ? { type: "edit", id: data.id, action: data.action } : {};
   try {
     if (inspecting) {
       if (!world) throw new Error("Load a world before inspecting tiles");
       self.postMessage({ ...query, ...inspectTile(world, data.x, data.y) });
       return;
     }
+    if (editing) {
+      if (!world) throw new Error("Load a world before editing tiles");
+      const { rects, ...result } = world.edit(data.action, data.operation);
+      const patches = rects.map((rect) => ({ ...rect, pixels: renderRect(world, visible, rect) }));
+      const reply = { ...query, ...result };
+      if (patches.length === 1) reply.patch = patches[0];
+      if (patches.length > 1) reply.patches = patches;
+      self.postMessage(reply, patches.map(({ pixels }) => pixels));
+      return;
+    }
     world = null;
     if (!(data?.bytes instanceof ArrayBuffer)) throw new Error("Expected world file bytes");
     const reader = await new FileReader().loadBuffer(data.bytes);
-    const { header, worldTiles: { tiles }, chests: { chests } } = reader.parse();
+    const { header, worldTiles: { tiles }, chests: { chests }, signs, tileEntities } = reader.parse();
     const { width, height } = tiles;
     const spawn = { x: header.spawnTileX, y: header.spawnTileY };
     if (spawn.x < 0 || spawn.x >= width || spawn.y < 0 || spawn.y >= height) {
@@ -39,8 +53,9 @@ self.addEventListener("message", async ({ data }) => {
     const pixels = renderRect({ header, tiles }, visible, { x: 0, y: 0, width, height });
     const { markers, chestAt } = indexChests(tiles, chests);
 
-    world = { tiles, chestAt };
-    self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels, chests: markers }, [pixels]);
+    const protectedAt = protectedCells(tiles, { chests, signs: signs?.signs, entities: tileEntities?.entities });
+    world = { header, tiles, chestAt, edit: createDraft(tiles, rules, protectedAt) };
+    self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels, chests: markers, materials }, [pixels]);
   } catch (error) {
     self.postMessage({ ...query, error: error instanceof Error ? error.message : String(error) });
   }

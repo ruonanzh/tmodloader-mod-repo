@@ -145,7 +145,8 @@ async function withWorker(signal, useWorker) {
     globalThis.fetch = () => { throw new Error("Network unavailable"); };
     globalThis.postMessage = (result, transfer) => {
       parentPort.postMessage(result, transfer);
-      if (result.pixels && result.pixels.byteLength !== 0)
+      const buffers = [result.pixels, result.patch?.pixels, ...(result.patches ?? []).map((patch) => patch.pixels)];
+      if (buffers.some((pixels) => pixels && pixels.byteLength !== 0))
         throw new Error("Pixel buffer must be transferred");
     };
     globalThis.close = () => parentPort.close();
@@ -184,6 +185,9 @@ async function withWorker(signal, useWorker) {
         assert.equal(bytes.byteLength, 0);
         return reply;
       },
+      edit(action, operation) {
+        return request({ type: "edit", id: 1, action, operation });
+      },
       inspect(id, x, y) {
         return request({ type: "inspect", id, x, y });
       },
@@ -199,8 +203,11 @@ function renderInWorker(input, signal) {
 }
 
 test("offline worker sends exact metadata and row-major RGBA tiles", { timeout: 10000 }, async ({ signal }) => {
-  const { pixels, chests, ...metadata } = await renderInWorker(makeWorld(), signal);
+  const { pixels, chests, materials, ...metadata } = await renderInWorker(makeWorld(), signal);
   assert.deepEqual(metadata, { width, height, spawn, name, seed });
+  assert.ok(materials.tile.some(([id, en]) => id === 0 && en === "Dirt Block"));
+  assert.equal(materials.wall.length, 346);
+  assert.deepEqual(materials.liquid.map(([id]) => id), [1, 2, 3, 4]);
   assert.equal(pixels.byteLength, width * height * 4);
   const rgba = new Uint8Array(pixels);
   const pixel = (x, y) => Array.from(rgba.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
@@ -305,5 +312,26 @@ test("worker reports queries before loading and clears the previous world on rel
     const loaded = await worker.load(makeWorld());
     assert.deepEqual(loaded.chests, []);
     assert.equal((await worker.inspect(13, 2, 0)).chest, null);
+  });
+});
+
+
+test("offline worker transfers edit patches and keeps inspection and draft synchronized", { timeout: 10000 }, async ({ signal }) => {
+  await withWorker(signal, async (worker) => {
+    const { pixels } = await worker.load(makeWorld());
+    const operation = { x: 2, y: 3, width: 2, height: 2, layer: "tile", id: 0 };
+    const { patch, dirty } = await worker.edit("paint", operation);
+    const { pixels: patchPixels, ...rect } = patch;
+    assert.deepEqual(rect, { x: 2, y: 3, width: 2, height: 2 });
+    assert.equal(patchPixels.byteLength, 16);
+    assert.deepEqual(new Uint8Array(patchPixels).slice(0, 4), new Uint8Array([124, 88, 62, 255]));
+    assert.equal(dirty, true);
+    assert.equal((await worker.inspect(2, 3, 4)).tile.type, 0);
+    assert.deepEqual((await worker.edit("draft")).operations, [operation]);
+    const undone = await worker.edit("undo");
+    assert.equal(undone.dirty, false);
+    const offset = (3 * width + 2) * 4;
+    assert.deepEqual(new Uint8Array(undone.patch.pixels).slice(0, 4), new Uint8Array(pixels).slice(offset, offset + 4));
+    assert.equal((await worker.edit("redo")).dirty, true);
   });
 });

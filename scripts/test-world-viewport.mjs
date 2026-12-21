@@ -129,7 +129,14 @@ function editorContext() {
   const elements = new Map();
   const element = () => ({
     getContext: () => null,
-    addEventListener() {},
+    style: {},
+    events: new Map(),
+    addEventListener(type, callback) { this.events.set(type, callback); },
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    setPointerCapture() {},
+    setAttribute() {},
+    removeAttribute() {},
+    focus() {},
     toggleAttribute() {},
     replaceChildren() {},
     append() {},
@@ -145,10 +152,19 @@ function editorContext() {
     },
     window: { addEventListener() {} },
     WorldAgent: { create: () => ({}) },
+    TerrariaPalette: { create: ({ onChange }) => {
+      context.paletteChanged = onChange;
+      return {
+      setEnabled() {}, setHistory() {}, setMode() {},
+      select: (...args) => context.onMaterial?.(...args),
+      getSettings: () => context.settings ?? { layer: "tile", id: 1, size: 1 },
+      };
+    } },
     ResizeObserver: class { observe() {} },
     requestAnimationFrame: () => 1,
   });
   runInContext(editorSource("viewport.js"), context);
+  runInContext(editorSource("edit-gestures.js"), context);
   runInContext(editorSource("editor.js"), context);
   return { context, elements };
 }
@@ -181,4 +197,124 @@ test("a chest inspection opens its inventory and selects the full footprint for 
   assert.equal(elements.get("chest-items").hidden, false);
   assert.equal(elements.get("agent-form").hidden, false);
   assert.match(elements.get("selection-summary").textContent, /3 × 2 .*X 21 .*Y 31/);
+});
+
+test("brush gestures keep the view and existing selection and post one continuous stroke", () => {
+  const { context, elements } = editorContext();
+  const posted = [];
+  context.capture = (message) => posted.push(message);
+  runInContext(`
+    view = openView({ width: 400, height: 300, spawn: { x: 100, y: 100 } }, 320, 550);
+    selection = { x: 99, y: 99, width: 2, height: 2 };
+    decoder = { postMessage: capture };
+    initialized = true;
+    setMode("brush");
+  `, context);
+  const map = elements.get("map");
+  const event = { button: 0, pointerId: 1, pointerType: "mouse", clientX: 160, clientY: 275 };
+  map.events.get("pointerdown")(event);
+  map.events.get("pointermove")({ ...event, clientX: 166 });
+  map.events.get("pointerup")({ ...event, type: "pointerup", clientX: 168 });
+  map.events.get("lostpointercapture")({ ...event, type: "lostpointercapture", clientX: 168 });
+  assert.deepEqual(posted.map(({ action }) => action), ["begin", "paint", "paint", "paint", "paint", "paint", "end"]);
+  assert.deepEqual(posted.filter(({ operation }) => operation).map(({ operation }) => operation.x), [100, 101, 102, 103, 104]);
+  assert.equal(runInContext("view.centerX", context), 100.5);
+  assert.equal(runInContext("selection.x", context), 99);
+  assert.equal(elements.get("reload").disabled, true);
+});
+
+test("rejected operations keep an earlier draft guarded", () => {
+  const { context, elements } = editorContext();
+  runInContext(`
+    initialized = true;
+    artwork = { getContext: () => ({}) };
+    editRequests.add(1);
+    receiveEdit({ id: 1, canUndo: true, canRedo: false, dirty: true });
+    editRequests.add(2);
+    receiveEdit({ id: 2, error: "Protected world cell" });
+  `, context);
+  assert.equal(elements.get("reload").disabled, true);
+  assert.equal(runInContext("canUndo", context), true);
+  const editStatus = elements.get("edit-status");
+  assert.equal(editStatus.textContent, "This edit touches a protected tile or its support. Draft changes in this tab.");
+  assert.equal(editStatus.title, editStatus.textContent);
+  for (const [error, message] of [
+    ["Protected foreground at (12, 15)", "This edit touches a protected tile or its support."],
+    ["Liquid requires an open cell (12, 15)", "Liquid can only fill open tiles."],
+    ["Edit rectangle outside editable world bounds", "The edge of the world is protected."],
+    ["Edit area exceeds 1000000 cells", "This area is too large to edit at once."],
+    ["Unrecognized worker failure", "Could not complete the edit."],
+  ]) {
+    context.workerError = error;
+    runInContext("editRequests.add(4); receiveEdit({ id: 4, error: workerError });", context);
+    assert.equal(editStatus.textContent, message + " Draft changes in this tab.");
+  }
+  runInContext("diskChanged = true; updateControls()", context);
+  assert.match(elements.get("edit-status").textContent, /world changed on disk.*Draft changes in this tab/);
+  runInContext(`
+    editRequests.add(3);
+    receiveEdit({ id: 3, canUndo: false, canRedo: true, dirty: false });
+  `, context);
+  assert.equal(elements.get("reload").disabled, false);
+});
+
+test("fill uses an existing selection and the eyedropper reads the chosen layer", () => {
+  const { context, elements } = editorContext();
+  const posted = [];
+  const picked = [];
+  context.capture = (message) => posted.push(message);
+  context.onMaterial = (...args) => { picked.push(args); return args[1] === 6; };
+  context.settings = { layer: "wall", id: 4, size: 1, amount: 255 };
+  runInContext(`
+    view = openView({ width: 400, height: 300, spawn: { x: 100, y: 100 } }, 320, 550);
+    selection = { x: 99, y: 99, width: 3, height: 3 };
+    decoder = { postMessage: capture };
+    setMode("fill");
+  `, context);
+  const map = elements.get("map");
+  const event = { button: 0, pointerId: 1, pointerType: "mouse", clientX: 160, clientY: 275 };
+  map.events.get("pointerdown")(event);
+  map.events.get("pointerup")({ ...event, type: "pointerup" });
+  assert.deepEqual({ ...posted[0].operation }, { layer: "wall", id: 4, amount: undefined, x: 99, y: 99, width: 3, height: 3 });
+  runInContext('setMode("picker")', context);
+  map.events.get("pointerdown")(event);
+  context.inspected = { ...posted.at(-1), tile: { active: true, type: 1, wall: 6, liquid: 0 } };
+  runInContext("receiveInspection(inspected)", context);
+  assert.deepEqual(picked, [["wall", 6, undefined]]);
+  assert.equal(runInContext("mode", context), "brush");
+  assert.equal(runInContext("selection.width", context), 3);
+  runInContext('setMode("picker")', context);
+  map.events.get("pointerdown")(event);
+  context.inspected = { ...posted.at(-1), tile: { active: true, type: 1, wall: 999, liquid: 0 } };
+  runInContext("receiveInspection(inspected)", context);
+  assert.equal(runInContext("mode", context), "picker");
+  assert.equal(elements.get("edit-status").textContent, "This material is unavailable for painting.");
+});
+
+test("brush footprint reflects the current clipped size and zoom and hides on leave or mode change", () => {
+  const { context, elements } = editorContext();
+  runInContext(`
+    view = openView({ width: 400, height: 300, spawn: { x: 100, y: 100 } }, 320, 550);
+    setMode("brush");
+  `, context);
+  const map = elements.get("map");
+  const move = { pointerId: 1, pointerType: "mouse", clientX: 160, clientY: 275 };
+  map.events.get("pointermove")(move);
+  const footprint = runInContext("brushFootprint", context);
+  assert.equal(footprint.id, "brush-footprint");
+  assert.equal(footprint.hidden, false);
+  assert.equal(footprint.style.width, "2px");
+  assert.equal(footprint.style.pointerEvents, "none");
+  context.settings = { layer: "tile", id: 1, size: 3 };
+  context.paletteChanged();
+  assert.equal(footprint.style.width, "6px");
+  runInContext("zoomCenter(2)", context);
+  assert.equal(footprint.style.width, "12px");
+  map.events.get("pointerleave")();
+  assert.equal(footprint.hidden, true);
+  runInContext('setMode("eraser")', context);
+  map.events.get("pointermove")(move);
+  assert.equal(footprint.hidden, false);
+  runInContext('setMode("picker")', context);
+  assert.equal(footprint.hidden, true);
 });
