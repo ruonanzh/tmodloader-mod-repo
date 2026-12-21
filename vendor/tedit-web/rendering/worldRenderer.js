@@ -4,7 +4,7 @@
  * loaded, edited, undone or pasted tile always gets the same color.
  */
 
-import { TileFlag } from "terraria-world-file";
+import { TileFlag } from "../../../tools/world/viewer/tile-flags.mjs";
 
 import colors from "../dbs/colors.js";
 import LAYERS from "../dbs/LAYERS.js";

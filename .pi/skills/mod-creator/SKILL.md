@@ -15,14 +15,16 @@ Apply these steps to every task, including research-only questions.
 
 ## Start with the request
 
-For a new world or a seed search, follow
-[world generation](../world-generation/SKILL.md#generate-or-compare-worlds).
+| World task | Skill |
+|---|---|
+| Generate a world, search seeds or compare candidates | [World generation](../world-generation/SKILL.md#generate-or-compare-worlds) |
+| View or analyze an existing world, build, or work with a World Editor selection | [World editing](../world-edit/SKILL.md) |
 
-For an existing world, terrain analysis, building or a selection
-from the World Editor, follow [world editing](../world-edit/SKILL.md).
+When the world request is clear and requires no mod code, use the relevant
+world skill directly. Skip unrelated game mechanics and source lookups.
+Follow the world skill's Mod Page, player confirmation and delivery steps.
 
-Continue here for gameplay mods and changes to the game's
-generation rules.
+Continue here for gameplay mods and changes to the game's generation rules.
 
 Before proposing a lower stack limit, read the [save precautions](../../../docs/tml.md#lowering-a-stack-limit).
 Warn the player about first-load loss and include backups and advance splitting in the proposal.
@@ -63,8 +65,7 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Boss encounters and phases | [Bosses](../boss/SKILL.md) |
 | Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
 | Blocks, furniture and placement | [Tiles](../tile/SKILL.md) |
-| World generation, seed searches and generation rules | [World generation](../world-generation/SKILL.md) |
-| Existing worlds, terrain analysis and construction | [World editing](../world-edit/SKILL.md) |
+| Changes to world generation rules in a mod | [World generation](../world-generation/SKILL.md) |
 | World events, shared progress and persistent mod state | [World state](../world/SKILL.md) |
 | Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |
 

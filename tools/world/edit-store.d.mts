@@ -41,3 +41,14 @@ export function saveWorldEdits(
     onAccepted?: () => void;
   },
 ): Promise<SaveResult | undefined>;
+
+export function readWorkingWorld(
+  context: ReturnType<typeof readEditProject>,
+  signal?: AbortSignal,
+): Promise<{
+  wld: {
+    header: { worldSurface: number; rockLayer: number };
+    worldTiles: { tiles: { width: number; height: number } };
+  };
+  twld: unknown;
+}>;

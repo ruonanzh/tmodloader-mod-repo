@@ -35,6 +35,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "set_game_dir",
     "try_set_game_dir",
     "validate_mod",
+    "view_world",
   ]);
   const skills = readdirSync(".pi/skills").sort();
   assert.deepEqual(skills, [

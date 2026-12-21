@@ -183,11 +183,20 @@ if (tile.blockId === 0) {
 | `world.twld` | Typed tModLoader records, including mod tile and wall data, chest contents, entities and per-mod world data when present. |
 
 `tiles.getTile(x, y)` returns a copy. `tiles.setTile(x, y, tile)` replaces the
-whole cell. Keep the fields that should survive. An absent `blockId` means
-air. Dirt has ID `0`. See the [game tables](../../docs/game-data/) for vanilla
-IDs. A liquid cell stores `liquidType` and `liquidAmount`. Types are water
-(`1`), lava (`2`), honey (`3`) and shimmer (`4`). Amounts range from `1` to `255`.
-Omit both fields to clear liquid.
+whole cell. Keep the fields that should survive.
+
+#### Tile fields
+
+| Fields | Meaning |
+|---|---|
+| `blockId`, `wallId` | Foreground tile and background wall IDs. Omit `blockId` for air. `blockId: 0` is Dirt. Omit `wallId` or use `0` for no wall. Use the [tile and wall tables](../../docs/game-data/INDEX.md) for vanilla IDs. |
+| `blockColor`, `wallColor` | Paint IDs for the block and wall. Omit or use `0` to clear paint on the layer. Keep paint only with a block or wall on that layer. |
+| `liquidType`, `liquidAmount` | Water (`1`), lava (`2`), honey (`3`), or shimmer (`4`), with an amount from `1` to `255`. Omit both fields to clear liquid. |
+| `slope` | Saved block shape code from `0` to `5`. Omit or use `0` for a full block. Copy the code from a matching tile when reproducing a shape. |
+| `frameX`, `frameY` | Saved sprite frame offsets for a frame-important block. Omitted values default to `0`. For furniture or another multi-tile object, copy the matching style and each cell's frame from a verified example. |
+| `wireRed`, `wireBlue`, `wireGreen`, `wireYellow` | Boolean wire flags. |
+| `actuator`, `actuated` | Boolean flags for an actuator and an actuated block. |
+| `invisibleBlock`, `invisibleWall`, `fullBrightBlock`, `fullBrightWall` | Boolean coating flags for their respective layers. |
 
 A cell can look empty in `.wld` while `.twld` places a mod tile or wall there.
 The sidecar stores those placements in binary streams under `twld.tiles`.

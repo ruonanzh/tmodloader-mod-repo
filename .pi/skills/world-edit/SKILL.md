@@ -7,6 +7,34 @@ description: Inspect or edit an existing Terraria world with JavaScript. Use for
 
 For a new world or a seed search, follow [world generation](../world-generation/SKILL.md).
 
+## View the world
+
+Call `view_world` with the bound project's world manifest to see the whole
+world or a region. To view the whole world, omit both coordinates.
+
+```json
+{
+  "world": "your_mods/star/world/project.world.json"
+}
+```
+
+To view a region, pass both center coordinates.
+
+```json
+{
+  "world": "your_mods/star/world/project.world.json",
+  "x": 2100,
+  "y": 250,
+  "width": 600,
+  "height": 360
+}
+```
+
+`x` and `y` are the center of the region in tiles. `width` and `height`
+are also in tiles. Each dimension is optional and defaults independently
+to 600 tiles wide or 360 tiles high. The tool chooses the zoom and returns
+an image directly.
+
 ## Open the world
 
 Keep your JavaScript in the bound project's `.preview/` directory.
@@ -18,6 +46,13 @@ A modded tile or item can look empty in `.wld` alone.
 See the [world data guide](../../../tools/world/README.md#apply-persistent-edits-from-a-script)
 and the [game tables](../../../docs/game-data/INDEX.md).
 
+## Propose an edit
+
+For a new design or a change to a confirmed design, present the plan with
+[Mod Page](../mod-page/SKILL.md). Wait for the player to confirm before
+editing the working world. For questions, inspect the world and answer
+from the evidence.
+
 ## Inspect or edit
 
 Write your own JavaScript to analyze or change the world.
@@ -25,7 +60,7 @@ Coordinates start at zero and increase right and down.
 An absent `blockId` means air. `blockId: 0` means Dirt.
 
 `getTile` returns a copy. `setTile` replaces the whole cell.
-Keep the fields you want to preserve.
+Keep the fields you want to preserve. See the [tile field reference](../../../tools/world/README.md#tile-fields).
 When changing a multi-tile object, keep its tiles and associated records consistent.
 
 ## Save and verify
