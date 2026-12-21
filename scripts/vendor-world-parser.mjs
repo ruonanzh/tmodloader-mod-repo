@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
 const revision = "c59e20816cadc960c664dfe711e25af5dff74410";
 const [checkoutPath, toolsPath] = process.argv.slice(2);
@@ -69,3 +70,26 @@ const bundle = await build({
 });
 
 await writeFile(new URL("../vendor/terraria-world-file/index.mjs", import.meta.url), bundle.outputFiles[0].contents);
+
+const scratch = await mkdtemp(join(tmpdir(), "terraria-world-codec-"));
+try {
+  const source = join(scratch, "src");
+  await cp(resolve(checkout, "src"), source, { recursive: true });
+  const codecPatch = await readFile(new URL("../vendor/terraria-world-file/codec.patch", import.meta.url));
+  execFileSync("git", ["apply", "--ignore-space-change", "-"], { cwd: scratch, input: codecPatch });
+  await copyFile(new URL("../vendor/terraria-world-file/codec-entry.ts", import.meta.url), join(scratch, "codec-entry.ts"));
+  const codec = await build({
+    absWorkingDir: scratch,
+    entryPoints: ["codec-entry.ts"],
+    alias: { "codec-source": "./src" },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    banner: { js: `// Generated from TEdit/terraria-world-file-ts at ${revision}. See LICENSE and README.md.` },
+    write: false,
+  });
+  await writeFile(new URL("../vendor/terraria-world-file/codec.mjs", import.meta.url), codec.outputFiles[0].contents);
+} finally {
+  await rm(scratch, { recursive: true, force: true });
+}

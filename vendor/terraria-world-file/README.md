@@ -1,4 +1,4 @@
-# Terraria world reader
+# Terraria world codec
 
 `index.mjs` bundles the read path from TEdit's `terraria-world-file-ts` at
 [`c59e20816cadc960c664dfe711e25af5dff74410`](https://github.com/TEdit/terraria-world-file-ts/tree/c59e20816cadc960c664dfe711e25af5dff74410).
@@ -21,10 +21,35 @@ array sizes, tile coordinates, and run lengths. It also removes the parser's
 recovery switches that relax bounds checks. The build includes the section
 readers and removes save methods and tile editing methods from the bundle.
 
+The separate Node ESM module `codec.mjs` bundles the editable path. The
+application imports it through `tools/world/codec.mjs` along with the
+tModLoader sidecar codec. `readWld(bytes)` returns the same section layout as
+`FileReader.parse()` with a mutable tile grid. Use
+`world.worldTiles.tiles.setTile(x, y, tile)` to set the full tile value.
+`getTile(x, y)` returns a copy. Spread that copy when you need to retain its
+other fields. `writeWld(world)` takes a world returned by `readWld` and returns
+`Uint8Array` bytes.
+
+`codec.patch` preserves untouched section encodings and tile run boundaries,
+keeps file format metadata, and verifies that edits to structured sections can
+be read back. It preserves source encodings for untouched parts of split runs.
+It rejects changes where the stored representation cannot be reproduced safely.
+Tests cover byte identity and edits on version 279 Terraria and tModLoader
+saves and version 194 synthetic worlds.
+
+`readTwld(bytes)` returns a mutable tree of NBT compounds. Signed long values
+use `bigint`. Byte, int, and long arrays use `Uint8Array`, `Int32Array`, and
+`BigInt64Array`. Edit existing values on the decoded compounds and lists to keep
+their type metadata. `writeTwld(root)` requires the decoded root and rejects
+new fields or replacement compounds and lists that have no type metadata. It
+preserves the gzip header and returns the original compressed bytes when the
+NBT data is unchanged. The codec caps compressed and inflated input at 128 MiB
+and bounds nested containers.
+
 ## Rebuild
 
 Run these commands from the repository root. Replace `PATH_TO_SCRATCH` with a
-path outside the repository. Use Node.js 22 or later, Git, and npm. The clone
+path outside the repository. Use Node.js 22.2 or later, Git, and npm. The clone
 and npm install are only needed to rebuild the committed bundle.
 
 ```sh
@@ -33,7 +58,7 @@ git -C "PATH_TO_SCRATCH/upstream" checkout --detach c59e20816cadc960c664dfe711e2
 git -C "PATH_TO_SCRATCH/upstream" apply --ignore-space-change - < vendor/terraria-world-file/reader.patch
 npm install --prefix "PATH_TO_SCRATCH/build-tools" --no-save --package-lock=false esbuild@0.25.12 typescript@5.9.3
 node scripts/vendor-world-parser.mjs "PATH_TO_SCRATCH/upstream" "PATH_TO_SCRATCH/build-tools"
-node --test scripts/test-world-parser.mjs
+node --test scripts/test-world-parser.mjs scripts/test-world-codec.mjs
 ```
 
 In PowerShell, replace the `git apply` command with this command using an
@@ -42,3 +67,8 @@ absolute patch path.
 ```powershell
 git -C "PATH_TO_SCRATCH/upstream" apply --ignore-space-change (Resolve-Path vendor/terraria-world-file/reader.patch).Path
 ```
+
+
+Set `WORLD_CODEC_FIXTURES` to a local directory containing `lake`, `mod`, and
+`titan` subdirectories, each with `world.wld` and `world.twld`, to run the real
+version 279 round-trip checks. The fixtures stay outside the repository.

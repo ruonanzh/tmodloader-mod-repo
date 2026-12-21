@@ -118,7 +118,7 @@ An existing `world/` directory blocks selection, including a repeat of the same 
 
 In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
-The map covers vanilla `.wld` data. Inspecting or editing modded data in the `.twld` sidecar requires the matching native tModLoader runtime. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
+The map displays vanilla `.wld` data. To inspect modded data in the `.twld` sidecar, open the pair in a script. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
 Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `world/view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual project directory and open the manifest again.
 
@@ -144,7 +144,7 @@ Inspection leaves both save pairs intact. Use a matching runtime capture to veri
 
 Use **Brush** to paint a stroke, **Fill area** to drag a rectangle or fill the current selection, and **Eraser** to clear the active layer. Choose a block, wall, or liquid layer in the tool panel. Search the material swatches by English or Chinese name, internal key, or exact numeric ID. **Pick material** samples the active layer and switches to Brush. With the map focused, press Ctrl or Command + Z to undo, and Ctrl or Command + Shift + Z or Y to redo. Use the arrow keys to pan, + and − to zoom, Home to center on spawn, F to fit the map, and Esc to clear a selection.
 
-In a writable editor, choose **Save** to apply the preview to the working world. Wait for the native save and map reload to finish. The editor stages the operations in `world/changes-<changeId>.json` and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
+In a writable editor, choose **Save** to apply the preview to the working world. Wait for tModLoader verification and the map reload. The editor stages the operations in `world/changes-<changeId>.json` and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
 
 If the preview has pending edits, **Send to Agent** saves the world before sending the message. If the world changes on disk, the editor keeps the current preview visible and blocks Save and Send to Agent. Use the reload action to discard the preview and open the current world. You can also undo the preview edits or close the editor tab to discard them.
 
@@ -152,41 +152,61 @@ The swatch catalog combines the checked-in game tables with TEdit Web renderer c
 
 ### Apply persistent edits from a script
 
-Import `openWorld` from a script in the bound project's `.preview/` directory and pass that project's `world/project.world.json`. The returned editor exposes the working world's name, seed, dimensions, spawn, layer heights, saved objects and vanilla ID catalogs. `getTile(x, y)` reads the current draft, including changes made earlier in the script.
+Import `open` and `save` from `tools/world/edit.mjs`. Pass the bound project's
+`world/project.world.json` to `open`. The result contains `wld`, the vanilla
+world data, and `twld`, the tModLoader sidecar data.
 
-For example, save this script as `your_mods/river_world/.preview/edit-area.mjs`. Pass the manifest path and the top left of an inspected three-by-two area to replace editable Dirt with Stone.
+Save this example as `your_mods/river_world/.preview/edit-area.mjs`. Run it from
+the workspace root with the manifest path and an inspected tile coordinate.
+The script replaces Dirt with Stone at that coordinate.
 
 ```js
-import { openWorld } from "../../../tools/world/edit.mjs";
+import { open, save } from "../../../tools/world/edit.mjs";
 
-const [manifestPath, left, top] = process.argv.slice(2);
-const world = await openWorld(manifestPath);
-for (let x = Number(left); x < Number(left) + 3; x++) {
-  for (let y = Number(top); y < Number(top) + 2; y++) {
-    if (world.canEdit(x, y, "tile") && world.getTile(x, y).blockId === world.tileIds.Dirt) {
-      world.setTile(x, y, { blockId: world.tileIds.Stone });
-    }
-  }
+const [manifest, x, y] = process.argv.slice(2);
+const world = await open(manifest);
+const tiles = world.wld.worldTiles.tiles;
+const tile = tiles.getTile(Number(x), Number(y));
+
+if (tile.blockId === 0) {
+  tiles.setTile(Number(x), Number(y), { ...tile, blockId: 1 });
+  await save(world);
 }
-const result = await world.save();
-console.log(JSON.stringify(result));
 ```
 
-| Method | Behavior |
+| Data | Contents |
 |---|---|
-| `getTile(x, y)` | Read the current cell. Absent layers are omitted. |
-| `setTile(x, y, patch)` | Change one or more of `blockId`, `wallId`, `liquidType` and `liquidAmount`. Omitted fields retain their current values. |
-| `canEdit(x, y, layer)` | Check whether the source cell is protected on the `tile`, `wall` or `liquid` layer. |
-| `fill(layer, idOrKey, x, y, width, height, amount?)` | Set a rectangle on one layer. A liquid fill defaults to `255` per cell. |
-| `clear(layer, x, y, width, height)` | Clear a rectangle on one layer. |
-| `save()` | Persist the final changes and verify the saved pair through tModLoader. |
+| `world.wld.header` | World name, seed, dimensions, spawn, layers and flags. |
+| `world.wld.worldTiles.tiles` | Vanilla tile grid with zero-based coordinates, increasing right and down. |
+| `world.wld.chests.chests`, `world.wld.signs.signs` | Vanilla chest inventories and signs at their saved tile coordinates. |
+| `world.wld.NPCs`, `world.wld.tileEntities.entities` | Vanilla NPCs and tile entity records. |
+| `world.twld` | Typed tModLoader records, including mod tile and wall data, chest contents, entities and per-mod world data when present. |
 
-Coordinates start at zero and grow right and down. Leave the outermost row and column untouched on each edge. Use positive integer rectangle sizes. `setTile` accepts vanilla numeric IDs and `null` to clear a layer. `blockId: 0` places Dirt. Tile and wall IDs and keys are listed in the [game tables](../../docs/game-data/).
+`tiles.getTile(x, y)` returns a copy. `tiles.setTile(x, y, tile)` replaces the
+whole cell. Keep the fields that should survive. An absent `blockId` means
+air. Dirt has ID `0`. See the [game tables](../../docs/game-data/) for vanilla
+IDs. A liquid cell stores `liquidType` and `liquidAmount`. Types are water
+(`1`), lava (`2`), honey (`3`) and shimmer (`4`). Amounts range from `1` to `255`.
+Omit both fields to clear liquid.
 
-Liquid types are water (`1`), lava (`2`), honey (`3`) and shimmer (`4`). Set both type and amount when adding liquid to a dry cell. Update either field independently when liquid is present. Amounts are integers from `1` to `255`. Set either liquid field to `null` to clear both. Liquid placement requires an open foreground cell in the final draft. For example, `{ blockId: null, liquidType: 1, liquidAmount: 255 }` replaces a foreground block with water in one patch.
+A cell can look empty in `.wld` while `.twld` places a mod tile or wall there.
+The sidecar stores those placements in binary streams under `twld.tiles`.
+Chest items, entities and mod-specific data can span the two files. Keep
+multi-tile objects and associated records consistent when editing them.
+The sidecar writer preserves decoded NBT types. Keep existing compounds and
+lists when changing their values. Adding named tags or replacing decoded
+containers requires type information the script API currently cannot supply.
 
-For vanilla worlds, `canEdit` uses the viewer's protection rules. Worlds with a target mod load a native protection index before editing, so scripts can avoid touching modded content. Pass `{ nativeProtection: true }` to request the native index for a vanilla world. The protection query describes the source cell. Native validation also checks the requested material and the final combination of layers before saving.
+`save(world)` takes the object returned by `open`. It stages the edited pair,
+checks that tModLoader can load it, then publishes both working files and
+refreshes the map cache when supported. It records the working hashes in the
+manifest and retains the original pair. The result includes reload verification,
+timings and working hashes. A changed manifest or working file blocks the save.
+Open the manifest again for a new batch. For questions, open and read the pair
+without calling `save`.
 
-Calls stage changes in memory. At save time, repeated changes to the same cell are combined and values restored to their starting state are skipped. A save with no final changes reports an error. The result includes edit counts, reload verification, timings and working save hashes. After a verified save, it replaces the working pair, refreshes the map cache for supported file sizes and records the new working hashes in the manifest. The original pair remains the baseline. Open the manifest again to start another batch.
-
-By default, the editor uses the tModLoader installation recorded for the workspace. Pass `{ tmlDir }` as the second argument to use a specific installation. A world generated with a mod requires its matching validated package. To supply the package explicitly, pass `{ artifact }` with the path to the matching `.tmod` file.
+The workspace's recorded tModLoader installation is used at save time. Pass
+`{ tmlDir }` to `open` to select a specific installation. For a world with a
+target mod, saving uses the matching validated package. Pass `{ artifact }`
+to `open` to supply the matching `.tmod` explicitly. Check that the saved world
+meets the requested change and refresh any open map editor.

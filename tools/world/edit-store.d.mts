@@ -1,4 +1,4 @@
-import type { NativeEditOperation, runNativeEdit } from "./edit-native.ts";
+import type { NativeEditOperation, validateWorldPair } from "./edit-native.ts";
 
 type PairHashes = { wld: string; twld: string };
 type WorldInput = {
@@ -8,15 +8,6 @@ type WorldInput = {
   artifact?: string;
   signal?: AbortSignal;
 };
-type PatchCell = {
-  x: number;
-  y: number;
-  blockId?: number | null;
-  wallId?: number | null;
-  liquidType?: number | null;
-  liquidAmount?: number | null;
-};
-
 export function readEditProject(manifestPath: string): {
   manifest: {
     version: 1;
@@ -38,23 +29,14 @@ export function readEditProject(manifestPath: string): {
   revision: string;
 };
 
-export function readProtectedIndex(
-  input: WorldInput & { baseRevision: string },
-): Promise<Uint8Array>;
-
-type SaveResult = Omit<Awaited<ReturnType<typeof runNativeEdit>>, "directory"> & {
+type SaveResult = Awaited<ReturnType<typeof validateWorldPair>> & {
+  edit?: { tiles: number; walls: number; liquids: number };
   hashes: PairHashes;
 };
 
 export function saveWorldEdits(
   input: WorldInput & {
-    baseRevision: string;
-    patch: Iterable<PatchCell>;
-  },
-): Promise<SaveResult>;
-export function saveWorldEdits(
-  input: WorldInput & {
-    changeId?: string;
+    changeId: string;
     operations?: readonly NativeEditOperation[];
     onAccepted?: () => void;
   },

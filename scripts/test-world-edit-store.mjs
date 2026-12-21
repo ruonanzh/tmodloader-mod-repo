@@ -3,67 +3,82 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { saveWorldEdits, readEditProject, readProtectedIndex } from "../tools/world/edit-store.mjs";
+import { gzipSync } from "node:zlib";
+import { sha } from "../.pi/lib/mod-artifacts.ts";
+import { saveWorldEdits, readEditProject } from "../tools/world/edit-store.mjs";
 import { createViewCache } from "../tools/world/view-cache.mjs";
+import { fixtureWorld, height, width, seed } from "./fixtures/world.mjs";
 
-async function fixture(t) {
+const operations = [{ layer: "tile", id: 1, x: 120, y: 80, width: 1, height: 1 }];
+const empty = gzipSync(Buffer.from("0a000000", "hex"));
+
+function writePair(directory, files) {
+  mkdirSync(directory, { recursive: true });
+  for (const ext of ["wld", "twld"]) writeFileSync(join(directory, "world." + ext), files[ext]);
+}
+
+async function fixture(t, sidecar = empty) {
   const dir = mkdtempSync(join(tmpdir(), "edit-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const world = join(dir, "your_mods", "test", "world");
   const manifestPath = join(world, "project.world.json");
-  const manifest = { version: 1, width: 4200, height: 1200, seed: "1",
-    working: { wld: "working/world.wld", twld: "working/world.twld" }, hashes: { wld: "initial" } };
-  writePair(join(world, "working"), "old");
-  writePair(join(world, "original"), "old");
+  const manifest = { version: 1, width, height, seed,
+    working: { wld: "working/world.wld", twld: "working/world.twld" } };
+  const files = { wld: fixtureWorld(), twld: sidecar };
+  writePair(join(world, "working"), files);
+  writePair(join(world, "original"), files);
+  manifest.hashes = { wld: sha(join(world, "working/world.wld")), twld: sha(join(world, "working/world.twld")) };
   writeFileSync(manifestPath, JSON.stringify(manifest));
   await createViewCache(world);
-  const input = { manifestPath, tmlDir: dir, operations: [{ layer: "tile", id: 1, x: 120, y: 80, width: 1, height: 1 }] };
-  return { input, world, manifest, get: path => readFileSync(join(world, path), "utf8") };
+  const input = { manifestPath, tmlDir: dir, operations,
+    baseRevision: sha(manifestPath).slice(0, 32), changeId: "edit-1" };
+  return { input, world, manifest, files, get: path => readFileSync(join(world, path)) };
 }
 
-function writePair(directory, prefix) {
-  mkdirSync(directory, { recursive: true });
-  for (const ext of ["wld", "twld"]) writeFileSync(join(directory, "world." + ext), prefix + ext);
-}
-function run({ stage }) {
-  const directory = join(stage, "out");
-  writePair(directory, "new");
-  return { directory, edit: {}, verification: {}, timings: {} };
-}
+const run = () => ({ verification: { width, height }, timings: {} });
 
 test("publish the verified pair together, refresh view, retain generation hashes", async t => {
-  const { input, world, get } = await fixture(t);
-  const result = await saveWorldEdits(input, run);
-  assert.equal(get("working/world.wld"), "newwld");
-  assert.equal(get("working/world.twld"), "newtwld");
-  assert.equal(get("original/world.wld"), "oldwld");
-  assert.equal(get("original/world.twld"), "oldtwld");
+  const { input, world, get, files, manifest } = await fixture(t);
+  const result = await saveWorldEdits(input, async ({ working }) => {
+    assert.notEqual(working, join(world, "working"));
+    const { readWld, readTwld } = await import("../tools/world/codec.mjs");
+    const wld = await readWld(readFileSync(join(working, "world.wld")));
+    assert.equal(wld.worldTiles.tiles.getTile(120, 80).blockId, 1);
+    assert.deepEqual(await readTwld(readFileSync(join(working, "world.twld"))), {});
+    assert.deepEqual(get("working/world.wld"), files.wld);
+    return run();
+  });
+  for (const ext of ["wld", "twld"]) assert.deepEqual(get("original/world." + ext), files[ext]);
   const m = JSON.parse(get("project.world.json"));
-  assert.equal(m.hashes.wld, "initial");
+  assert.deepEqual(m.hashes, manifest.hashes);
   assert.deepEqual(m.workingHashes, result.hashes);
+  assert.deepEqual(result.edit, { tiles: 1, walls: 0, liquids: 0 });
+  assert.equal(m.lastEditorChangeId, input.changeId);
   assert.equal((await createViewCache(world)).sha256, result.hashes.wld);
 });
 
 test("failed reload, incomplete output and concurrent replacement cannot publish", async t => {
-  const { input, world, get } = await fixture(t);
+  const { input, world, get, files } = await fixture(t);
   const baseline = get("project.world.json");
   const view = get("view/meta.json");
   await assert.rejects(saveWorldEdits(input, () => { throw Error("reload failed"); }), /reload failed/);
-  await assert.rejects(saveWorldEdits(input, args => {
-    const output = run(args);
-    rmSync(join(output.directory, "world.twld"));
-    return output;
-  }));
-  assert.equal(get("working/world.wld"), "oldwld");
-  assert.equal(get("working/world.twld"), "oldtwld");
-  await assert.rejects(saveWorldEdits(input, args => {
-    writePair(join(world, "working"), "later");
-    return run(args);
-  }), /changed/i);
-  assert.equal(get("working/world.wld"), "laterwld");
-  assert.equal(get("working/world.twld"), "latertwld");
-  assert.equal(get("project.world.json"), baseline);
-  assert.equal(get("view/meta.json"), view);
+  await assert.rejects(saveWorldEdits(input, ({ working }) => {
+    rmSync(join(working, "world.twld"));
+    return run();
+  }), /incomplete working pair/i);
+  await assert.rejects(saveWorldEdits(input, ({ working }) => {
+    writeFileSync(join(working, "world.twld"), "wrong sidecar");
+    return run();
+  }), /staged world changed/i);
+  for (const ext of ["wld", "twld"]) assert.deepEqual(get("working/world." + ext), files[ext]);
+  await assert.rejects(saveWorldEdits(input, () => {
+    writeFileSync(join(world, "working/world.twld"), "player");
+    return run();
+  }), /changed during save/i);
+  assert.deepEqual(get("working/world.wld"), files.wld);
+  assert.equal(get("working/world.twld").toString(), "player");
+  assert.deepEqual(get("project.world.json"), baseline);
+  assert.deepEqual(get("view/meta.json"), view);
 });
 
 test("reject redirected paths and unexpected mod packages", async t => {
@@ -75,7 +90,7 @@ test("reject redirected paths and unexpected mod packages", async t => {
 });
 
 test("a publication error restores both working files and the previous map", async t => {
-  const { input, world, get } = await fixture(t);
+  const { input, world, get, files } = await fixture(t);
   const original = get("project.world.json");
   const cache = get("view/meta.json");
   const fs = (await import("node:fs")).default;
@@ -92,45 +107,33 @@ test("a publication error restores both working files and the previous map", asy
     fault.mock.restore();
     syncBuiltinESMExports();
   }
-  assert.equal(get("working/world.wld"), "oldwld");
-  assert.equal(get("working/world.twld"), "oldtwld");
-  assert.equal(get("project.world.json"), original);
-  assert.equal(get("view/meta.json"), cache);
+  for (const ext of ["wld", "twld"]) assert.deepEqual(get("working/world." + ext), files[ext]);
+  assert.deepEqual(get("project.world.json"), original);
+  assert.deepEqual(get("view/meta.json"), cache);
   await createViewCache(world);
 });
 
-test("editor saves accept only the matching manifest revision and world pair", async t => {
-  const { input, world, manifest, get } = await fixture(t);
-  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
-  manifest.hashes = {
-    wld: sha(join(world, "working/world.wld")),
-    twld: sha(join(world, "working/world.twld")),
-  };
-  writeFileSync(input.manifestPath, JSON.stringify(manifest));
-  const baseRevision = sha(input.manifestPath).slice(0, 32);
-  const request = { ...input, baseRevision, changeId: "edit-1" };
-  const unexpected = () => assert.fail("native save should not start");
+test("editor saves accept only the matching revision and working hashes and preserve the receipt", async t => {
+  const { input, world, get, files } = await fixture(t);
+  const unexpected = () => assert.fail("Native verification should not run");
+  await assert.rejects(saveWorldEdits({ ...input, baseRevision: "0".repeat(32) }, unexpected), /revision/i);
+  writeFileSync(join(world, "working/world.twld"), "later");
+  await assert.rejects(saveWorldEdits(input, unexpected), /changed/i);
+  writePair(join(world, "working"), files);
 
-  await assert.rejects(saveWorldEdits({ ...request, baseRevision: "0".repeat(32) }, unexpected), /revision/i);
-  writePair(join(world, "working"), "player");
-  await assert.rejects(saveWorldEdits(request, unexpected), /changed/i);
-  assert.equal(get("working/world.wld"), "playerwld");
-
-  writePair(join(world, "working"), "old");
-  await assert.rejects(saveWorldEdits(request, () => { throw Error("reload failed"); }), /reload failed/);
+  await assert.rejects(saveWorldEdits(input, () => { throw Error("reload failed"); }), /reload failed/);
   assert.equal(JSON.parse(get("project.world.json")).lastEditorChangeId, undefined);
-  await saveWorldEdits(request, run);
-  assert.equal(JSON.parse(get("project.world.json")).lastEditorChangeId, "edit-1");
-  await saveWorldEdits({ manifestPath: input.manifestPath, changeId: "edit-1" }, unexpected);
-  await assert.rejects(saveWorldEdits({ ...request, changeId: "edit-2" }, unexpected), /revision/i);
+  await saveWorldEdits(input, run);
+  assert.equal(JSON.parse(get("project.world.json")).lastEditorChangeId, input.changeId);
+  await saveWorldEdits({ manifestPath: input.manifestPath, changeId: input.changeId }, unexpected);
+  await assert.rejects(saveWorldEdits({ ...input, changeId: "edit-2" }, unexpected), /revision/i);
 });
 
 test("the editor command accepts a spaced project path and validates the staged request", async t => {
-  const { input, world } = await fixture(t);
+  const { input, world, files } = await fixture(t);
   const { default: register } = await import("../.pi/extensions/world-edit.ts");
   const { dirname } = await import("node:path");
   const { existsSync, renameSync } = await import("node:fs");
-  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
   const project = dirname(world);
   const projects = dirname(project);
   const cwd = dirname(projects);
@@ -153,11 +156,6 @@ test("the editor command accepts a spaced project path and validates the staged 
   assert.deepEqual(JSON.parse(readFileSync(staged, "utf8")), data);
 
   const manifestPath = join(relocated, "world", "project.world.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  writeFileSync(manifestPath, JSON.stringify({ ...manifest, hashes: {
-    wld: sha(join(relocated, "world", "working", "world.wld")),
-    twld: sha(join(relocated, "world", "working", "world.twld")),
-  } }));
   data.baseRevision = sha(manifestPath).slice(0, 32);
   writeFileSync(staged, JSON.stringify({ ...data, operations: [null] }));
   await assert.rejects(invoke(), /invalid world edit request/i);
@@ -166,95 +164,49 @@ test("the editor command accepts a spaced project path and validates the staged 
   await assert.rejects(invoke(), /Missing tModLoader installation/i);
   assert.equal(existsSync(staged), false);
   assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).lastEditorChangeId, undefined);
-  assert.equal(readFileSync(join(relocated, "world", "working", "world.wld"), "utf8"), "oldwld");
+  assert.deepEqual(readFileSync(join(relocated, "world", "working", "world.wld")), files.wld);
 });
 
-test("binary script save requires the loaded revision and exact working pair", async t => {
-  const { input, world, manifest, get } = await fixture(t);
-  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
-  manifest.hashes = {
-    wld: sha(join(world, "working/world.wld")),
-    twld: sha(join(world, "working/world.twld")),
-  };
-  writeFileSync(input.manifestPath, JSON.stringify(manifest));
-  const baseRevision = sha(input.manifestPath);
-  const { operations, ...script } = input;
-  const patch = [{ x: 120, y: 80, blockId: 1, wallId: null, liquidType: 2, liquidAmount: 60 }];
-  const unexpected = () => assert.fail("native save should not start");
-  await assert.rejects(saveWorldEdits({ ...script, patch }, unexpected), /revision/i);
-  writePair(join(world, "working"), "player");
-  await assert.rejects(saveWorldEdits({ ...script, patch, baseRevision }, unexpected), /changed/i);
-
-  writePair(join(world, "working"), "old");
-  await saveWorldEdits({ ...script, patch, baseRevision }, async args => {
-    assert.deepEqual(args.expectedWorkingHashes, manifest.hashes);
-    assert.equal(args.operations, undefined);
-    const path = join(args.stage, "sample.bin");
-    await args.writePatch(path);
-    assert.equal(readFileSync(path).toString("hex"), "5457503101000000780000005000000007010000003c01");
-    return run(args);
-  });
-  assert.equal(get("working/world.wld"), "newwld");
+test("editor saves check liquid against the final combined result", async t => {
+  const { input } = await fixture(t);
+  const liquid = { ...operations[0], layer: "liquid", id: 1 };
+  await assert.rejects(saveWorldEdits({ ...input, operations: [liquid, ...operations] }, () => {
+    assert.fail("Native verification should not run");
+  }), /liquid requires an open cell/i);
+  const { edit } = await saveWorldEdits({ ...input, operations: [liquid, ...operations, { ...liquid, id: null }] }, run);
+  assert.deepEqual(edit, { tiles: 1, walls: 0, liquids: 0 });
 });
 
-test("protection lookup returns x-major masks from the matching saved pair", async t => {
-  const { input, world, manifest } = await fixture(t);
-  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
-  manifest.width = 2;
-  manifest.height = 3;
-  manifest.hashes = {
-    wld: sha(join(world, "working/world.wld")),
-    twld: sha(join(world, "working/world.twld")),
+test("editor saves reject edits at a hidden mod tile, supporting cells and tile entity locations", async t => {
+  const tag = (type, name, payload) => Buffer.concat([
+    Buffer.from([type, 0, name.length]), Buffer.from(name, "ascii"), payload,
+  ]);
+  const list = (name, ...entries) => tag(9, name, Buffer.concat([
+    Buffer.from([10, 0, 0, 0, entries.length]), ...entries,
+  ]));
+  const bytes = (name, data) => {
+    const length = Buffer.alloc(4);
+    length.writeInt32BE(data.byteLength);
+    return tag(7, name, Buffer.concat([length, data]));
   };
-  writeFileSync(input.manifestPath, JSON.stringify(manifest));
-  const baseRevision = sha(input.manifestPath);
-  const request = { ...input, baseRevision };
-  async function scan({ stage, expectedWorkingHashes }) {
-    assert.deepEqual(expectedWorkingHashes, manifest.hashes);
-    const path = join(stage, "protection.bin");
-    writeFileSync(path, Buffer.from("545749310200000003000000000102030407", "hex"));
-    return { path, dimensions: { width: 2, height: 3 } };
-  }
-  assert.deepEqual([...await readProtectedIndex(request, scan)], [0, 1, 2, 3, 4, 7]);
-  await assert.rejects(readProtectedIndex(request, async args => {
-    const result = await scan(args);
-    writePair(join(world, "working"), "later");
-    return result;
-  }), /changed/i);
-});
-
-test("the binary writer streams more than one million scripted changes", async t => {
-  const { input, world, manifest } = await fixture(t);
-  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
-  const { open } = await import("node:fs/promises");
-  manifest.hashes = {
-    wld: sha(join(world, "working/world.wld")),
-    twld: sha(join(world, "working/world.twld")),
-  };
-  writeFileSync(input.manifestPath, JSON.stringify(manifest));
-  const { operations, ...script } = input;
-  const count = 1_001_000;
-  const patch = {
-    *[Symbol.iterator]() {
-      for (let index = 0; index < count; index++) {
-        yield { x: 1 + Math.floor(index / 1000), y: 1 + index % 1000, blockId: 1 };
-      }
-    }
-  };
-  await saveWorldEdits({ ...script, baseRevision: sha(input.manifestPath), patch }, async args => {
-    const path = join(args.stage, "large.bin");
-    await args.writePatch(path);
-    const file = await open(path, "r");
-    try {
-      const header = Buffer.alloc(8);
-      const { bytesRead } = await file.read(header, 0, 8, 0);
-      assert.equal(bytesRead, 8);
-      assert.equal(header.toString("ascii", 0, 4), "TWP1");
-      assert.equal(header.readUInt32LE(4), count);
-      assert.equal((await file.stat()).size, 8 + count * 11);
-    } finally {
-      await file.close();
-    }
-    return run(args);
-  });
+  const compound = (name, ...fields) => tag(10, name, Buffer.concat([...fields, Buffer.from([0])]));
+  const tile = Buffer.alloc(width * height * 2 + 5);
+  const wall = Buffer.alloc(width * height * 2 + 1);
+  tile.writeUInt16LE(699, 2 * (120 * height + 80));
+  wall.writeUInt16LE(350, 2 * (125 * height + 80));
+  const sidecar = gzipSync(compound("",
+    compound("tiles",
+      bytes("tileData", tile),
+      list("tileMap", Buffer.from("02000576616c756502bb0100066672616d65640100", "hex")),
+      bytes("wallData", wall),
+      list("wallMap", Buffer.from("02000576616c7565015e00", "hex")),
+    ),
+    list("tileEntities", Buffer.from("0200015800c802000159005000", "hex")),
+  ));
+  const { input } = await fixture(t, sidecar);
+  const unexpected = () => assert.fail("Native verification should not run");
+  await assert.rejects(saveWorldEdits(input, unexpected), /Protected world cell \(120, 80\)/i);
+  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], y: 81 }] }, unexpected), /Protected foreground at \(120, 81\)/i);
+  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], x: 125 }] }, unexpected), /Protected world cell \(125, 80\)/i);
+  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], x: 200 }] }, unexpected), /Protected world cell \(200, 80\)/i);
 });

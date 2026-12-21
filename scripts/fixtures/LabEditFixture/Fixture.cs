@@ -75,6 +75,19 @@ public sealed class FixtureSystem : ModSystem
             tile.TileFrameX = (short)((x - 159) * 18);
             tile.TileFrameY = (short)((y - 154) * 18);
         }
+        for (int x = 166; x < 168; x++)
+        for (int y = 154; y < 156; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            tile.HasTile = true;
+            tile.TileType = TileID.Signs;
+            tile.TileFrameX = (short)((x - 166) * 18);
+            tile.TileFrameY = (short)((y - 154) * 18);
+            Tile support = Main.tile[x, 156];
+            support.HasTile = true;
+            support.TileType = TileID.Stone;
+        }
+        Sign.TextSign(Sign.ReadSign(166, 154), "Fixture sign");
         int chest = Chest.CreateChest(159, 154);
         Main.chest[chest].item[38] = new Item(ModContent.ItemType<FixtureItem>(), 7);
         ((FixtureItem)Main.chest[chest].item[38].ModItem).Level = 73;

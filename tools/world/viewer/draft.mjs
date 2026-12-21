@@ -84,7 +84,7 @@ function snapshotStore(stride, pageSize = 4096) {
   };
 }
 
-export function createDraft(tiles, rules, protectedAt = new Set()) {
+export function createDraft(tiles, rules, protectedAt = new Set(), { deferLiquidCheck = false, modTiles } = {}) {
   const undo = [];
   const redo = [];
   const original = snapshotStore(fields.length);
@@ -97,6 +97,13 @@ export function createDraft(tiles, rules, protectedAt = new Set()) {
   const baseId = (i) => original.has(i) ? tileId(original.get(i)) :
     (tiles.flags[i] & flag.IS_BLOCK_ACTIVE ? tiles.blockId[i] : null);
   const complex = (id) => id !== null && !rules.ordinaryTiles.has(id);
+
+  function checkLiquid(before, after, x, y) {
+    if (tileId(after) !== null && after[6] !== 0 &&
+        (tileId(before) === null || after[6] !== before[6] || after[7] !== before[7])) {
+      throw new Error(`Liquid requires an open cell (${x}, ${y})`);
+    }
+  }
 
   function write(i, state) {
     arrays.forEach((array, n) => { array[i] = state[n]; });
@@ -145,7 +152,9 @@ export function createDraft(tiles, rules, protectedAt = new Set()) {
           const left = baseId(i - tiles.height);
           const right = baseId(i + tiles.height);
           if (base[8] & (flag.ACTUATOR | flag.ACTUATED) || complex(above) || rules.fallingTiles.has(above) ||
-              rules.anchorTop?.has(below) || rules.anchorRight?.has(left) || rules.anchorLeft?.has(right)) {
+              rules.anchorTop?.has(below) || rules.anchorRight?.has(left) || rules.anchorLeft?.has(right) ||
+              modTiles?.has(i - 1) || modTiles?.has(i + 1) || modTiles?.has(i - tiles.height) ||
+              modTiles?.has(i + tiles.height)) {
             throw new Error(`Protected foreground at (${dx}, ${dy})`);
           }
           after[0] = id ?? 0;
@@ -162,10 +171,7 @@ export function createDraft(tiles, rules, protectedAt = new Set()) {
           after[6] = id === null ? 0 : amount;
           after[7] = id ?? 0;
         }
-        if (tileId(after) !== null && after[6] !== 0 &&
-            (tileId(base) === null || after[6] !== base[6] || after[7] !== base[7])) {
-          throw new Error(`Liquid requires an open cell (${dx}, ${dy})`);
-        }
+        if (!deferLiquidCheck) checkLiquid(base, after, dx, dy);
         if (after.some((value, field) => value !== before[field])) updates.set(i, before, after);
       }
     }
@@ -176,6 +182,7 @@ export function createDraft(tiles, rules, protectedAt = new Set()) {
       if (stroke) stroke.set(i, stroke.has(i) ? stroke.get(i) : before, after);
       write(i, after);
     }
+    if (deferLiquidCheck) return [];
     if (updates.size) {
       redo.length = 0;
       if (!stroke) undo.push(updates);
@@ -246,6 +253,18 @@ export function createDraft(tiles, rules, protectedAt = new Set()) {
       case "draft":
         operations = draftOperations();
         break;
+      case "stats": {
+        const counts = { tiles: 0, walls: 0, liquids: 0 };
+        for (const i of changed) {
+          const before = original.get(i);
+          const after = read(i);
+          checkLiquid(before, after, Math.floor(i / tiles.height), i % tiles.height);
+          if (tileId(before) !== tileId(after)) counts.tiles++;
+          if (before[4] !== after[4]) counts.walls++;
+          if (before[6] !== after[6] || before[7] !== after[7]) counts.liquids++;
+        }
+        return { counts };
+      }
       case "reset": {
         rects = rectangles(changed, tiles.height);
         for (const i of changed) write(i, original.get(i));
