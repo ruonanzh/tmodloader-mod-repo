@@ -7,8 +7,14 @@ description: "Use to investigate tModLoader mechanics, write C# gameplay mods or
 
 ## Start with the request
 
-For a new world from a seed or a search for terrain in generated worlds, follow [world generation](../world-generation/SKILL.md#generate-or-compare-worlds).
-That route can generate disposable candidates in `.preview/` before the player chooses a world. Continue here for changes to the game's generation rules.
+For a new world or a seed search, follow
+[world generation](../world-generation/SKILL.md#generate-or-compare-worlds).
+
+For an existing world, terrain analysis, building or a selection
+from the World Editor, follow [world editing](../world-edit/SKILL.md).
+
+Continue here for gameplay mods and changes to the game's
+generation rules.
 
 Before proposing a lower stack limit, read the [save precautions](../../../docs/tml.md#lowering-a-stack-limit).
 Warn the player about first-load loss and include backups and advance splitting in the proposal.
@@ -49,8 +55,9 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Boss encounters and phases | [Bosses](../boss/SKILL.md) |
 | Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
 | Blocks, furniture and placement | [Tiles](../tile/SKILL.md) |
-| Terrain and structures in new worlds | [World generation](../world-generation/SKILL.md) |
-| Events, shared progress and world saves | [World state](../world/SKILL.md) |
+| World generation, seed searches and generation rules | [World generation](../world-generation/SKILL.md) |
+| Existing worlds, terrain analysis and construction | [World editing](../world-edit/SKILL.md) |
+| World events, shared progress and persistent mod state | [World state](../world/SKILL.md) |
 | Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |
 
 ## Look up an open question

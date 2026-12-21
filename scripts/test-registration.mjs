@@ -68,6 +68,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "town-npc",
     "ui",
     "world",
+    "world-edit",
     "world-generation",
   ]);
   for (const name of skills)
