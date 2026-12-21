@@ -96,6 +96,9 @@ test("select works without tModLoader and preserves exact source and working cop
   assert.match(first.stdout, /^PASS: Selected world /);
   const world = join(root, "world");
   const metadata = JSON.parse(readFileSync(join(world, "project.world.json"), "utf8"));
+  const cache = JSON.parse(readFileSync(join(world, "view", "meta.json"), "utf8"));
+  assert.equal(cache.sha256, worldHashes.wld);
+  assert.equal(cache.bytes, readFileSync(join(world, "working", "world.wld")).length);
   assert.deepEqual(metadata, {
     version: 1, candidateId, name: "Valley", seed: "123", size: "small",
     width: 4200, height: 1200, difficulty: "classic", evil: "corruption",

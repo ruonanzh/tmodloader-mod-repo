@@ -112,4 +112,16 @@ node tools/world/generate.ts your_mods/river_world --select 3c73a2c1-2b3e-4150-b
 
 Selection requires a complete candidate from the same project. It checks both save files against their recorded checksums and copies the exact pair into `world/original/` and `world/working/`. Keep the original pair as the baseline. Use the working pair for future edits. `world/project.world.json` records both pairs, the original SHA-256 hashes, candidate ID, seed, world settings and the package dependency when present. Manifest paths are relative to `world/`.
 
-An existing `world/` directory blocks selection, including a repeat of the same ID. The command returns the manifest path after both pairs are present. The workflow ends at this workspace handoff. Editor and game installation are outside this workflow.
+An existing `world/` directory blocks selection, including a repeat of the same ID. The command returns the manifest path after both pairs are present.
+
+## View the selected world
+
+In pi-desktop, open `your_mods/<project>/world/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a read-only map from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates.
+
+The map covers vanilla `.wld` data. Modded data in the `.twld` sidecar is outside the map's coverage. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
+
+Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `world/view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual project directory and open the manifest again.
+
+```sh
+node tools/world/view-cache.mjs your_mods/river_world
+```

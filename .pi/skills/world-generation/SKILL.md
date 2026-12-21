@@ -1,6 +1,6 @@
 ---
 name: world-generation
-description: Generate and compare tModLoader world candidates from seeds, then save the player's chosen world. Also use for mods that change generation passes, terrain, ores, structures or Hardmode conversion.
+description: Generate and compare tModLoader world candidates from seeds, then save the player's chosen world and link to its read-only map. Also use for mods that change generation passes, terrain, ores, structures or Hardmode conversion.
 ---
 
 # World generation
@@ -23,7 +23,11 @@ The reader covers vanilla `.wld` data. If the check depends on modded tiles or i
 
 Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
 
-Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present. Link the manifest and report the workspace handoff. Opening the project in an editor and installing it in the game are outside this route.
+Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present.
+Link `world/project.world.json` using its actual workspace-relative path and translate the label **Open in World Editor**. The player can pan, zoom, fit the map, center on spawn and inspect tile coordinates.
+The World Editor shows a cached map of the working `.wld`. Modded data in the `.twld` sidecar is outside the map's coverage.
+If the player asks to open a previously selected world without a map cache, follow [prepare the map](../../../tools/world/README.md#view-the-selected-world).
+Report selection as a workspace handoff. Game installation is a separate task.
 
 If the player changes the terrain preferences, generate additional candidates and revise the same comparison page. If generation fails, read the error and use the completed evidence you have. If selection reports an existing world directory, keep it and report the conflict.
 

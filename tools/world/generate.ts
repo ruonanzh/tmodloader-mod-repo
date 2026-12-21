@@ -157,7 +157,7 @@ function receipt(dir: string) {
   return { snapshot, spawn };
 }
 
-function select(root: string, id: string) {
+async function select(root: string, id: string) {
   const candidate = directory(join(candidatesDirectory(root, false), id), false);
   const { snapshot } = receipt(candidate);
   const expected = snapshot.worldHashes;
@@ -198,6 +198,9 @@ function select(root: string, id: string) {
       original, working,
       hashes: { wld: expected.wld, twld: expected.twld },
     };
+    const { createViewCache, maxWorldBytes } = await import("./view-cache.mjs");
+    // A valid world can exceed the viewer limit. Keep the playable pair in that case.
+    if (statSync(join(world, working.wld)).size <= maxWorldBytes) await createViewCache(world);
     writeFileSync(manifest, JSON.stringify(metadata, null, 2) + "\n", { flag: "wx" });
     return manifest;
   } catch (cause) {
@@ -212,7 +215,7 @@ export async function runWorldCommand(argv: string[], cwd = process.cwd(), servi
   const command = args(argv);
   const root = project(cwd, command.modDir);
   if (command.select !== undefined) {
-    const manifest = select(root, command.select);
+    const manifest = await select(root, command.select);
     return print("PASS: Selected world " + JSON.stringify({ candidateId: command.select, project: manifest }));
   }
   const { tmlDir } = readPaths(dirname(dirname(root)));

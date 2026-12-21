@@ -75,7 +75,36 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
         "name: " + name,
       ),
     );
-  assert.deepEqual(readdirSync("editors"), ["terraria_mod_page"]);
+  assert.deepEqual(readdirSync("editors").sort(), [
+    "terraria_mod_page",
+    "world_editor",
+  ]);
+});
+
+test("the world viewer registers a read-only editor with local scripts", () => {
+  const directory = join("editors", "world_editor");
+  const registration = JSON.parse(
+    readFileSync(join(directory, ".editor.tool.json"), "utf8"),
+  );
+  assert.equal(registration.apiVersion, 1);
+  assert.equal(registration.id, "world_editor");
+  assert.equal(registration.mode, "view");
+  assert.equal(registration.readScope, "mod");
+  assert.deepEqual(registration.match, ["your_mods/*/world/project.world.json"]);
+
+  const html = readFileSync(join(directory, registration.entry), "utf8");
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length > 0, "the editor entry must load its scripts");
+  for (const [, attributes, body] of scripts) {
+    const source = /(?:^|\s)src\s*=\s*["']([^"']+)["']/i.exec(attributes)?.[1];
+    assert.match(
+      source ?? "",
+      /^(?:[\w-]+\/)*[\w.-]+\.js$/,
+      "script must have a local source",
+    );
+    assert.equal(body.trim(), "", "the editor entry must avoid inline scripts");
+    assert.ok(existsSync(join(directory, source)), source);
+  }
 });
 
 const skill = (name) =>

@@ -1,0 +1,199 @@
+:root {
+  --app-font: system-ui, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --surface: #f8faf9;
+  --text: #202925;
+  --muted: #52645b;
+  --line: #ced9d2;
+  --control: #edf3ee;
+  --hover: #dceadf;
+  --focus: #237154;
+  --canvas: #e5ede7;
+  --grid: #d9e4dc;
+  --marker: #855608;
+  --error: #96321e;
+}
+
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a221f;
+  --text: #edf4ef;
+  --muted: #b4c4ba;
+  --line: #34483d;
+  --control: #242f29;
+  --hover: #33463b;
+  --focus: #8be0b4;
+  --canvas: #131b17;
+  --grid: #1e2a23;
+  --marker: #ffc968;
+  --error: #ffad9a;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface);
+  color: var(--text);
+  font: 13px / 1.4 var(--app-font);
+}
+
+.header, .footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header {
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.world {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+#world-name {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+#dimensions, #coordinates, #zoom {
+  color: var(--muted);
+  font: 12px / 1.4 var(--mono);
+  white-space: nowrap;
+}
+
+.toolbar, .zoom-controls, .map-controls {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar { flex: none; gap: 8px; }
+
+.zoom-controls, .map-controls {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--control);
+}
+
+.map-controls button + button { border-left: 1px solid var(--line); }
+
+button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+button:first-child { border-radius: 6px 0 0 6px; }
+button:last-child { border-radius: 0 6px 6px 0; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { cursor: default; opacity: 0.43; }
+
+button:focus-visible, #map:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}
+
+#zoom { min-width: 56px; text-align: center; }
+
+.viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+#map {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#map[data-ready] { cursor: grab; }
+#map[data-dragging] { cursor: grabbing; }
+
+.state {
+  z-index: 1;
+  display: grid;
+  gap: 5px;
+  max-width: min(380px, calc(100% - 32px));
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.state small { color: var(--muted); }
+.state[data-error] #state-title { color: var(--error); }
+
+.footer {
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.legend { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border: 1.5px solid var(--marker); transform: rotate(45deg); }
+#scope-note { text-align: end; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 449px) {
+  .header { flex-wrap: wrap; gap: 6px; padding: 7px 10px; }
+  .world { flex-basis: 100%; }
+  .footer { gap: 6px; padding-inline: 10px; }
+}
