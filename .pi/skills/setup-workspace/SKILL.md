@@ -1,11 +1,11 @@
 ---
 name: setup-workspace
-description: 'Use before creating or revising a tModLoader mod, after a path or machine change, or when the player asks whether the workspace is ready.'
+description: 'Use before inspecting game code, creating or revising a tModLoader mod, after a path or machine change, or when the player asks whether the workspace is ready.'
 ---
 
 # Get the workspace ready
 
-**Goal**. Verify both Terraria and tModLoader before creating a gameplay mod.
+**Goal**. Verify the prerequisites for the requested task.
 
 ## 1. Required input
 
@@ -14,7 +14,8 @@ Terraria supplies the original Content directory. tModLoader supplies the gamepl
 | Item | Default |
 |---|---|
 | Game directory | Run `try_set_game_dir` with no arguments. It searches Steam libraries for Terraria (105600) and tModLoader (1281930). |
-| Runtime | Run `check_runtime` with `target=tml` after `check_game_paths` returns PASS. |
+| Mod build | Use `target=tml` for path and runtime checks. |
+| Code inspection | Use `target=code` for both checks. This requires the installed `tModLoader.dll`. |
 
 ## 2. Steps
 
@@ -25,7 +26,9 @@ Reuse successful checks only for the same workspace and target in the current se
 1. Reuse recorded paths only when all required directories are present. Otherwise, run `try_set_game_dir` before asking the player.
 2. Run `check_game_paths` with the selected target. Check the reported directories, versions and fallback warnings.
 3. If recorded paths are stale, repeat discovery. Ask only for directories that discovery could not locate. Record them with `set_game_dir`. Use `gameDir` for Terraria and `tmlDir` for tModLoader. Repeat the path check before continuing.
-4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. For missing prerequisites, run `install_runtime` with the same target. It provides guidance only. Recommend only components in the missing list. The current loader requires the .NET 8 runtime. Use a working .NET SDK 8 or later. After the player finishes setup, run `check_runtime` again.
+4. Only after `check_game_paths` returns PASS, run `check_runtime` with the selected target. If prerequisites are missing, run `install_runtime` with the same target. It checks existing dependencies and does not download an SDK. Follow the reported recovery steps. Run `check_runtime` again after the repair.
+
+Pi Desktop runs the precompiled inspector, C# diagnostics and XNB reader. If the host runtime is missing, check Pi Desktop. Restore damaged helper files by updating the workspace. For a missing native build runtime, verify the tModLoader installation. Standard workflows require no separate SDK installation.
 
 Keep the two game directories separate. Never install a loader into Terraria. Check each Workshop separately. A missing Workshop directory does not establish subscription status or prevent local work.
 

@@ -6,7 +6,7 @@ export default function register(pi: ExtensionAPI) {
     name: "validate_mod",
     label: "validate mod",
     description:
-      "Validate one tModLoader project under src/<InternalName>/. Compile in isolation and record artifact hashes under obj.",
+      "Validate one tModLoader project under src/<InternalName>/. Run C# diagnostics and use tModLoader -build in isolation. Record artifact hashes under obj.",
     promptSnippet:
       "Check and build a tModLoader mod in isolation",
     promptGuidelines: [

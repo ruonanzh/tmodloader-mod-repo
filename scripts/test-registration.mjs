@@ -51,6 +51,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "2d-town-npc",
     "boss",
     "buff",
+    "game-inspector",
     "how-to-speak",
     "item",
     "localization",
@@ -134,7 +135,10 @@ test("setup checks paths before the selected runtime and rechecks after guidance
   );
   assert.match(text, /wait for its result/i);
   assert.match(text, /Repeat the affected checks after a change or a failed lookup/i);
-  assert.match(text, /tml[\s\S]*code/);
+  assert.match(text, /target=tml[\s\S]*target=code/);
+  assert.match(text, /does not download an SDK/);
+  assert.doesNotMatch(text, /Use a working \.NET SDK/);
+  assert.match(skill("mod-creator"), /game-inspector\/SKILL\.md/);
   assert.match(text, /105600/);
   assert.match(text, /1281930/);
   assert.match(text, /Terraria Content/);

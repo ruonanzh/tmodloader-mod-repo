@@ -1,0 +1,125 @@
+---
+name: game-inspector
+description: Use when investigating game mechanics, inspecting APIs, tracing callers, reading implementations, finding patch targets, comparing behavior or counting references.
+---
+
+# Inspect game code
+
+## Choose the tool
+
+Check the game's assembly configuration and keep the requested scope.
+
+| Task | Tool | Action |
+| --- | --- | --- |
+| Find symbols and signatures | inspect_game_api | search |
+| Check members and inheritance | inspect_game_api | members |
+| Find callers and accesses | inspect_game_api | references |
+| Find directly called methods | inspect_game_api | callees |
+| Find subclasses and interface implementations | inspect_game_api | derived |
+| Find member overrides and implementations | inspect_game_api | derived with member |
+| Read C# directly | inspect_game_api | decompile |
+| Read instructions or literals | inspect_game_api | il, strings |
+| Search source with context | inspect_game_code | search |
+| Read a type or member | inspect_game_code | type, body |
+
+Prefer these tools over shell commands.
+Use shell commands only when the inspection tools cannot answer the question.
+
+## Resolve names
+
+- Use search for partial names and discovery.
+- Search for qualified members with Type.Member.
+- Use exact case-sensitive names for type lookups.
+- Use Outer.Inner or Outer+Inner for nested types.
+- Resolve ambiguous names before reading implementations.
+- Preserve generic arity and distinguish overloads.
+- Never select a candidate solely because it appears first.
+
+## Trace relationships
+
+- Use references to find callers and member accesses.
+- Use callees to follow calls from a method.
+- Use derived to find subclasses and interface implementations.
+- Add member to derived when investigating overrides.
+- Follow only relationships relevant to the question.
+- Stop when the evidence identifies the required behavior.
+- Distinguish static relationships from runtime execution.
+
+## Use CodeMode
+
+Use `codemode` when available for multiple queries, pagination,
+filtering, comparisons and statistics.
+
+- Batch independent queries with `Promise.allSettled`.
+- Run dependent queries in order.
+- Reuse results, including the first page.
+- Collect related statistics in one traversal.
+- Return only relevant evidence and summaries.
+- Use direct tool calls when CodeMode is unavailable.
+
+## Pagination
+
+Parse the JSON object on each `# Page:` line.
+
+| Field | Meaning |
+| --- | --- |
+| `returned` | Results on this page. For references and callees, counts groups that start on this page. |
+| `offset` | Current position |
+| `next_offset` | Next position, or null at the end |
+| `total` | Total results when known. For references and callees, counts each group once across all pages. |
+| `dll` | Assembly for continuation |
+| `sites_returned` | Individual IL locations on this page |
+| `fragments_returned` | Parts of oversized groups on this page, when present |
+
+Follow numeric `next_offset` values exactly, even if `returned` is zero.
+Stop at null, a repeated position or the requested scope.
+Keep each assembly's continuation separate.
+Never calculate offsets from `limit` or count formatted lines.
+
+### Example: count references
+
+Replace the identifiers and select the requested access and assembly scope.
+
+```javascript
+const query = {
+  action: "references",
+  target: "Namespace.Type",
+  member: "MemberName",
+  access: "read"
+};
+
+let offset = 0, groups = 0, sites = 0;
+
+for (let i = 0; i < 100; i++) {
+  const text = await tools.inspect_game_api({ ...query, offset });
+  if (!text.startsWith("PASS:")) break;
+
+  const line = text.split("\n").find(s => s.startsWith("# Page: "));
+  if (!line) break;
+
+  const page = JSON.parse(line.slice(8));
+  groups += page.returned;
+  sites += page.sites_returned;
+
+  if (page.next_offset === null)
+    return { groups, sites, complete: true };
+
+  if (!Number.isInteger(page.next_offset) ||
+      page.next_offset <= offset) break;
+
+  offset = page.next_offset;
+}
+
+return { groups, sites, complete: false };
+```
+
+## Stop and report
+
+- Stop when the evidence answers the question.
+- Use known IL offsets directly.
+- Avoid reading entire files when search context is sufficient.
+- Distinguish reference groups from individual locations.
+- Static analysis can miss reflection and dynamic dispatch.
+- Report missing coverage on `PARTIAL`.
+- Address failures before retrying.
+- Keep decompiled files local.

@@ -1,46 +1,74 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { createApiInspector } from "../../vendor/cshaper/extensions/inspect-game-api.ts";
+import { probeDll, invalidProbeFile } from "../../vendor/cshaper/lib/probe.ts";
+import { createSelector, groupLabels } from "../lib/api-sources.ts";
+import { runtimePath, runManaged } from "../lib/probe.ts";
 
-import { maxOffset, validateInspectArgs } from "../lib/inspect-args.ts";
-import { inspectionInput, inspect, truncate } from "../lib/decompile.ts";
+const inspector = () =>
+  createApiInspector({
+    runAsync: runManaged,
+    probeDll,
+    invalidProbeFile,
+    selectSources: createSelector(),
+    groupLabels,
+    missingTargetHint: "NEXT: Run try_set_game_dir to locate tModLoader.dll.",
+    dotnetPath: runtimePath,
+  });
 
 export default function register(pi: ExtensionAPI) {
   pi.registerTool({
     name: "inspect_game_api",
-    label: "Inspect game API",
+    label: "Inspect tModLoader API",
     description:
-      "Inspect Terraria and ModLoader APIs in tModLoader.dll. Read member signatures, find static IL references, decompile C#, read IL or find string literals. Queries do not run game code or require a full cache.",
+      "Inspect tModLoader.dll and selected tModLoader libraries without executing game code. Find signatures, callers, direct callees, field and property accesses, derived types, interface implementations and overrides. Read C#, IL and string literals.",
     promptSnippet:
-      "Find Terraria and ModLoader signatures or trace static references in tModLoader.dll.",
+      "Inspect types, signatures, static relationships, IL and C# in tModLoader.dll",
     promptGuidelines: [
-      "Call inspect_game_api before using an unfamiliar type or member. Use search with a short substring. Then use members with the declaring type as target.",
-      "Use inspect_game_api for IL, string literals or a known type without building a full cache.",
-      "For inspect_game_api, zero matches mean the query found nothing in tModLoader.dll.",
-      "Use inspect_game_api with action=references for callers, constructor calls, field reads or writes, property accesses, field addresses and method pointers. Pass the full declaring type as target and the member name separately.",
-      "For inspect_game_api references, groups_returned counts groups. sites_returned counts IL instructions on this page. Reflection, dynamic dispatch and indirect calls may be missed. Zero references do not prove a member is unused. Inspect caller implementations before inferring behavior.",
-      "For inspect_game_api, continue only when the result shows Next page. Use the exact offset shown. Do not calculate it from limit.",
-      "When inspect_game_api references already lists the requested IL offsets, use them directly. Do not page through an entire method just to confirm those offsets.",
+      "Read the game-inspector skill before using inspect_game_api for multiple queries, impact analysis, counting or pagination.",
+      "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
+      "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
+      "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Verify implementations with inspect_game_code.",
+      "For inspect_game_api, continue with the exact numeric next_offset from the # Page: JSON. Stop at null. Report missing coverage when results are PARTIAL.",
     ],
     parameters: Type.Object(
       {
-        action: Type.Union([
-          Type.Literal("search"),
-          Type.Literal("members"),
-          Type.Literal("decompile"),
-          Type.Literal("il"),
-          Type.Literal("strings"),
-          Type.Literal("references"),
-        ]),
-        target: Type.Optional(
-          Type.String({
+        action: Type.Union(
+          [
+            Type.Literal("search"),
+            Type.Literal("members"),
+            Type.Literal("decompile"),
+            Type.Literal("il"),
+            Type.Literal("strings"),
+            Type.Literal("references"),
+            Type.Literal("callees"),
+            Type.Literal("derived"),
+          ],
+          {
             description:
-              "Optional search text for search or strings. A type name is required for members, decompile and il. For references, supply the full declaring type name.",
-          }),
+              "search: find types and member signatures. members: list members and base types. references: find static callers and member accesses. decompile: read C#. il: read IL. strings: find string literals. callees: list direct method and constructor call targets. derived: find derived types, interface implementations and member overrides.",
+          },
         ),
+        target: Type.String({
+          description:
+            "For search, a substring or qualified member name. For strings, a literal substring. For members, decompile and il, an exact type name. For references, callees and derived, the fully qualified declaring type name.",
+        }),
         member: Type.Optional(
           Type.String({
             description:
-              "Optional member name for decompile or il. Required for references. Use the member name without parameters, .ctor for constructors or the property name for accessors.",
+              "Required for references and callees. Optional for derived, decompile and il. Supply the member name without its declaring type or parameter list. For derived, restrict results to overrides or interface member implementations.",
+          }),
+        ),
+        dll: Type.Optional(
+          Type.String({
+            description:
+              "Optional. Defaults to game (tModLoader). Use engine (FNA and ReLogic), hooks (TerrariaHooks), all or an exact assembly name with or without .dll.",
+          }),
+        ),
+        targetDll: Type.Optional(
+          Type.String({
+            description:
+              "Optional. For references and derived, name the declaring assembly. Defaults to the scan selection.",
           }),
         ),
         access: Type.Optional(
@@ -55,110 +83,27 @@ export default function register(pi: ExtensionAPI) {
             ],
             {
               description:
-                "For references only. Use all (default), call, read, write, address or method_ref.",
+                'Optional. For references only. Defaults to "all". Filter by call, read, write, address, or method_ref. The call filter includes constructor calls.',
             },
           ),
         ),
         limit: Type.Optional(
           Type.Integer({
             minimum: 1,
-            maximum: Number.MAX_SAFE_INTEGER,
             description:
-              "Maximum matches for search or strings, groups for references, or body lines for members, decompile or il. Headers do not count. Defaults to 200. The 48,000-byte output limit may shorten a page.",
+              "Optional. Maximum matches for search and strings, groups or group fragments for references and callees, result rows for derived, or body lines for members, decompile and il. Headers do not count. Defaults to 400. The 49,152-byte output limit may shorten a page.",
           }),
         ),
         offset: Type.Optional(
           Type.Integer({
             minimum: 0,
-            maximum: maxOffset,
             description:
-              "Matches to skip for search or strings, groups for references, or body lines for members, decompile or il. Defaults to 0.",
+              "Optional. Skip matches for search or strings, groups or group fragments for references or callees, result rows for derived, or body lines for members, decompile or il. Defaults to 0. For continuation, use the exact next_offset.",
           }),
         ),
       },
       { additionalProperties: false },
     ),
-    async execute(_id, q, signal, _update, ctx) {
-      validateInspectArgs("api", q);
-      const { file, build } = inspectionInput(ctx.cwd);
-      if (!file)
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text:
-                "FAIL: Missing tModLoader.dll.\nNEXT: Follow the setup-workspace skill to locate tModLoader.",
-            },
-          ],
-          details: {},
-        };
-      try {
-        const result = await inspect(ctx.cwd, file, build, q, false, signal);
-        const details = { source: "tml", build };
-        if (typeof result === "string") {
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: truncate("PASS: " + result, Infinity),
-              },
-            ],
-            details,
-          };
-        }
-        const target = q.target ?? "";
-        if ("missingReference" in result) {
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: truncate(
-                  `FAIL: No matching member: ${target}.${q.member}.\nNEXT: Check the declaring type and member with search or members.`,
-                ),
-              },
-            ],
-            details: {
-              ...details,
-              target,
-              member: q.member,
-              ok: false,
-              reason: "NO_MATCH",
-            },
-          };
-        }
-        const hints = result.suggestions.map((s) => `Did you mean: ${s}`);
-        const lines = result.emptyList
-          ? [
-              `PASS: ${result.label}`,
-              "Matches: 0",
-              `Target: ${target}`,
-              ...hints,
-            ]
-          : [
-              `FAIL: nothing matched "${target}" in ${result.label}.`,
-              ...hints,
-              "NEXT: Check the spelling of target. For a search, try a shorter substring.",
-            ];
-        return {
-          content: [
-            { type: "text" as const, text: truncate(lines.join("\n")) },
-          ],
-          details: result.emptyList
-            ? { ...details, target, ok: true, matches: 0 }
-            : { ...details, target, ok: false, reason: "NO_MATCH" },
-        };
-      } catch (e) {
-        if (e instanceof Error && e.message.startsWith("INVALID_ARGUMENT:")) {
-          e.message = truncate(e.message, Infinity);
-          throw e;
-        }
-        throw Error(
-          truncate(
-            "CODE_QUERY: Check the target, assembly and .NET SDK. " + String(e),
-            12,
-          ),
-        );
-      }
-    },
+    execute: (_id, params, _signal, _update, ctx) => inspector()(params, ctx),
   });
 }

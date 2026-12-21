@@ -1,5 +1,4 @@
 import { tmodBytes } from "../fixtures/tmod.mjs";
-import { dotnetToolPathEnv } from "../../.pi/lib/runtime.ts";
 import assert from "node:assert/strict";
 import { join, resolve, dirname, basename } from "node:path";
 import {
@@ -64,7 +63,6 @@ const record = (stage, details) => {
   appendFileSync(events, JSON.stringify({ stage, ...details }) + "\n");
   console.log(stage);
 };
-Object.assign(process.env, dotnetToolPathEnv);
 for (const v of ["TEMP", "TMP", "TMPDIR", "DOTNET_CLI_HOME"]) {
   process.env[v] = join(root, "temp");
   mkdirSync(process.env[v], { recursive: true });

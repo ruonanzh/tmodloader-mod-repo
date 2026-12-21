@@ -1,6 +1,7 @@
 import test from "node:test";
 import {
   existsSync,
+  cpSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -45,14 +46,23 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
       ],
       { cwd, env, encoding: "utf8", windowsHide: true },
     );
+  for (const path of ["tools/api-probe", "vendor/cshaper/revision.json"]) {
+    cpSync(path, join(cwd, path), {
+      recursive: true,
+      filter: (p) => !/(^|[\\/])(bin|obj)$/.test(p),
+    });
+  }
   assert.match(tool("try-set-game-dir", "try_set_game_dir"), /recorded/);
   const file = join(cwd, ".gamer-agent.local.json"),
     before = readFileSync(file);
   assert.match(
     tool("check-game-paths", "check_game_paths", { target: "code" }),
-    /PASS[\s\S]*subscription status unknown/i,
+    /FAIL:.*tModLoader/,
   );
-  assert.match(tool("check-game-paths", "check_game_paths"), /FAIL:.*tModLoader/);
+  assert.match(
+    tool("check-game-paths", "check_game_paths"),
+    /FAIL:.*tModLoader/,
+  );
   assert.deepEqual(readFileSync(file), before);
   assert.match(
     tool("set-game-dir", "set_game_dir", { gameDir: dir }),
@@ -60,9 +70,15 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
   );
   assert.match(
     tool("runtime-check", "check_runtime", { target: "code" }),
-    /PASS/,
+    env.PI_DESKTOP_DOTNET ? /FAIL:.*tModLoader/ : /FAIL:.*Pi Desktop/,
   );
-  assert.match(tool("runtime-check", "check_runtime"), /FAIL:.*tModLoader/);
+  const loader = join(cwd, "steamapps/common/tModLoader");
+  mkdirSync(loader);
+  writeFileSync(join(loader, "tModLoader.dll"), "");
+  assert.match(
+    tool("runtime-install", "install_runtime", { target: "code" }),
+    env.PI_DESKTOP_DOTNET ? /PASS:/ : /FAIL:.*Pi Desktop/,
+  );
   const manual = join(cwd, "Manual Terraria");
   mkdirSync(manual);
   writeFileSync(join(manual, "Terraria.exe"), "");
@@ -88,20 +104,19 @@ test("register and execute path and runtime tools in an isolated workspace", (t)
     );
     assert.match(
       tool("runtime-check", "check_runtime", { target: "code" }),
-      /PASS/,
+      env.PI_DESKTOP_DOTNET ? /PASS:/ : /FAIL:.*Pi Desktop/,
     );
   }
   assert.match(
     tool("runtime-install", "install_runtime"),
-    /1281930/,
+    env.PI_DESKTOP_DOTNET ? /FAIL:.*Content/ : /FAIL:.*Pi Desktop/,
   );
-  const loader = join(cwd, "steamapps/common/tModLoader");
-  mkdirSync(loader);
-  writeFileSync(join(loader, "tModLoader.dll"), "");
-  assert.match(tool("runtime-install", "install_runtime"), /FAIL:.*Content/);
   assert.match(tool("check-game-paths", "check_game_paths"), /FAIL:.*Content/);
   mkdirSync(join(manual, "Content"));
   assert.match(tool("check-game-paths", "check_game_paths"), /PASS:/);
-  assert.match(tool("runtime-install", "install_runtime"), /PASS:.*"target":"tml"/);
+  assert.match(
+    tool("runtime-install", "install_runtime"),
+    env.PI_DESKTOP_DOTNET ? /FAIL:.*INVALID_HELPER/ : /FAIL:.*Pi Desktop/,
+  );
   assert.equal(JSON.parse(readFileSync(file)).tmlDir, loader);
 });

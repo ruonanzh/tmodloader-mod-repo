@@ -103,12 +103,8 @@ test(
     });
     const call = async (p) =>
       (await tool.execute("", p, undefined, undefined, { cwd })).details;
-    if (
-      process.platform === "win32" &&
-      process.env.ProgramFiles &&
-      existsSync(join(process.env.ProgramFiles, "dotnet", "dotnet.exe"))
-    ) {
-      // Exercise the installed SDK fallback for both catalog and extraction.
+    {
+      // Both catalog and extraction use only the Desktop host without PATH.
       const path = process.env.PATH;
       const isolatedKey = "Images/Probe_" + randomUUID();
       writeFileSync(
@@ -116,7 +112,7 @@ test(
         data,
       );
       try {
-        process.env.PATH = process.env.SystemRoot + "\\System32";
+        process.env.PATH = "";
         const result = await call({
           action: "extract",
           source: "vanilla",

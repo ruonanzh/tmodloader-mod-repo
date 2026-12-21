@@ -1,6 +1,6 @@
 # Test tModLoader mods without a window
 
-Run these commands from the repository root with Node.js 24 and the .NET 8 runtime. First run `validate_mod` on the project. Use the same tModLoader installation for both steps. Run only trusted code. Separate save and loader directories isolate test data, but a mod can still access local files.
+Run these commands from the repository root with Node.js 24 and the runtime supplied by tModLoader. First run `validate_mod` on the project. Use the same tModLoader installation for both steps. Run only trusted code. Separate save and loader directories isolate test data, but a mod can still access local files.
 
 ```sh
 node tools/headless-test/run.ts your_mods/clay_recipe recipe 7

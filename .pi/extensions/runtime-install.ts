@@ -6,10 +6,10 @@ export default function register(pi: ExtensionAPI) {
     name: "install_runtime",
     label: "install runtime",
     description:
-      "This tool checks prerequisites again. It saves the result in workspace state. It gives setup instructions for missing prerequisites. It does not install software.",
+      "Try automatic game discovery for missing paths and record the prerequisite check. It gives setup instructions for missing prerequisites. It does not install software.",
     promptSnippet: "Get setup instructions for missing prerequisites",
     promptGuidelines: [
-      "Use install_runtime with the same target when check_runtime reports missing software. It records the check result and gives setup instructions.",
+      "Use install_runtime with the same target when check_runtime reports missing prerequisites. It records the check result and gives setup instructions.",
     ],
     parameters: Type.Object({
       target: Type.Optional(

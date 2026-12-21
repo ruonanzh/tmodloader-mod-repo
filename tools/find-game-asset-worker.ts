@@ -16,7 +16,7 @@ import {
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readPaths, vanillaContentDir } from "../.pi/lib/game-paths.ts";
-import { dotnetToolPathEnv, dotnetPath } from "../.pi/lib/runtime.ts";
+import { desktopDotnet, desktopEnv } from "../.pi/lib/desktop-dotnet.ts";
 import { catalog, reader } from "../.pi/lib/asset-table.ts";
 import { searchAssets } from "../.pi/lib/asset-search.ts";
 import { decodePng, encodePng, readPngSize } from "../.pi/lib/art-png.ts";
@@ -163,9 +163,10 @@ async function run() {
       throw error;
     }
   }
-  const engine = spawn(await dotnetPath(), [await reader(cwd)], {
+  const dotnet = desktopDotnet();
+  const engine = spawn(dotnet, [reader(cwd)], {
     windowsHide: true,
-    env: { ...process.env, ...dotnetToolPathEnv },
+    env: desktopEnv(dotnet),
     stdio: ["pipe", "pipe", "ignore"],
   });
   const lines = createInterface({ input: engine.stdout })[

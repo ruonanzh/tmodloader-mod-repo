@@ -21,7 +21,7 @@ export function toolFailure(e: unknown) {
     ["EPERM", "EACCES", "ENOSPC", "EIO", "EMFILE", "ETIMEDOUT"].includes(
       String(code),
     ) ||
-    /DIAGNOSTIC_BUILD:|HJSON_DEPENDENCY:|STATE_READ:|spawn dotnet/.test(
+    /TOOLCHAIN_UNAVAILABLE:|MISSING_DEPENDENCY:|INVALID_HELPER:|HJSON_DEPENDENCY:|STATE_READ:|spawn .*dotnet/.test(
       String(e),
     )
   )

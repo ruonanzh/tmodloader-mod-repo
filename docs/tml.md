@@ -9,14 +9,16 @@ Match the build before relying on a signature or a caller. If the code index is 
 | Question | Local tool | Arguments |
 |---|---|---|
 | Which hook covers this effect? | inspect_game_api | `{"action":"decompile","target":"Terraria.ModLoader.ModItem","member":"UpdateInventory"}` |
-| Who calls it? | inspect_game_code | `{"action":"search","target":"ItemLoader.UpdateInventory("}` |
+| Who calls the loader method? | inspect_game_api | `{"action":"references","target":"Terraria.ModLoader.ItemLoader","member":"UpdateInventory","access":"call"}` |
 | Which conditions guard each call? | inspect_game_code | `{"action":"body","target":"Terraria.Player","member":"UpdateEquips"}` |
 | Which ID identifies the closed item? | inspect_game_code | `{"action":"search","target":"ClosedVoidBag = 5325"}` |
 | Which ID passes the inventory gate? | inspect_game_code | `{"action":"search","target":"VoidLens = 4131"}` |
 | What changes when the player toggles the item? | inspect_game_code | `{"action":"body","target":"Terraria.UI.ItemSlot","member":"TryItemSwap"}` |
 
-On 1.4.4.9+2026.10.3.1 the XML distinguishes information accessories. Check that distinction before choosing a hook.
-A text search can match comments. In Terraria/Player.cs, UpdateEquips calls the loader for ordinary inventory and conditionally for the Void Bag.
+On 1.4.4.9+2026.10.3.1, the references query finds two calls in `Terraria.Player.UpdateEquips` at `IL_0058` and `IL_014D`.
+The XML distinguishes information accessories. Check that distinction before choosing a hook.
+Use [game-inspector](../.pi/skills/game-inspector/SKILL.md) to follow reference pages and check the caller bodies.
+In Terraria/Player.cs, UpdateEquips calls the loader for ordinary inventory and conditionally for the Void Bag.
 Check two independent conditions in Player.cs lines 11341 to 11382. Both ranges below include their endpoints.
 
 1. At least one slot in `inventory[0..57]` must contain type 4131 (VoidLens). Slot 58 cannot set this flag.

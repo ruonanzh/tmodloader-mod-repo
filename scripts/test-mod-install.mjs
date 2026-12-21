@@ -23,6 +23,10 @@ import {
 import registerInstall from "../.pi/extensions/mod-install.ts";
 import registerLint from "../.pi/extensions/mod-lint.ts";
 import { install } from "../.pi/lib/mod-installation.ts";
+test("missing tools are infrastructure failures, not source errors", () => {
+  for (const code of ["TOOLCHAIN_UNAVAILABLE", "INVALID_HELPER", "MISSING_DEPENDENCY"])
+    assert.throws(() => toolFailure(Error(code + ": missing")), /TOOL_FAILURE/);
+});
 test("system faults retain the underlying error code", () => {
   for (const code of ["ETIMEDOUT", "EACCES"])
     assert.throws(

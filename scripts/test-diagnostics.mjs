@@ -18,21 +18,20 @@ test("manifest line and reference checks", () => {
   assert.match(checkManifest("weakReferences = A@v1")[0], /version/);
 });
 const { TML_DIAGNOSTIC_CASES: cases, TML_DIAGNOSTIC_DIR: tml } = process.env;
-test("diagnostic build and helper receive the SDK PATH opt-out", { skip: !cases || !tml }, async (t) => {
+test("diagnostics launches only the bundled helper, without building", { skip: !tml }, async (t) => {
   const launches = [];
   const spawn = ChildProcess.prototype.spawn;
   t.mock.method(ChildProcess.prototype, "spawn", function (options) {
     if (/^dotnet(?:\.exe)?$/i.test(basename(options.file))) {
-      assert.ok(options.envPairs.includes("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false"));
+      assert.equal(basename(options.args[1]), "check.dll");
       launches.push(options.args.slice(1));
     }
     return spawn.call(this, options);
   });
-  const root = join(cases, "clean", "LabClay");
-  const { errors } = await diagnose(root, ["build.txt", "LabClay.cs", "Sample.png"], tml);
+  const root = join("reference", "example_mod", "clay_recipe", "src", "EarthToClay");
+  const { errors } = await diagnose(root, ["build.txt", "EarthToClay.cs"], tml);
   assert.deepEqual(errors, []);
-  assert.ok(launches.some((args) => args.includes("check.csproj")));
-  assert.ok(launches.some((args) => args.some((arg) => basename(arg) === "check.dll")));
+  assert.equal(launches.length, 1);
 });
 
 for (const [name, code] of Object.entries({

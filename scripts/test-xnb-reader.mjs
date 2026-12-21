@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { reader } from "../.pi/lib/asset-table.ts";
-import { dotnetToolPathEnv, dotnetPath, dotnetCandidates } from "../.pi/lib/runtime.ts";
+import { desktopDotnet, desktopEnv } from "../.pi/lib/desktop-dotnet.ts";
 
 function texture(flags, rgba) {
   const readerName = Buffer.from("Microsoft.Xna.Framework.Content.Texture2DReader");
@@ -41,17 +41,9 @@ function texture(flags, rgba) {
   return Buffer.concat([header, body]);
 }
 
-const hasSdk = dotnetCandidates().some((candidate) => {
-  const result = spawnSync(candidate, ["--list-sdks"], {
-    env: { ...process.env, ...dotnetToolPathEnv },
-    encoding: "utf8",
-  });
-  return result.status === 0 && result.stdout.trim().length > 0;
-});
-
 test("XNB reader accepts the profile bit independently of LZX compression", {
-  skip: !hasSdk && ".NET SDK is required",
-}, async (t) => {
+  skip: !process.env.PI_DESKTOP_DOTNET && "Pi Desktop runtime is required",
+}, (t) => {
   const dir = mkdtempSync(join(tmpdir(), "terraria-xnb-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const rgba = Buffer.from([1, 2, 3, 255]);
@@ -62,8 +54,9 @@ test("XNB reader accepts the profile bit independently of LZX compression", {
     writeFileSync(path, bytes);
     return { path, sha256: createHash("sha256").update(bytes).digest("hex") };
   });
-  const result = spawnSync(await dotnetPath(), [await reader(process.cwd())], {
-    env: { ...process.env, ...dotnetToolPathEnv },
+  const dotnet = desktopDotnet();
+  const result = spawnSync(dotnet, [reader(process.cwd())], {
+    env: desktopEnv(dotnet),
     input: inputs.map(({ path }) => path).join("\n") + "\n",
     encoding: "utf8",
   });

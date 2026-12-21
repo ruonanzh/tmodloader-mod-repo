@@ -1,48 +1,61 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { createCodeInspector } from "../../vendor/cshaper/extensions/inspect-game-code.ts";
+import { loadConfig } from "../../vendor/cshaper/lib/decompile.ts";
+import { invalidProbeFile } from "../../vendor/cshaper/lib/probe.ts";
+import { expandHome } from "../lib/game-paths.ts";
+import { serialize } from "../lib/decompile.ts";
+import { requireManagedDir } from "../lib/api-sources.ts";
+import { ensureProbe, runtimePath, runManaged } from "../lib/probe.ts";
 
-import { maxOffset, validateInspectArgs } from "../lib/inspect-args.ts";
-import { inspectionInput, inspect, truncate } from "../lib/decompile.ts";
+const inspect = createCodeInspector({
+  invalidProbeFile,
+  ensureProbe,
+  requireManagedDir,
+  expandHome,
+  runAsync: runManaged,
+  serialize,
+  loadConfig,
+  gameName: () => "tModLoader",
+  sdk() {
+    const found = Boolean(runtimePath());
+    return { found, ready: found, version: found ? "10" : null, required: 10 };
+  },
+});
 
 export default function register(pi: ExtensionAPI) {
   pi.registerTool({
     name: "inspect_game_code",
-    label: "Inspect game code",
+    label: "Inspect tModLoader code",
     description:
-      "Search decompiled Terraria and ModLoader code from tModLoader.dll. Use search to find literal text in file paths and lines, type to read a type and body to read a method body. Use status to check cache coverage and dump to rebuild it. Queries rebuild a missing or stale cache. If a rebuild fails, fix the cause and use action=dump to retry.",
+      "Search the local C# dump of tModLoader.dll. Check cache coverage, read a type or member, or rebuild the dump. Queries rebuild a missing or stale dump automatically.",
     promptSnippet:
-      "Search decompiled tModLoader code and read a type or method body.",
+      "Find tModLoader source lines, types and member implementations",
     promptGuidelines: [
-      "For callers, use inspect_game_api with action=references first. Use inspect_game_code with action=search for text matches and action=body to verify callers. Check action=status for coverage before you interpret empty results.",
-      "Use inspect_game_code with the qualified type name if a short name is ambiguous. After a failed rebuild, repeating the same query returns the previous error. Use action=dump after fixing the cause.",
-      "For inspect_game_code, zero matches mean the query found nothing in the indexed code. Check action=status for cache coverage.",
-      "For inspect_game_code, continue only when the result shows Next page. Use the exact offset shown. Do not calculate it from limit.",
-      "When inspect_game_code search already shows the requested code and context, use that evidence directly. Avoid paging through an entire file to confirm it.",
+      "Read the game-inspector skill before using inspect_game_code to trace execution or compare implementations.",
+      "Use inspect_game_code search for literal text. Use type or body with the exact type name. For example, inspect Terraria.Player with member UpdateEquips. Use inspect_game_api for IL or static references.",
+      "Use inspect_game_code status to check coverage. Use dump to rebuild the cache. Keep decompiled code local.",
+      "For inspect_game_code, use the numeric next_offset from the # Page: JSON. Stop when next_offset is null.",
     ],
     parameters: Type.Object(
       {
-        action: Type.Union([
-          Type.Literal("status"),
-          Type.Literal("dump"),
-          Type.Literal("search"),
-          Type.Literal("type"),
-          Type.Literal("body"),
-        ]),
+        action: Type.Union(
+          [
+            Type.Literal("status"),
+            Type.Literal("search"),
+            Type.Literal("type"),
+            Type.Literal("body"),
+            Type.Literal("dump"),
+          ],
+          {
+            description:
+              "status: is the dump current, and what does it cover. search: find a name in file paths and lines. type: one type's file. body: one member of a type. dump: rebuild the tModLoader.dll source cache.",
+          },
+        ),
         target: Type.Optional(
           Type.String({
             description:
-              "Search requires text. Type and body require a type name.",
-          }),
-        ),
-        member: Type.Optional(
-          Type.String({ description: "Member name, required for body" }),
-        ),
-        limit: Type.Optional(
-          Type.Integer({
-            minimum: 1,
-            maximum: Number.MAX_SAFE_INTEGER,
-            description:
-              "Maximum matches for search (default 50) or body lines for type and body (default 200). Headers do not count. The 48,000-byte output limit may shorten a page.",
+              "For search, a name substring. For type and body, an exact type name, a unique short name, or a nested type name such as Outer.Inner.",
           }),
         ),
         context: Type.Optional(
@@ -50,60 +63,43 @@ export default function register(pi: ExtensionAPI) {
             minimum: 0,
             maximum: 50,
             description:
-              "For search, include this many lines before and after each matching line (default 0). Results include absolute file paths.",
+              "Optional. For search, include this many lines before and after each matching line. Defaults to 0.",
+          }),
+        ),
+        member: Type.Optional(
+          Type.String({
+            description: "A member name substring, for action=body.",
+          }),
+        ),
+        limit: Type.Optional(
+          Type.Integer({
+            minimum: 1,
+            description:
+              "Optional. Maximum matches for search or body lines for type and body. Defaults to 50 matches or 200 lines. Headers do not count. Output limits may shorten a page.",
           }),
         ),
         offset: Type.Optional(
           Type.Integer({
             minimum: 0,
-            maximum: maxOffset,
             description:
-              "Matches to skip for search. Body lines to skip for type or body. Defaults to 0.",
+              "Optional. Skip matches for search or body lines for type and body. Defaults to 0.",
+          }),
+        ),
+        force: Type.Optional(
+          Type.Boolean({
+            description:
+              "Rebuild even when the dump looks current (action=dump).",
           }),
         ),
       },
       { additionalProperties: false },
     ),
-    async execute(_id, q, signal, _update, ctx) {
-      validateInspectArgs("code", q);
-      const { file, build } = inspectionInput(ctx.cwd);
-      if (!file)
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text:
-                "FAIL: Missing tModLoader.dll.\nNEXT: Follow the setup-workspace skill to locate tModLoader.",
-            },
-          ],
-          details: {},
-        };
-      try {
-        const result = await inspect(ctx.cwd, file, build, q, true, signal);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: truncate(
-                "PASS: " + result,
-                q.action === "search" ||
-                  q.action === "type" ||
-                  q.action === "body"
-                  ? Infinity
-                  : undefined,
-              ),
-            },
-          ],
-          details: { source: "tml", build },
-        };
-      } catch (e) {
+    execute: async (_id, params, _signal, onUpdate, ctx) => {
+      if ("assemblies" in params)
         throw Error(
-          truncate(
-            "CODE_QUERY: Check the target, assembly and .NET SDK. " + String(e),
-            64,
-          ),
+          "INVALID_ARGS: The source cache covers only tModLoader.dll.",
         );
-      }
+      return inspect(params, ctx, onUpdate);
     },
   });
 }

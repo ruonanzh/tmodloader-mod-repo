@@ -1,4 +1,4 @@
-import { dotnetToolPathEnv, dotnetPath } from "./runtime.ts";
+import { loaderDotnet } from "./desktop-dotnet.ts";
 import assert from "node:assert/strict";
 import {
   spawn,
@@ -143,7 +143,7 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
   }
   const env: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(process.env).filter(([key]) =>
-      /^(PATH|SystemRoot|WINDIR|COMSPEC|PATHEXT|ProgramFiles|ProgramFiles\(x86\)|ProgramW6432|SystemDrive|LANG|LC_ALL|DOTNET_ROOT)$/i.test(
+      /^(PATH|SystemRoot|WINDIR|COMSPEC|PATHEXT|ProgramFiles|ProgramFiles\(x86\)|ProgramW6432|SystemDrive|LANG|LC_ALL)$/i.test(
         key,
       ),
     ),
@@ -151,7 +151,10 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
   for (const key of ["HOME", "USERPROFILE", "DOTNET_CLI_HOME"])
     env[key] = join(root, "home");
   for (const key of ["TMP", "TEMP", "TMPDIR"]) env[key] = join(root, "temp");
-  Object.assign(env, dotnetToolPathEnv, {
+  const dotnet = loaderDotnet(resolve(tmlDir));
+  Object.assign(env, {
+    DOTNET_ROOT: dirname(dotnet),
+    DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: "false",
     APPDATA: join(root, "roaming"),
     LOCALAPPDATA: join(root, "local"),
     DOTNET_CLI_TELEMETRY_OPTOUT: "1",
@@ -175,7 +178,7 @@ export function prepare(tmlDir: string, root: string, signal?: AbortSignal) {
     let processHandle: ChildProcess | undefined;
     try {
       await managed(
-        await dotnetPath(),
+        dotnet,
         args,
         { cwd, env },
         timeoutMs,

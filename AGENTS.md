@@ -2,6 +2,7 @@
 
 Use the player's language. Consult the relevant [skills](.pi/skills/) and [knowledge index](docs/INDEX.md).
 Read the original game and Workshop files without changing them. Keep decompiled code local.
+Follow [game-inspector](.pi/skills/game-inspector/SKILL.md) for code questions. Use [setup-workspace](.pi/skills/setup-workspace/SKILL.md) to check inspection and build prerequisites separately.
 Answer questions without creating a project.
 
 Write only inside the bound project under your_mods/. Keep proposals and tests in .preview/.

@@ -286,10 +286,10 @@ export function paths(
         (!a ? "Terraria.exe" : "tModLoader.dll") +
         ".\nNEXT: Follow the setup-workspace skill to check the installation.",
     };
-  if (mode === "check" && options.target === "tml") {
+  if (mode === "check" && options.target) {
     if (!b)
       return { ok: false, text: "FAIL: Missing tModLoader.dll.\nNEXT: Run try_set_game_dir. If needed, use set_game_dir with tmlDir." };
-    if (!isDir(vanillaContentDir(a.dir, a.assembly)))
+    if (options.target === "tml" && !isDir(vanillaContentDir(a.dir, a.assembly)))
       return { ok: false, text: "FAIL: Missing Terraria Content directory.\nNEXT: Verify the Terraria installation and gameDir." };
   }
   const save = options.save ?? saveRoot();

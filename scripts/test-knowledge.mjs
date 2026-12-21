@@ -13,12 +13,14 @@ test('Creator reaches the offline hook investigation and task map', () => {
   assert.ok(calls.every(c => !("source" in c)))
   assert.deepEqual(calls.map(c => [c.action, c.member ?? c.target]), [
     ['decompile', 'UpdateInventory'],
-    ['search', 'ItemLoader.UpdateInventory('],
+    ['references', 'UpdateInventory'],
     ['body', 'UpdateEquips'],
     ['search', 'ClosedVoidBag = 5325'],
     ['search', 'VoidLens = 4131'],
     ['body', 'TryItemSwap']
   ])
+  assert.equal(calls[1].target, 'Terraria.ModLoader.ItemLoader')
+  assert.equal(calls[1].access, 'call')
   assert.equal(calls[2].target, 'Terraria.Player')
   assert.equal(calls[5].target, 'Terraria.UI.ItemSlot')
   for (const term of ['inventory[0..57]', 'bank4.item[0..39]', 'WorksInVoidBag', 'another 4131']) {

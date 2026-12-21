@@ -57,7 +57,7 @@ for (const [name, assemblyPath, contentPath] of [
       ".pi/lib/asset-search.ts",
       ".pi/lib/asset-worker.ts",
       ".pi/lib/game-paths.ts",
-      ".pi/lib/runtime.ts",
+      ".pi/lib/desktop-dotnet.ts",
       ".pi/lib/art-png.ts",
     ]) {
       const target = join(cwd, file);

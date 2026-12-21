@@ -65,8 +65,8 @@ For a Void Bag question, distinguish closing the storage window from toggling th
    - For hooks, examples and in-game checks, read the matching row in the [tModLoader task map](../../../reference/tmodloader-wiki/INDEX.md).
    - For textures, use `find_game_asset`. For mod-created content, read the bound source.
    - If the build differs or the tables leave a question open, check the installed game with the tools below.
-3. For a known type, use `inspect_game_api` to check signatures and references.
-4. If ownership or behavior remains unclear, use `inspect_game_code` to find callers and read the relevant method. Record the build and relevant paths.
+3. Follow [game-inspector](../game-inspector/SKILL.md). Check signatures with `inspect_game_api`. For a known member, use `action=references` to find callers and accesses.
+4. Use `inspect_game_code` to search source text or read the relevant caller when behavior remains unclear. Record the build and relevant paths.
 
 Both tools inspect `tModLoader.dll`, which includes Terraria game code with tModLoader's patches and ModLoader APIs.
 
