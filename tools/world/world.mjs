@@ -17,7 +17,7 @@ async function readIdTable(name) {
   return Object.freeze(Object.fromEntries(entries));
 }
 
-const [tileIds, itemIds] = await Promise.all([readIdTable("tiles"), readIdTable("items")]);
+const [tileIds, itemIds, wallIds] = await Promise.all([readIdTable("tiles"), readIdTable("items"), readIdTable("walls")]);
 
 async function readWorldBytes(filename) {
   const file = await open(filename, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
@@ -73,6 +73,7 @@ export async function loadWorld(path) {
     tileEntities: raw.tileEntities.entities,
     tileIds,
     itemIds,
+    wallIds,
     coverage,
     getTile: tiles.getTile.bind(tiles),
   };

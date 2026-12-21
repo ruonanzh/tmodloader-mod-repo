@@ -95,7 +95,7 @@ Use the map and survey to verify the location. Report which condition remains un
 The world header's surface height is a global layer boundary. Use `surfaceProfile[x]` for the survey's local ground estimate. A `null` value means the scan found no supported ground.
 
 `loadWorld(path)` exposes `width`, `height`, `spawn`, `surface`, `rockLayer`, `chests`, `signs`, `npcs` and `tileEntities`.
-Use `tileIds` and `itemIds` to resolve vanilla names from the [game tables](../../docs/game-data/).
+Use `tileIds`, `itemIds` and `wallIds` to resolve vanilla names from the [game tables](../../docs/game-data/).
 Use `getTile(x, y)` with integer coordinates within the world. An absent `blockId` means an empty foreground cell. `blockId: 0` means Dirt.
 For wet cells, `liquidType` identifies water (1), lava (2), honey (3) or shimmer (4). `inspect-area` sums the saved amount for each type.
 The reader leaves both save files intact. It reads the vanilla data in `.wld`. Modded tiles and items stored in `.twld` are outside this coverage.
@@ -137,3 +137,35 @@ node tools/world/examples/inspect-area.mjs your_mods/river_world/world/working/w
 For a chest question, load the save with `loadWorld` and filter `world.chests` by each chest's `position.x` and `position.y`. A match has `x <= position.x < x + width` and `y <= position.y < y + height`. If one chest matches, read its non-null `items` entries. Each entry has an `id`, `stack` and `prefix`. Use `world.itemIds` to resolve a vanilla item ID to a name and report its stack count. If several chests match, give their coordinates. Include the entire chest in the selection to cover its saved location.
 
 Inspection leaves both save pairs intact. Use a matching runtime capture to verify modded details stored in `.twld`, or report them as unverified.
+
+## Edit a selected world
+
+Use `openWorldEditor` from a script in the bound project's `.preview/` directory. Pass that project's `world/project.world.json`. Read the working world with `edit.world` and `edit.getTile(x, y)` to confirm where to apply the change. Both read from the save as it was when the editor opened.
+
+For example, save this script as `your_mods/river_world/.preview/edit-area.mjs`. Pass the manifest path and the top left of an inspected three-by-two area where you want solid Stone blocks.
+
+```js
+import { openWorldEditor } from "../../../tools/world/edit.mjs";
+
+const [manifestPath, left, top] = process.argv.slice(2);
+const edit = await openWorldEditor(manifestPath);
+edit.fill("tile", "Stone", Number(left), Number(top), 3, 2);
+const result = await edit.save();
+console.log(JSON.stringify(result));
+```
+
+| Method | Queued change |
+|---|---|
+| `setTile(x, y, idOrKey)` and `clearTile(x, y)` | Set or clear one foreground cell. |
+| `setWall(x, y, idOrKey)` and `clearWall(x, y)` | Set or clear one background wall. |
+| `setLiquid(x, y, id, amount)` | Set the liquid and amount in one cell. |
+| `fill(layer, idOrKey, x, y, width, height, amount?)` | Set a rectangle on the `tile`, `wall` or `liquid` layer. |
+| `clear(layer, x, y, width, height)` | Clear a rectangle on one layer. Use a one-by-one rectangle to clear one liquid cell. |
+
+Coordinates start at zero and grow right and down. Use positive integer rectangle sizes. Tile and wall IDs and keys come from the [game tables](../../docs/game-data/). Dirt has tile ID `0`. Use `clearTile` or `clear` to empty a foreground cell. Liquid IDs are water (`1`), lava (`2`), honey (`3`) and shimmer (`4`). A set amount is an integer from `1` to `255`. A liquid fill defaults to `255` per cell.
+
+Each call queues a change. `save()` applies the batch in order through tModLoader in an isolated save directory and reloads the result for verification. The result includes edit counts, reload verification, timings and working save hashes. After a verified save, it replaces the working pair, refreshes the map cache for supported file sizes and records the new working hashes in the manifest. The original pair remains the baseline. To inspect the new state or start another batch, open the manifest again.
+
+This API places simple solid vanilla tiles such as Dirt and Stone, along with vanilla walls and liquids. Native validation protects complex and modded tiles, modded walls, and saved objects such as chests, signs and tile entities. It also protects foreground tiles that support nearby objects. Liquid placement requires an open foreground cell. Leave the outermost row and column untouched on each edge. A batch can include at most 256 operations and 1,000,000 requested cells, counting overlapping operations separately. If a save fails validation, read the reported reason and any coordinates before changing the request or retrying.
+
+By default, the editor uses the tModLoader installation recorded for the workspace. Pass `{ tmlDir }` as the second argument to use a specific installation. A world generated with a mod requires its matching validated package. To supply the package explicitly, pass `{ artifact }` with the path to the matching `.tmod` file.
