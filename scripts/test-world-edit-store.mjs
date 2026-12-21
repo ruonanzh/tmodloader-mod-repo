@@ -98,3 +98,73 @@ test("a publication error restores both working files and the previous map", asy
   assert.equal(get("view/meta.json"), cache);
   await createViewCache(world);
 });
+
+test("editor saves accept only the matching manifest revision and world pair", async t => {
+  const { input, world, manifest, get } = await fixture(t);
+  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
+  manifest.hashes = {
+    wld: sha(join(world, "working/world.wld")),
+    twld: sha(join(world, "working/world.twld")),
+  };
+  writeFileSync(input.manifestPath, JSON.stringify(manifest));
+  const baseRevision = sha(input.manifestPath).slice(0, 32);
+  const request = { ...input, baseRevision, changeId: "edit-1" };
+  const unexpected = () => assert.fail("native save should not start");
+
+  await assert.rejects(saveWorldEdits({ ...request, baseRevision: "0".repeat(32) }, unexpected), /revision/i);
+  writePair(join(world, "working"), "player");
+  await assert.rejects(saveWorldEdits(request, unexpected), /changed/i);
+  assert.equal(get("working/world.wld"), "playerwld");
+
+  writePair(join(world, "working"), "old");
+  await assert.rejects(saveWorldEdits(request, () => { throw Error("reload failed"); }), /reload failed/);
+  assert.equal(JSON.parse(get("project.world.json")).lastEditorChangeId, undefined);
+  await saveWorldEdits(request, run);
+  assert.equal(JSON.parse(get("project.world.json")).lastEditorChangeId, "edit-1");
+  await saveWorldEdits({ manifestPath: input.manifestPath, changeId: "edit-1" }, unexpected);
+  await assert.rejects(saveWorldEdits({ ...request, changeId: "edit-2" }, unexpected), /revision/i);
+});
+
+test("the editor command accepts a spaced project path and validates the staged request", async t => {
+  const { input, world } = await fixture(t);
+  const { default: register } = await import("../.pi/extensions/world-edit.ts");
+  const { dirname } = await import("node:path");
+  const { existsSync, renameSync } = await import("node:fs");
+  const { sha } = await import("../.pi/lib/mod-artifacts.ts");
+  const project = dirname(world);
+  const projects = dirname(project);
+  const cwd = dirname(projects);
+  const relocated = join(projects, "My Build");
+  renameSync(project, relocated);
+  const staged = join(relocated, "world", "changes-good.json");
+  const args = "your_mods/My Build/world/project.world.json good";
+  let command;
+  register({ registerCommand: (_name, value) => { command = value; } });
+  const invoke = (argumentsText = args) => command.handler(argumentsText, { cwd });
+
+  await assert.rejects(invoke("your_mods/../world/project.world.json good"), /invalid world edit command/i);
+  await assert.rejects(invoke(), /invalid world edit request file/i);
+  const data = { version: 1, changeId: "wrong", baseRevision: "0".repeat(32), operations: input.operations };
+  writeFileSync(staged, JSON.stringify(data));
+  await assert.rejects(invoke(), /invalid world edit request/i);
+  data.changeId = "good";
+  writeFileSync(staged, JSON.stringify(data));
+  await assert.rejects(invoke(), /revision changed/i);
+  assert.deepEqual(JSON.parse(readFileSync(staged, "utf8")), data);
+
+  const manifestPath = join(relocated, "world", "project.world.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  writeFileSync(manifestPath, JSON.stringify({ ...manifest, hashes: {
+    wld: sha(join(relocated, "world", "working", "world.wld")),
+    twld: sha(join(relocated, "world", "working", "world.twld")),
+  } }));
+  data.baseRevision = sha(manifestPath).slice(0, 32);
+  writeFileSync(staged, JSON.stringify({ ...data, operations: [null] }));
+  await assert.rejects(invoke(), /invalid world edit request/i);
+  assert.ok(existsSync(staged));
+  writeFileSync(staged, JSON.stringify(data));
+  await assert.rejects(invoke(), /Missing tModLoader installation/i);
+  assert.equal(existsSync(staged), false);
+  assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).lastEditorChangeId, undefined);
+  assert.equal(readFileSync(join(relocated, "world", "working", "world.wld"), "utf8"), "oldwld");
+});

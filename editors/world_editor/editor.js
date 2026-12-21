@@ -85,7 +85,7 @@ const interactionCopy = {
 
 const {
   openView, fitWorld, fitScale, centerSpawn, centerTile, resize, pan, zoomAt, tileAt, mapPoint,
-  selectionBounds, chestMarker, chestAt, MAX_SCALE,
+  selectionBounds, chestMarker, chestAt, restoreView, MAX_SCALE,
 } = globalThis.WorldViewport;
 const { editLine, brushBounds, editsAllowReload } = globalThis.WorldEditGestures;
 const editCopy = {
@@ -98,7 +98,13 @@ const editCopy = {
     oversized: "This area is too large to edit at once.",
     empty: "This tile has no material on the selected layer.",
     unsupported: "This material is unavailable for painting.",
-    changed: "The world changed on disk. Refresh is available after undoing local changes.",
+    changed: "The world changed on disk. Refresh the map to continue.",
+    changedDirty: "The world changed on disk. Refreshing discards your unsaved edits.",
+    discard: "Refresh and discard draft",
+    save: "Save world",
+    saving: "Saving world…",
+    saved: "World saved.",
+    saveFailed: "Could not save the world.",
   },
   "zh-CN": {
     local: "\u8349\u7a3f\u4ec5\u4fdd\u7559\u5728\u5f53\u524d\u6807\u7b7e\u9875。",
@@ -109,7 +115,13 @@ const editCopy = {
     oversized: "\u6b64\u533a\u57df\u8fc7\u5927，\u65e0\u6cd5\u4e00\u6b21\u7f16\u8f91。",
     empty: "\u5f53\u524d\u56fe\u683c\u5728\u6240\u9009\u56fe\u5c42\u4e0a\u6ca1\u6709\u6750\u6599。",
     unsupported: "\u65e0\u6cd5\u4f7f\u7528\u6b64\u6750\u6599\u7ed8\u5236。",
-    changed: "\u78c1\u76d8\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u64a4\u9500\u672c\u5730\u4fee\u6539\u540e\u53ef\u4ee5\u5237\u65b0。",
+    changed: "\u78c1\u76d8\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u8bf7\u5237\u65b0\u5730\u56fe\u540e\u7ee7\u7eed。",
+    changedDirty: "\u78c1\u76d8\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u5237\u65b0\u4f1a\u4e22\u5f03\u672a\u4fdd\u5b58\u7684\u4fee\u6539。",
+    discard: "\u5237\u65b0\u5e76\u4e22\u5f03\u8349\u7a3f",
+    save: "\u4fdd\u5b58\u4e16\u754c",
+    saving: "\u6b63\u5728\u4fdd\u5b58\u4e16\u754c…",
+    saved: "\u4e16\u754c\u5df2\u4fdd\u5b58。",
+    saveFailed: "\u65e0\u6cd5\u4fdd\u5b58\u4e16\u754c。",
   },
   "zh-TW": {
     local: "\u8349\u7a3f\u50c5\u4fdd\u7559\u5728\u76ee\u524d\u7684\u5206\u9801。",
@@ -120,7 +132,13 @@ const editCopy = {
     oversized: "\u9019\u500b\u5340\u57df\u904e\u5927，\u7121\u6cd5\u4e00\u6b21\u7de8\u8f2f。",
     empty: "\u76ee\u524d\u5716\u683c\u5728\u6240\u9078\u5716\u5c64\u4e0a\u6c92\u6709\u6750\u6599。",
     unsupported: "\u7121\u6cd5\u4f7f\u7528\u9019\u9805\u6750\u6599\u7e6a\u88fd。",
-    changed: "\u78c1\u789f\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u5fa9\u539f\u672c\u6a5f\u4fee\u6539\u5f8c\u53ef\u4ee5\u91cd\u65b0\u6574\u7406。",
+    changed: "\u78c1\u789f\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u8acb\u91cd\u65b0\u6574\u7406\u5730\u5716\u5f8c\u7e7c\u7e8c。",
+    changedDirty: "\u78c1\u789f\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u91cd\u65b0\u6574\u7406\u6703\u6368\u68c4\u672a\u5132\u5b58\u7684\u8b8a\u66f4。",
+    discard: "\u91cd\u65b0\u6574\u7406\u4e26\u6368\u68c4\u8349\u7a3f",
+    save: "\u5132\u5b58\u4e16\u754c",
+    saving: "\u6b63\u5728\u5132\u5b58\u4e16\u754c…",
+    saved: "\u4e16\u754c\u5df2\u5132\u5b58。",
+    saveFailed: "\u7121\u6cd5\u5132\u5b58\u4e16\u754c。",
   },
 };
 const $ = (id) => document.getElementById(id);
@@ -153,6 +171,7 @@ let strings = { ...copy[language], ...interactionCopy[language] };
 let percent = percentFormatter();
 let initialized = false;
 let writable = false;
+let canApply = false;
 let worldPath = "";
 let status = { key: "loading" };
 let loader;
@@ -178,6 +197,24 @@ let diskChanged = false;
 let editNotice;
 let canUndo = false;
 let canRedo = false;
+let loading = false;
+let saving = false;
+let sending = false;
+let saveNotice;
+let draftRequest;
+let refreshView;
+
+const worldSave = globalThis.WorldSave.create({
+  sendMessage: (message) => window.parent.postMessage(message, "*"),
+  readManifest: () => read(undefined, undefined, AbortSignal.timeout(30000)),
+  onState(next) {
+    diskChanged = next.status === "stale";
+    if (diskChanged) saveNotice = undefined;
+    updateControls();
+    renderAgent();
+  },
+  onSaved: (file) => loadMap(file),
+});
 
 const palette = globalThis.TerrariaPalette.create({
   locale: "en-US",
@@ -292,6 +329,7 @@ function decodeMap(bytes, signal) {
         setState("decode", detail, true);
       } else {
         worker?.terminate();
+        settleDraft();
         decoder = undefined;
         dirty = true;
         editRequests.clear();
@@ -337,14 +375,16 @@ function validMap(map) {
     && map.pixels instanceof ArrayBuffer && map.pixels.byteLength === map.width * map.height * 4;
 }
 
-async function loadMap() {
+async function loadMap(savedFile) {
+  if (view) refreshView = { view, selection };
+  loading = true;
   loader?.abort();
   loader = new AbortController();
   const { signal } = loader;
   clearMap();
   setState("loading");
   try {
-    const file = await read(undefined, undefined, signal);
+    const file = savedFile ?? await read(undefined, undefined, signal);
     let manifest;
     try {
       if (file.encoding === "utf8") manifest = JSON.parse(file.data);
@@ -358,6 +398,8 @@ async function loadMap() {
     setState("decoding");
     const map = await decodeMap(bytes, signal);
     if (!validMap(map)) throw codedError("DECODE_FAILED");
+    const current = await read(undefined, undefined, signal);
+    if (current.revision !== file.revision) throw codedError("WORLD_CHANGED");
     if (manifest.width !== map.width || manifest.height !== map.height ||
         String(manifest.seed) !== map.seed) throw codedError("VIEW_CACHE_INVALID");
     artwork = document.createElement("canvas");
@@ -370,27 +412,47 @@ async function loadMap() {
     const { width, height } = canvas.getBoundingClientRect();
     const name = (typeof map.name === "string" && map.name.trim()) || (typeof manifest.name === "string" && manifest.name.trim());
     view = openView({ width: map.width, height: map.height, spawn: map.spawn, name }, Math.max(1, width), Math.max(1, height));
+    if (refreshView) {
+      view = restoreView(view, refreshView.view);
+      const previous = refreshView.selection;
+      if (previous && previous.x + previous.width <= map.width && previous.y + previous.height <= map.height) {
+        selection = previous;
+      }
+      refreshView = undefined;
+    }
+    if (!worldSave.load(file)) throw codedError("WORLD_CHANGED");
     canvas.setAttribute("data-ready", "");
+    renderAgent();
+    worldSave.start();
     setState(null);
-    update();
+    return true;
   } catch (error) {
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     loader.abort();
+    if (error.code === "WORLD_CHANGED") diskChanged = true;
     const key = {
       MANIFEST_INVALID: "manifest", TOO_LARGE: "large", DECODE_FAILED: "decode",
       VIEW_CACHE_MISSING: "cacheMissing", VIEW_CACHE_INVALID: "cacheInvalid",
     }[error.code] ?? "read";
     const detail = key === "decode" ? error.message.slice(0, 240) : "";
     setState(key, detail, true);
+    return false;
+  } finally {
+    if (loader.signal === signal) {
+      loading = false;
+      update();
+      renderAgent();
+    }
   }
 }
 
 window.addEventListener("message", ({ data, source }) => {
   if (source !== window.parent || !data || typeof data !== "object") return;
-  if (agent.receive(data)) return;
+  if (agent.receive(data) || worldSave.receive(data)) return;
   switch (data.type) {
     case "editor:init":
       writable = data.writable === true;
+      canApply = data.canApply === true;
       worldPath = typeof data.file?.path === "string" ? data.file.path : "";
       applyPreferences(data);
       if (initialized) break;
@@ -405,12 +467,7 @@ window.addEventListener("message", ({ data, source }) => {
       applyPreferences(data);
       break;
     case "editor:fileChanged":
-      if (initialized && editsAreClean()) void loadMap();
-      else if (initialized) {
-        diskChanged = true;
-        updateControls();
-        renderAgent();
-      }
+      if (initialized) void worldSave.check();
       break;
     case "editor:fileContent":
       if (typeof data.data === "string" && typeof data.encoding === "string") reads.get(data.requestId)?.(data);
@@ -427,7 +484,6 @@ function clearMap() {
   stroke = undefined;
   picker = undefined;
   dirty = false;
-  diskChanged = false;
   editNotice = undefined;
   canUndo = canRedo = false;
   artwork = undefined;
@@ -589,8 +645,8 @@ function renderAgent() {
   const summary = $("selection-summary");
   summary.textContent = selection ? boundsLabel(selection) : "";
   const pending = agentState.status === "pending";
-  agentDraft.disabled = !writable;
-  $("send-to-agent").disabled = !selection || !writable || pending || diskChanged || !editsAreClean() || !agentDraft.value.trim();
+  agentDraft.disabled = !writable || sending;
+  $("send-to-agent").disabled = !canSend();
   const message = $("agent-status");
   const error = agentState.status === "error";
   const notice = !writable ? strings.unavailable : pending ? strings.sending : error ? strings[agentState.code] ?? strings.sendFailed
@@ -639,9 +695,26 @@ function updateControls() {
   buttons.zoomOut.disabled = !view || view.scale <= fitScale(view);
   buttons.spawn.disabled = buttons.fit.disabled = !view;
   palette.setEnabled(Boolean(view));
-  palette.setHistory(!stroke && canUndo, !stroke && canRedo);
-  buttons.reload.disabled = !initialized || !editsAreClean();
-  const notices = [editNotice, diskChanged ? "changed" : undefined, dirty ? "local" : undefined];
+  palette.setHistory(!saving && !sending && !stroke && canUndo, !saving && !sending && !stroke && canRedo);
+  buttons.reload.disabled = !initialized || loading || saving || sending || (!diskChanged && !editsAreClean());
+  const localized = editCopy[language];
+  const reloadLabel = diskChanged && dirty ? localized.discard : strings.reload;
+  buttons.reload.title = reloadLabel;
+  buttons.reload.setAttribute("aria-label", reloadLabel);
+  const save = $("save-world");
+  save.textContent = localized.save;
+  save.disabled = sending || !canSave();
+  const saveStatus = $("save-status");
+  saveStatus.textContent = saving ? localized.saving : localized[saveNotice] ?? "";
+  saveStatus.hidden = !saveStatus.textContent;
+  saveStatus.toggleAttribute("data-error", saveNotice === "saveFailed");
+  const external = $("external-change");
+  external.textContent = diskChanged ? localized[dirty ? "changedDirty" : "changed"] : "";
+  external.hidden = !diskChanged;
+  $("refresh-external").textContent = reloadLabel;
+  $("refresh-external").hidden = !diskChanged;
+  $("refresh-external").disabled = buttons.reload.disabled;
+  const notices = [editNotice, dirty ? "local" : undefined];
   const editStatus = $("edit-status");
   editStatus.textContent = notices.filter(Boolean).map((key) => editCopy[language][key]).join(" ");
   editStatus.title = editStatus.textContent;
@@ -725,6 +798,7 @@ function measure() {
 
 new ResizeObserver(measure).observe(canvas);
 window.addEventListener("resize", measure);
+window.addEventListener("pagehide", () => worldSave.stop());
 window.addEventListener("beforeunload", (event) => {
   if (editsAreClean()) return;
   event.preventDefault();
@@ -745,8 +819,15 @@ buttons.zoomIn.addEventListener("click", () => zoomCenter(ZOOM_STEP));
 buttons.zoomOut.addEventListener("click", () => zoomCenter(1 / ZOOM_STEP));
 buttons.spawn.addEventListener("click", () => adjust(centerSpawn));
 buttons.fit.addEventListener("click", () => adjust(fitWorld));
-buttons.reload.addEventListener("click", () => {
-  if (editsAreClean()) void loadMap();
+function refreshMap() {
+  if (buttons.reload.disabled) return;
+  saveNotice = undefined;
+  void loadMap();
+}
+buttons.reload.addEventListener("click", refreshMap);
+$("refresh-external").addEventListener("click", refreshMap);
+$("save-world").addEventListener("click", () => {
+  if (!sending) void saveWorld();
 });
 
 function setMode(next) {
@@ -805,10 +886,15 @@ function editErrorNotice(error) {
 }
 
 function receiveEdit(data) {
+  if (draftRequest?.id === data.id) {
+    settleDraft(data.operations);
+    return;
+  }
   if (!editRequests.delete(data.id) || !artwork) return;
   if (typeof data.error === "string") editNotice = editErrorNotice(data.error);
   const drawing = artwork.getContext("2d");
   const patches = data.patches ?? (data.patch ? [data.patch] : []);
+  if (patches.length) saveNotice = undefined;
   for (const patch of patches) {
     const { x, y, width, height, pixels } = patch;
     drawing.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), x, y);
@@ -830,7 +916,7 @@ function receiveEdit(data) {
 }
 
 function changeHistory(action) {
-  if (!view || !decoder || stroke || (action === "undo" ? !canUndo : !canRedo)) return;
+  if (saving || sending || !view || !decoder || stroke || (action === "undo" ? !canUndo : !canRedo)) return;
   editNotice = undefined;
   postEdit(action);
   updateControls();
@@ -888,9 +974,67 @@ agentDraft.addEventListener("input", () => {
   if (agentState.status === "sent" || agentState.status === "error") agentState = { status: "idle" };
   renderAgent();
 });
-function sendToAgent() {
-  if (!writable || !selection || diskChanged || !editsAreClean() || !agentDraft.value.trim()) return;
-  agent.send({ draft: agentDraft.value, selection, worldPath });
+function canSave() {
+  return writable && canApply && view && decoder && dirty && !diskChanged && !saving && !loading && !stroke && !selecting && !editRequests.size;
+}
+
+function settleDraft(operations) {
+  if (!draftRequest) return;
+  clearTimeout(draftRequest.timer);
+  const { resolve } = draftRequest;
+  draftRequest = undefined;
+  resolve(operations);
+}
+
+async function saveWorld() {
+  if (!canSave()) return false;
+  saving = true;
+  saveNotice = undefined;
+  updateControls();
+  renderAgent();
+  try {
+    const operations = await new Promise((resolve) => {
+      const id = ++requestSequence;
+      draftRequest = { id, resolve, timer: setTimeout(settleDraft, 30000) };
+      decoder.postMessage({ type: "edit", id, action: "draft" });
+    });
+    if (!operations?.length || diskChanged || !await worldSave.save(operations)) {
+      if (!diskChanged) saveNotice = "saveFailed";
+      return false;
+    }
+    saveNotice = "saved";
+    return true;
+  } catch {
+    settleDraft();
+    if (!diskChanged) saveNotice = "saveFailed";
+    return false;
+  } finally {
+    saving = false;
+    updateControls();
+    renderAgent();
+  }
+}
+
+function canSend() {
+  return writable && Boolean(selection) && !sending && !saving && !loading && !diskChanged
+    && !stroke && !selecting && !editRequests.size && (!dirty || canSave())
+    && agentState.status !== "pending" && Boolean(agentDraft.value?.trim());
+}
+
+async function sendToAgent() {
+  if (!canSend()) return;
+  const payload = { draft: agentDraft.value, selection, worldPath };
+  sending = true;
+  updateControls();
+  renderAgent();
+  try {
+    if (dirty && !await saveWorld()) return;
+    if (await worldSave.guard() && !diskChanged) agent.send(payload);
+  } finally {
+    sending = false;
+    updateControls();
+    renderAgent();
+  }
 }
 $("send-to-agent").addEventListener("click", sendToAgent);
 agentDraft.addEventListener("keydown", (event) => {
@@ -922,7 +1066,7 @@ canvas.addEventListener("wheel", (event) => {
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (!view || event.button !== 0 || (!decoder && !["pan", "select"].includes(mode))) return;
+  if (!view || saving || sending || event.button !== 0 || (!decoder && !["pan", "select"].includes(mode))) return;
   const point = pointerPoint(event);
   if (mode === "brush" || mode === "eraser") {
     if (stroke) return;

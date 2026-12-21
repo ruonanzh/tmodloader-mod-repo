@@ -11,6 +11,7 @@
       <div class="world">
         <h1 id="world-name" dir="auto">World map</h1>
         <span id="dimensions"></span>
+        <button type="button" id="save-world" class="action" disabled>Save world</button>
       </div>
       <div id="toolbar" class="toolbar" role="group" aria-label="Map controls">
         <div class="zoom-controls" role="group" id="zoom-controls" aria-label="Zoom">
@@ -116,6 +117,11 @@
       </section>
     </aside>
 
+    <div id="save-feedback">
+      <output id="save-status" aria-live="polite" hidden></output>
+      <output id="external-change" aria-live="polite" hidden></output>
+      <button type="button" id="refresh-external" class="action" hidden>Refresh map</button>
+    </div>
     <footer class="footer">
       <div class="tile-status">
         <span id="coordinates" title="Tile coordinates">X — &nbsp; Y —</span>
@@ -137,6 +143,7 @@
     <script src="materials.js"></script>
     <script src="palette.js"></script>
     <script src="edit-gestures.js"></script>
+    <script src="save.js"></script>
     <script src="editor.js"></script>
   </body>
 </html>

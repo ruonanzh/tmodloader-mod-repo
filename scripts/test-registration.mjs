@@ -82,16 +82,19 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
   ]);
 });
 
-test("the world viewer can send selections but exposes no save or apply command", () => {
+test("the world editor uses a registered project apply command and local scripts", async () => {
   const directory = join("editors", "world_editor");
   const registration = JSON.parse(
     readFileSync(join(directory, ".editor.tool.json"), "utf8"),
   );
   assert.equal(registration.apiVersion, 1);
   assert.equal(registration.id, "world_editor");
-  // The host requires edit mode for editor:sendPrompt, even for a read-only map.
   assert.equal(registration.mode, "edit");
-  assert.equal(registration.applyCommand, undefined);
+  const { default: register } = await import("../.pi/extensions/world-edit.ts");
+  const commands = new Map();
+  register({ registerCommand: (name, command) => commands.set(name, command) });
+  assert.equal(registration.applyCommand, "apply-world-edit");
+  assert.equal(typeof commands.get(registration.applyCommand)?.handler, "function");
   assert.equal(registration.readScope, "mod");
   assert.deepEqual(registration.match, ["your_mods/*/world/project.world.json"]);
 
@@ -109,7 +112,7 @@ test("the world viewer can send selections but exposes no save or apply command"
     assert.ok(existsSync(join(directory, source)), source);
     assert.doesNotMatch(
       readFileSync(join(directory, source), "utf8"),
-      /editor:(?:save|apply|pickImage)\b/,
+      /editor:pickImage\b/,
       source,
     );
   }
@@ -203,6 +206,7 @@ test("registered tools expose English discovery hints and name their own workflo
   )) {
     const { default: register } = await import("../.pi/extensions/" + file);
     register({
+      registerCommand() {},
       registerTool(tool) {
         if (!tool.promptSnippet?.trim())
           issues.push(tool.name + " missing snippet");

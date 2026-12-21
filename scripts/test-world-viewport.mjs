@@ -5,7 +5,7 @@ import { createContext, runInContext } from "node:vm";
 import "../editors/world_editor/viewport.js";
 
 const {
-  openView, fitWorld, centerSpawn, centerTile, resize, pan, zoomAt, tileAt, mapPoint,
+  openView, fitWorld, centerSpawn, centerTile, resize, restoreView, pan, zoomAt, tileAt, mapPoint,
   selectionBounds, chestMarker, chestAt,
 } = globalThis.WorldViewport;
 const world = { width: 4200, height: 1200, spawn: { x: 2000, y: 340 } };
@@ -63,6 +63,15 @@ test("resize clamps a custom zoom to the new fit limit", () => {
   const large = resize(small, 1280, 880);
   assert.equal(large.scale, fitWorld(large).scale);
   near(small.centerX, large.centerX);
+});
+
+test("refresh retains a fractional view center and zoom or restores fit at the current dimensions", () => {
+  const original = openView(world, 320, 550);
+  const moved = pan(zoomAt(original, 160, 275, 1.41), 17, -32);
+  const updated = openView({ ...world, spawn: { x: 12, y: 12 } }, 640, 480);
+  const restored = restoreView(updated, moved);
+  assert.deepEqual([restored.centerX, restored.centerY, restored.scale], [moved.centerX, moved.centerY, moved.scale]);
+  assert.deepEqual(restoreView(updated, fitWorld(original)), fitWorld(updated));
 });
 
 test("edge tiles use half-open bounds and spawn at a corner is still centered", () => {
@@ -150,8 +159,21 @@ function editorContext() {
       addEventListener() {},
       createElement: element,
     },
-    window: { addEventListener() {} },
-    WorldAgent: { create: () => ({}) },
+    window: {
+      parent: {},
+      events: new Map(),
+      addEventListener(type, callback) { this.events.set(type, callback); },
+    },
+    WorldSave: { create: (options) => {
+      context.saveOptions = options;
+      return {
+        save: (operations) => context.saveOperations(operations),
+        guard: async () => true,
+        receive: () => false,
+        check: () => context.saveOptions.onState({ status: "stale", code: "WORLD_CHANGED" }),
+      };
+    } },
+    WorldAgent: { create: () => ({ receive: () => false, send: (message) => context.sendInstruction(message) }) },
     TerrariaPalette: { create: ({ onChange }) => {
       context.paletteChanged = onChange;
       return {
@@ -162,6 +184,7 @@ function editorContext() {
     } },
     ResizeObserver: class { observe() {} },
     requestAnimationFrame: () => 1,
+    setTimeout, clearTimeout,
   });
   runInContext(editorSource("viewport.js"), context);
   runInContext(editorSource("edit-gestures.js"), context);
@@ -250,7 +273,7 @@ test("rejected operations keep an earlier draft guarded", () => {
     assert.equal(editStatus.textContent, message + " Draft changes in this tab.");
   }
   runInContext("diskChanged = true; updateControls()", context);
-  assert.match(elements.get("edit-status").textContent, /world changed on disk.*Draft changes in this tab/);
+  assert.match(elements.get("external-change").textContent, /world changed on disk.*discards your unsaved edits/);
   runInContext(`
     editRequests.add(3);
     receiveEdit({ id: 3, canUndo: false, canRedo: true, dirty: false });
@@ -317,4 +340,85 @@ test("brush footprint reflects the current clipped size and zoom and hides on le
   assert.equal(footprint.hidden, false);
   runInContext('setMode("picker")', context);
   assert.equal(footprint.hidden, true);
+});
+
+test("a file change on a clean map prompts without loading, and refresh is offered for a dirty map", () => {
+  const { context, elements } = editorContext();
+  runInContext(`
+    initialized = true;
+    loadMap = () => { throw new Error("Unexpected automatic reload"); };
+    window.events.get("message")({ source: window.parent, data: { type: "editor:fileChanged" } });
+  `, context);
+  assert.equal(elements.get("external-change").hidden, false);
+  runInContext("dirty = true; updateControls()", context);
+  assert.equal(elements.get("reload").disabled, false);
+  assert.equal(elements.get("save-world").disabled, true);
+  assert.equal(runInContext("dirty", context), true);
+  let loads = 0;
+  context.refresh = () => { loads++; };
+  runInContext("loadMap = refresh", context);
+  elements.get("refresh-external").events.get("click")();
+  assert.equal(loads, 1);
+});
+
+test("a selection send waits for the worker draft and save, deduplicates clicks, and respects failures", async () => {
+  const { context, elements } = editorContext();
+  const posted = [];
+  const sent = [];
+  context.capture = (message) => posted.push(message);
+  context.sendInstruction = (message) => sent.push(message);
+  let success = false;
+  let saves = 0;
+  context.saveOperations = async (operations) => {
+    assert.equal(operations.length, 1);
+    saves++;
+    return success;
+  };
+  runInContext(`
+    writable = canApply = initialized = dirty = true;
+    worldPath = "world.json";
+    selection = { x: 10, y: 12, width: 3, height: 4 };
+    view = openView({ width: 100, height: 100, spawn: { x: 20, y: 20 } }, 320, 550);
+    decoder = { postMessage: capture };
+    agentDraft.value = "Inspect this area";
+    renderAgent();
+  `, context);
+  assert.equal(elements.get("send-to-agent").disabled, false);
+  for (const expected of [0, 1]) {
+    success = expected === 1;
+    const sending = runInContext("sendToAgent()", context);
+    await runInContext("sendToAgent()", context);
+    assert.equal(posted.length, expected + 1);
+    assert.equal(posted.at(-1).action, "draft");
+    assert.equal(sent.length, 0);
+    context.reply = { id: posted.at(-1).id, operations: [{ layer: "tile" }] };
+    runInContext("receiveEdit(reply)", context);
+    await sending;
+    assert.equal(sent.length, expected);
+  }
+  assert.equal(saves, 2);
+  assert.equal(sent[0].draft, "Inspect this area");
+});
+
+test("a new accepted edit or an external change clears the previous save status", () => {
+  const { context, elements } = editorContext();
+  runInContext(`
+    artwork = { getContext: () => ({ putImageData() {} }) };
+    globalThis.ImageData = class {};
+    saveNotice = "saved";
+    updateControls();
+  `, context);
+  assert.equal(elements.get("save-status").textContent, "World saved.");
+  runInContext(`
+    editRequests.add(1);
+    receiveEdit({ id: 1, dirty: true, patch: { x: 2, y: 2, width: 1, height: 1, pixels: new ArrayBuffer(4) } });
+  `, context);
+  assert.equal(elements.get("save-status").hidden, true);
+  runInContext(`
+    saveNotice = "saveFailed";
+    updateControls();
+    void worldSave.check();
+  `, context);
+  assert.equal(elements.get("save-status").hidden, true);
+  assert.equal(elements.get("external-change").hidden, false);
 });

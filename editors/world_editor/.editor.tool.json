@@ -6,5 +6,6 @@
   "entry": "index.html",
   "mode": "edit",
   "readScope": "mod",
+  "applyCommand": "apply-world-edit",
   "description": "Inspect the map and send selected tile coordinates to the agent."
 }

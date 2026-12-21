@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
@@ -19,13 +20,15 @@ export function readEditProject(manifestPath) {
   const world = join(root, "world");
   assert.equal(file, join(world, "project.world.json"), "Expected a world project manifest");
   assert.ok(requirePlain(world)?.isDirectory() && requirePlain(file)?.isFile(), "Missing world project");
-  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  const content = readFileSync(file);
+  const manifest = JSON.parse(content.toString("utf8"));
+  const revision = createHash("sha256").update(content).digest("hex");
   assert.equal(manifest.version, 1, "Unsupported world manifest");
   assert.deepEqual(manifest.working, { wld: "working/world.wld", twld: "working/world.twld" }, "Unexpected working paths");
   const working = join(world, "working");
   assert.ok(requirePlain(working)?.isDirectory(), "Missing working directory");
   for (const ext of pair) assert.ok(requirePlain(join(working, "world." + ext))?.isFile(), "Missing working ." + ext);
-  return { manifest, working, world, root, workspace, file };
+  return { manifest, working, world, root, workspace, file, revision };
 }
 
 async function dependency({ manifest, root }, artifact) {
@@ -43,16 +46,26 @@ async function dependency({ manifest, root }, artifact) {
 
 export async function saveWorldEdits(input, run) {
   const context = readEditProject(input.manifestPath);
-  const { manifest, working, world, workspace, file } = context;
-  const tmlDir = input.tmlDir ?? readPaths(workspace).tmlDir;
-  assert.ok(tmlDir, "Missing tModLoader installation");
+  const { manifest, working, world, workspace, file, revision } = context;
   const stage = join(world, ".world-edit");
   // Exclusive for the entire native load/save. Never reuse a previous interrupted save.
   mkdirSync(stage);
   let cleanup = true;
   try {
+    assert.equal(sha(file), revision, "Manifest changed before save");
     const before = pairHashes(working);
-    const revision = sha(file);
+    if (input.changeId !== undefined) {
+      if (manifest.lastEditorChangeId === input.changeId) {
+        assert.deepEqual(before, manifest.workingHashes, "World changed after save");
+        input.onAccepted?.();
+        return;
+      }
+      assert.equal(input.baseRevision, revision.slice(0, 32), "World manifest revision changed");
+      assert.deepEqual(before, manifest.workingHashes ?? manifest.hashes, "World changed since the manifest was saved");
+      input.onAccepted?.();
+    }
+    const tmlDir = input.tmlDir ?? readPaths(workspace).tmlDir;
+    assert.ok(tmlDir, "Missing tModLoader installation");
     const target = await dependency(context, input.artifact);
     const native = join(stage, "native");
     mkdirSync(native);
@@ -73,6 +86,8 @@ export async function saveWorldEdits(input, run) {
     const preview = requirePlain(join(next, "world.wld")).size <= maxWorldBytes;
     if (preview) await createViewCache(stage);
     const metadata = { ...manifest, workingHashes: hashes };
+    if (input.changeId === undefined) delete metadata.lastEditorChangeId;
+    else metadata.lastEditorChangeId = input.changeId;
     writeFileSync(join(stage, basename(file)), JSON.stringify(metadata, null, 2) + "\n");
     assert.equal(sha(file), revision, "Manifest changed during save");
     assert.deepEqual(pairHashes(working), before, "World changed during save");

@@ -46,6 +46,12 @@
     return { ...next, scale: Math.max(next.scale, fitScale(next)) };
   }
 
+  function restoreView(view, previous) {
+    if (previous.fitted) return fitWorld(view);
+    const scale = clamp(previous.scale, fitScale(view), MAX_SCALE);
+    return center({ ...view, scale, fitted: false }, previous.centerX, previous.centerY);
+  }
+
   function pan(view, dx, dy) {
     if (!dx && !dy) return view;
     return center({ ...view, fitted: false }, view.centerX - dx / view.scale, view.centerY - dy / view.scale);
@@ -113,7 +119,7 @@
   }
 
   globalThis.WorldViewport = {
-    openView, centerSpawn, centerTile, fitWorld, fitScale, resize, pan, zoomAt, mapPoint, tileAt,
+    openView, centerSpawn, centerTile, fitWorld, fitScale, resize, restoreView, pan, zoomAt, mapPoint, tileAt,
     selectionBounds, chestMarker, chestAt, MAX_SCALE,
   };
 })();

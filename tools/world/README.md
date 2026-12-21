@@ -140,11 +140,13 @@ Inspection leaves both save pairs intact. Use a matching runtime capture to veri
 
 ## Edit a selected world
 
-### Preview edits in the map editor
+### Edit and save in the map editor
 
 Use **Brush** to paint a stroke, **Fill area** to drag a rectangle or fill the current selection, and **Eraser** to clear the active layer. Choose a block, wall, or liquid layer in the tool panel. Search the material swatches by English or Chinese name, internal key, or exact numeric ID. **Pick material** samples the active layer and switches to Brush. With the map focused, press Ctrl or Command + Z to undo, and Ctrl or Command + Shift + Z or Y to redo. Use the arrow keys to pan, + and − to zoom, Home to center on spawn, F to fit the map, and Esc to clear a selection.
 
-Refresh and Send to Agent are disabled while the preview has pending edits. Close the editor tab to discard the draft, or undo the edits to return to a clean preview. For persistent world edits, use the script API below.
+In a writable editor, choose **Save** to apply the preview to the working world. Wait for the native save and map reload to finish. The editor stages the operations in `world/changes-<changeId>.json` and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
+
+If the preview has pending edits, **Send to Agent** saves the world before sending the message. If the world changes on disk, the editor keeps the current preview visible and blocks Save and Send to Agent. Use the reload action to discard the preview and open the current world. You can also undo the preview edits or close the editor tab to discard them.
 
 The swatch catalog combines the checked-in game tables with TEdit Web renderer colors. The worker supplies the editable IDs for the loaded world. Rebuild the catalog from the repository root with `node scripts/build-world-materials.mjs` and check it with `node scripts/build-world-materials.mjs --check`.
 
