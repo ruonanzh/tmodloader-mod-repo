@@ -7,7 +7,16 @@ description: Choose a Terraria pixel art workflow for a texture specification, r
 
 Read [mod-creator](../mod-creator/SKILL.md) first.
 
-Use existing game art to implement and test gameplay by default. Create new art only when the player explicitly requests it.
+Use existing game art by default. For new content, consider
+recoloring a suitable vanilla texture to give it a distinct
+appearance during playtesting.
+
+Use `process_2d_asset` with `action=recolor`.
+Preserve the original dimensions, transparency and frame layout.
+For animated sprites, apply a consistent palette across all frames.
+
+Use AI image generation only when the player explicitly requests it.
+
 For a specification question, give the resource key, pixel dimensions and a matching original sample. Stop without creating a project.
 
 ## Choose a route

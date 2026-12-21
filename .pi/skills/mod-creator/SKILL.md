@@ -10,7 +10,17 @@ description: "Use to investigate tModLoader mechanics, write C# gameplay mods or
 Before proposing a lower stack limit, read the [save precautions](../../../docs/tml.md#lowering-a-stack-limit).
 Warn the player about first-load loss and include backups and advance splitting in the proposal.
 
-Use existing game art to test gameplay by default. Create new art only when the player explicitly requests it. Keep game assets out of distributed examples.
+Use existing game art by default.
+For new content such as items, NPCs, bosses, projectiles and tiles,
+consider recoloring a suitable vanilla texture with `process_2d_asset`
+so the player can distinguish it from the original during playtesting.
+
+Keep the original appearance when changing existing gameplay
+unless the player requests a visual change.
+
+Use AI image generation only when the player explicitly requests it.
+Keep game assets out of distributed examples.
+
 For texture specifications, recoloring, new artwork or frame checks, follow [Terraria pixel art](../2d-art/SKILL.md).
 For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you reuse game art.
 
