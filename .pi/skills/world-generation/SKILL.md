@@ -122,4 +122,4 @@ Generate a fresh isolated world with the target mod and inspect the expected pla
 Record the seed and placement coordinates or log the reason a pass skipped its feature.
 Repeat with the same seed and mod set to verify the result. Try another seed and the affected world sizes or seed variants to check bounds and failed placement paths.
 For a Hardmode change, trigger the conversion in an isolated existing world and check that the change survives save and reload.
-The [headless world runner](../../../tools/headless-test/README.md) exercises loader startup and the probe's own save and reload. Check the mod's terrain separately.
+The [headless world runner](../../../tools/headless-test/README.md) exercises loader startup and the probe's own save and reload. Use `world --control` to compare generated worlds with the same seed. Read the world snapshots and check the requested changes and unaffected areas.

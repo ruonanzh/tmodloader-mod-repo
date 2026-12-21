@@ -118,6 +118,7 @@ The test calls hooks before a world opens and passes data through an in-memory t
 
 In an isolated world, trigger the event and check the desired effect, an unmet condition and the end or reset behavior.
 Save and reopen that world to check the mod's data. Open another world without the milestone to check that its progress starts at the expected default.
+Compare the fresh and reloaded world snapshots. Check custom mod state separately.
 The [headless world runner](../../../tools/headless-test/README.md) verifies its own persistence probe. Add a direct check of the mod's state in the loaded world.
 For multiplayer, confirm current clients and a player joining after the transition receive the same state and that the trigger applies once.
 Report which checks used a loaded world or connected clients.

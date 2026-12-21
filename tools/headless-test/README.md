@@ -13,6 +13,27 @@ The second command creates a small world with LabTick. It checks the update coun
 
 The runner prints the temporary directory for each run. Check `status.json` for launch arguments, process IDs and exit status. Check `packages.json` for loaded packages and hashes. Read the observations in `save/observed.json` or `save/result*.json`. The runner preserves failed runs. Remove the directory only after the process exits. Validate again if the source, version or hash changes. The runner leaves the mod and probes out of the player installation.
 
+## Inspect generated worlds
+
+Use `world` to inspect the new test world and its saved copy. Add `--control` to generate another world with the same seed without the target mod.
+
+```sh
+node tools/headless-test/run.ts your_mods/clay_recipe world --control
+```
+
+Open the `worlds.json` path printed after the run. The observer reads the isolated world on the first observation, before the runner starts simulated play. It never opens a player world. The runner saves only its disposable copies.
+
+- `target` and `artifactHash` identify the validated package.
+- `snapshots.control` is the optional baseline. `fresh` is a separate generation with the target enabled. `cold` reloads the saved **fresh** world with the target still enabled.
+- Each snapshot includes the seed, width, height, game mode, spawn coordinates and layer boundaries in tiles. Y increases downward. `flags` includes Hardmode, world evil and selected boss defeats.
+- `tiles` counts occupied foreground cells by tile key, including actuated cells. Equal counts do not establish equal positions.
+- `chests` lists top-left coordinates, tile type, key, style, frame, depth relative to the surface, capacity, free slots and occupied items. Each item records its zero-based slot, type, key, stack and prefix. Other mod-specific item data is outside this report.
+- `differences.generation` compares control to fresh when requested. `differences.reload` compares fresh to cold. Tile counts are signed deltas. Changed flags show both values. Chests match by coordinates. For changed chests, read the listed slots in both snapshots. Metadata-only changes have an empty slot list.
+
+For example, to inspect underground gold chests, filter `chests` by `type === 21 && style === 1 && belowSurface`. Compare each original slot and new stack. Check full chests and unaffected styles separately.
+
+A successful run confirms that the observer completed. Verify the expected values yourself. World updates or a mod's random choices can also produce differences. Check custom persistence and exact terrain placement separately.
+
 ## Check other recipes
 
 List every expected recipe in registration order in `.preview/recipes.json` inside the bound project. Use the internal mod name and item IDs from the current tModLoader build. This example matches the sample project.

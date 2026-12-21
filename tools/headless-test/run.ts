@@ -1,4 +1,9 @@
 import { checkEffect, effectPlan, loaded, stageEffects } from "./effect.ts";
+import {
+  checkSnapshot,
+  compareWorlds,
+  type Snapshot,
+} from "./world-snapshot.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -32,7 +37,10 @@ const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const sha = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 type Mode =
-  "recipe" | "world" | { dir: string; files: string[]; control: boolean };
+  | "recipe"
+  | "world"
+  | "world-control"
+  | { dir: string; files: string[]; control: boolean };
 
 export function checkRecipe(
   r: any,
@@ -315,15 +323,19 @@ async function trial(
   });
   assert.equal(build.version, version);
   let previous: string | undefined;
+  const snapshots: Record<string, Snapshot> = {};
   const runs = effect
     ? effect.files.flatMap((file) =>
         (effect.control ? ["control", "modified"] : ["modified"]).map(
           (phase) => ({ file, phase }),
         ),
       )
-    : (mode === "recipe" ? ["control", "recipe"] : ["fresh", "cold"]).map(
-        (phase) => ({ file: "", phase }),
-      );
+    : (mode === "recipe"
+        ? ["control", "recipe"]
+        : mode === "world-control"
+          ? ["control", "fresh", "cold"]
+          : ["fresh", "cold"]
+      ).map((phase) => ({ file: "", phase }));
   const tests = [];
   for (const { file, phase } of runs) {
     const run = randomUUID(),
@@ -372,7 +384,18 @@ async function trial(
         assert.equal(receipt.mods, ctx.mods);
         checkRecipe(receipt, { run, name: current, count });
       }
-    } else previous = await world(ctx, run, name, previous);
+    } else {
+      const worlds = await world(
+        ctx,
+        run,
+        current,
+        phase === "cold" ? previous : undefined,
+      );
+      if (phase === "fresh") previous = worlds;
+      const snapshot = json(join(ctx.save, "world.json"));
+      checkSnapshot(snapshot, run);
+      snapshots[phase] = snapshot;
+    }
     const log = readFileSync(
       join(ctx.cwd, "tModLoader-Logs", "server.log"),
       "utf8",
@@ -384,6 +407,21 @@ async function trial(
     ])
       assert.ok(log.includes(match), match);
     assert.equal(sha(artifact), artifactHash);
+  }
+  if (mode === "world" || mode === "world-control") {
+    const { control, fresh, cold } = snapshots;
+    const path = join(root, "worlds.json");
+    const report = {
+      target: name,
+      artifactHash,
+      snapshots,
+      differences: {
+        generation: control && compareWorlds(control, fresh),
+        reload: compareWorlds(fresh, cold),
+      },
+    };
+    writeFileSync(path, JSON.stringify(report, null, 2));
+    console.log("World snapshots:", path);
   }
   if (effect) {
     const ok = tests.every((t) => t.status === "PASS");
@@ -419,6 +457,12 @@ if (import.meta.main) {
           Number.isSafeInteger(Number(count)) &&
           Number(count) > 0)),
   );
+  if (mode === "world")
+    assert.ok(
+      process.argv.length === 4 ||
+        (process.argv.length === 5 && count === "--control"),
+      "Expected world [--control]",
+    );
   const { verified } = await import("../../.pi/lib/mod-artifacts.ts");
   const target = await verified(resolve(dir));
   assert.ok(target.ok && target.kind === "tml");
@@ -439,9 +483,11 @@ if (import.meta.main) {
           dir: resolve(dir),
           ...effectPlan(resolve(dir), process.argv.slice(4)),
         }
-      : custom
-        ? "recipe"
-        : mode;
+      : mode === "world" && count === "--control"
+        ? "world-control"
+        : custom
+          ? "recipe"
+          : mode;
   const ok = await exercise(target as Target, plan, expected, root);
   if (ok === false) process.exitCode = 1;
   else console.log("PASS", mode);

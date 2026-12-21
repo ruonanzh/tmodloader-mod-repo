@@ -42,6 +42,8 @@ namespace LabTick {
             string request=Path.Combine(root,"cmd"+Sequence+".txt");
             if(!File.Exists(request)) return;
             string cmd=File.ReadAllText(request).Trim();
+            if (Sequence == 0 && cmd == "observe")
+                File.WriteAllText(Path.Combine(root, "world.json"), JsonSerializer.Serialize(WorldSnapshot.Capture(id)));
             if (cmd=="start") {
                 if(Main.player.Any(p=>p!=null && p.active)) throw new Exception("player active");
                 if(!HeadlessLink.TryInstall())throw new Exception(HeadlessLink.LastError);
