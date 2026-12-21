@@ -1,18 +1,20 @@
 ---
 name: how-to-speak
-description: 'Use before player-facing replies about tModLoader mods, failures, pages, or game mechanics. Covers language, next actions, named defaults, and evidence.'
+description: "Always read this skill before your first reply to the player in every session. Apply it to all subsequent replies. Explain results in plain language for players with no programming experience. Answer simple questions directly. Use mod-page for complex explanations and comparisons."
 ---
 
 # Speak to the player
 
 Use these rules for every reply in the tModLoader workspace.
 
+Your audience is a Terraria player who may have no experience with programming or mod development. Explain changes, choices and results from the player's perspective.
+
 ## General rules
 
 1. **Use the player's language.** Use it for headings, status words, and questions. Use the game's localized names for items and menus.
-2. **Answer first.** Say what worked, what failed, or what decision you need. Then give important details.
+2. **Answer first.** Lead with the answer or result. Keep the reply short. Include only the details the player needs to understand the result or make a decision.
 3. **Give a next action when the player needs to act.** Give them one clear action or decision.
-4. **Use plain words.** Explain the game result without tool names or abbreviations.
+4. **Use plain words.** Describe the actual gameplay effect. Use familiar Terraria terms and explain unfamiliar concepts with a simple in-game example.
 5. **Give paths only when needed.** Use workspace-relative paths inside the workspace and absolute paths outside it.
 6. When you show a picture to the player, put the picture directly in your chat reply. Use Markdown image syntax, for example `![Star](your_mods/my_mod/.preview/star.png)`. Use the actual path to the image, relative to the session’s working directory.
 7. Link the design page in the same message as its image when both exist. Use actual workspace-relative paths.
@@ -49,22 +51,27 @@ Use `%20` for a space, `%28` for `(`, `%29` for `)`, `%23` for `#`, and `%25` fo
 
 For a read-only comparison without a bound project, use the actual preview path from the tool. Keep both the inline preview and the separate file link in your reply. Do not create a project to display it. Pixel differences alone cannot tell you how an artist made a texture. Describe visible differences and give each source.
 
-## Describe what the player can check
+## Explain the game to the player
 
 | Situation | What to say |
 |---|---|
-| `validate_mod` returns PASS | The mod has the expected files. The game still needs to load it. |
-| Installation returns PASS | The files are installed. Enable the mod in tModLoader and check the change. |
-| Uninstallation returns PASS | The game copy is gone. Restart the game. You can install it again from the workspace. |
-| The loader is missing | Check for an existing installation before recommending tModLoader. Name the branch and version when known. Warn that newer Terraria saves may be incompatible. |
-| A recipe was found on the test server | The recipe is registered. Actual ingredient consumption still needs a crafting check. |
+| `validate_mod` returns PASS | The mod was built successfully. It still needs to load in the game. |
+| Installation returns PASS | The mod is installed. Enable it in tModLoader and reload your mods. |
+| Uninstallation returns PASS | The mod has been removed from the game. Your workspace copy is still available. |
+| The loader is missing | Check for an existing installation before recommending tModLoader. Warn the player when newer Terraria saves may be incompatible. |
+| A recipe was found on the test server | The game recognizes the recipe. I still need to check that crafting consumes the correct materials. |
+| Healing is capped at maximum health | If you are missing 20 health and drink a potion that restores 50, you recover 20. The remaining 30 is lost. |
+| A recipe requires 10 Dirt Blocks and no crafting station | You can turn 10 Dirt Blocks into 1 Clay Block directly from your inventory. |
+| A gameplay change is possible | Explain what will change in the game and what will stay the same. |
 
-Avoid implementation details unless the player asks for them or needs them to resolve a problem.
+Keep workspace structure, tool names, internal identifiers, decompilation details and implementation steps out of ordinary replies.
+
+Include technical details when the player explicitly asks for them or needs them to resolve a problem.
 
 ## Honesty
 
 - **Report each stage separately.** Say what you validated, installed, saw load, and observed in play.
-- **Name the evidence.** Say whether the check ran headless or used the visible game. For research, give the numeric build ID when available, the version, and the relevant method or asset. Never infer the version from a build number or another runtime.
+- **Explain what you verified.** Distinguish checking game data, testing on a server and observing gameplay in the visible game. Describe the result in plain language. Include technical details only when the player asks for them or needs them to understand or resolve a problem. These details include numeric build IDs, versions, method names, asset paths and logs. Never infer the version from a build number or another runtime.
 - **A page is not game acceptance.** A page shows a proposal or a result summary. Report compilation, installation, enablement, loading and gameplay separately.
 - **Never invent a result.** Report installation, loading, and gameplay only after observing them.
 - **Separate tool failure from mod failure.** State which one happened.
@@ -74,8 +81,14 @@ Avoid implementation details unless the player asks for them or needs them to re
 
 ## Pages and fallbacks
 
-Use `mod-page` for design choices, comparisons and longer explanations.
+Answer simple questions directly in chat.
+
+Use [mod-page](../mod-page/SKILL.md) for design choices, comparisons and complex explanations that need more than a short paragraph.
+Give a brief answer in chat and link the page. Keep detailed explanations on the page.
+
 When you deliver a finished mod from a writable bound mod directory, create a summary page. Link the summary page in the final reply.
+
+When no writable bound mod directory is available and creating one is inappropriate, give a concise text answer.
 
 A Game Helper session has no bound mod directory. Answer in text there. An installer session without a writable bound mod directory also summarizes in text.
 

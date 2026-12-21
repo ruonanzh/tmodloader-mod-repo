@@ -1,9 +1,17 @@
 ---
 name: mod-creator
-description: "Use to investigate tModLoader mechanics, write C# gameplay mods or revise a bound project."
+description: "Always read this skill for every task in the tModLoader workspace, including answering questions, investigating game mechanics, creating mods and modifying existing mods. Follow setup-workspace before starting any work."
 ---
 
 # Make a mod
+
+## Before starting any task
+
+1. Follow [setup-workspace](../setup-workspace/SKILL.md) before starting any work, including answering questions and investigating game mechanics. Reuse successful checks only as allowed by setup-workspace.
+2. Read [how-to-speak](../how-to-speak/SKILL.md) before your first reply to the player. Follow it throughout the session.
+3. Read the [documentation index](../../../docs/INDEX.md) and consult all skills relevant to the player's request.
+
+Apply these steps to every task, including research-only questions.
 
 ## Start with the request
 
@@ -33,8 +41,8 @@ Keep game assets out of distributed examples.
 For texture specifications, recoloring, new artwork or frame checks, follow [Terraria pixel art](../2d-art/SKILL.md).
 For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you reuse game art.
 
-1. Read [the documentation index](../../../docs/INDEX.md) and open the entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
-2. For a research-only question, use the lookup steps below. Answer in the player's language and stop without creating a project. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
+1. Open the documentation entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
+2. For a research-only question, use the lookup steps below. Follow [Reply to the player](#reply-to-the-player) when you have the answer. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
 3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
@@ -122,7 +130,7 @@ node tools/headless-test/run.ts your_mods/clay_recipe world
 
 4. For other recipes, write expected records to `.preview/recipes.json` and use `recipes` instead of `recipe 7`. Match the current package hash. Update the expectation after a quantity change. For persistence, verify the specific saved effect in a fresh process. The world probe checks only its own checkpoint.
 5. If the probe fails, read the probe log. Fix the cause of the failure. If the mod changed, run `validate_mod` again. Repeat the failed probe. Check [documented discrepancies](../../../docs/traps.md) when the symptom matches.
-6. Report observed values and log paths. Identify checks that remain pending, including headless gameplay on unsupported platforms and visible input or layout. Recipe registration alone cannot prove ingredient consumption. Separate build, server and client evidence. Update the result page in a writable bound project.
+6. Record observed values and log paths. Identify checks that remain pending, including headless gameplay on unsupported platforms and visible input or layout. Recipe registration alone cannot prove ingredient consumption. Separate build, server and client evidence. Update the result page in a writable bound project.
 
 Trace each final texture for a new or changed item to the packaged file or the vanilla key in C#.
 Follow [2d-art](../2d-art/SKILL.md) for the matching checks and [how-to-speak](../how-to-speak/SKILL.md) for the final reply.
@@ -130,3 +138,15 @@ Follow [2d-art](../2d-art/SKILL.md) for the matching checks and [how-to-speak](.
 ## Install when requested
 
 After validation and testing, report the result. Leave the game copy unchanged unless the player explicitly requested installation or an update for this version. If they did, follow `mod-installer` without asking again. Report isolated test results separately from observations in the player's installation.
+
+## Reply to the player
+
+Follow [how-to-speak](../how-to-speak/SKILL.md) for every player-facing reply.
+
+- Answer simple questions directly and briefly.
+- Use [mod-page](../mod-page/SKILL.md) for complex explanations, comparisons and design choices. Follow its directory and session rules.
+- Explain what the player can see and do in the game.
+- Lead with the result. Give the player a clear next action when needed.
+- Keep technical details and investigation evidence available for follow-up questions.
+
+Apply these rules to research findings, proposals, progress updates, failures and completed work.
