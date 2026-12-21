@@ -55,6 +55,9 @@ Distinguish vanilla results from Workshop results. A preview can be enlarged. Ch
 
 ## Implement the confirmed proposal
 
+For gameplay changes, follow [multiplayer](../multiplayer/SKILL.md)
+to keep single-player and multiplayer behavior compatible.
+
 1. Adapt `reference/example_mod/clay_recipe/`. Write `build.txt` and C# under `src/<InternalName>/`.
 2. Implement in the bound mod directory. Copy shared arrays or nested resources before changing them for one owner. For persisted changes, trace the save and load paths. Preserve existing save IDs when extending a mod. Keep the internal name stable when changing the display name.
 3. Run `validate_mod` on the mod directory. Fix reported issues and repeat until it passes. A skipped build is incomplete.

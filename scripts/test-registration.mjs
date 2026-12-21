@@ -56,6 +56,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "mod-creator",
     "mod-installer",
     "mod-page",
+    "multiplayer",
     "recipe",
     "setup-workspace",
   ]);
