@@ -55,6 +55,24 @@ await save(player);
 
 Item arrays may specify only the slots the preset needs. Custom item and buff names must resolve in the loaded package. For `modData`, use the keys and value types expected by the target `ModPlayer` and that it writes back through `SaveData`. The data accepts nested objects, strings, booleans and numbers.
 
+## Render a player portrait
+
+Pass the `summary` returned by `save(player)` and the installed Terraria `Content` directory. Use the directory that contains `Images`. On macOS this is `Terraria.app/Contents/Resources/Content`. On Windows it is `Content` in the Terraria installation. Run with the Pi Desktop Node.js runtime and its `PI_DESKTOP_DOTNET` environment variable for texture decoding.
+
+```js
+import { writeFile } from "node:fs/promises";
+import { save } from "./tools/player/edit.mjs";
+import { portrait } from "./tools/player/portrait.mjs";
+
+const { summary } = await save(player);
+const { base, equipped, warnings } = await portrait(summary, { contentDir });
+await writeFile("base.png", base);
+await writeFile("equipped.png", equipped);
+for (const warning of warnings) console.warn(warning);
+```
+
+Both results are PNG buffers on transparent 59 by 66 pixel canvases at the original sprite scale. The canvas adds eight pixels above the native character panel for tall headgear. The base portrait shows the character's appearance. The equipped portrait adds supported vanilla helmets, chest pieces and leg armor. Vanity takes precedence in each slot. Equipment-specific glow masks and extra layers such as long coat overlays are outside the renderer's coverage. Warnings report unsupported equipment and missing equipment textures. A missing required player texture raises an error.
+
 ## Run the live regression test
 
 Use a disposable copy of tModLoader and a sibling copy of Terraria. Set `TERRA_TEST_PLAYER_GAME_DIR` if Terraria is elsewhere. Run from the Pi Desktop toolchain environment with `PI_DESKTOP_DOTNET` and `PI_DESKTOP_CSC` set to the bundled .NET launcher and Roslyn compiler.
