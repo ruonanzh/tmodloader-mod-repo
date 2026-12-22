@@ -17,6 +17,9 @@ import { basename, join } from "node:path";
 import test from "node:test";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const importerName = "AutoPresetImport.cs";
+const importer = () =>
+  readFileSync(new URL(`../tools/presets/${importerName}`, import.meta.url));
 const presetsUrl = new URL("../.pi/lib/presets.ts", import.meta.url).href;
 const key = Symbol.for("test-preset-pack.build");
 const hook = registerHooks({
@@ -144,6 +147,7 @@ test("pure projects package stable IDs using a staged shell with or without src"
   mkdirSync(join(projectDir, ".preview"));
   inspectBuild = ({ src, name, sourceDir }) => {
     assert.equal(sourceDir, undefined);
+    assert.deepEqual(readFileSync(join(src, importerName)), importer());
     assert.equal(
       readFileSync(join(src, "build.txt"), "utf8"),
       "displayName = Cove\nauthor = Player\nversion = 0.1\n",
@@ -207,6 +211,7 @@ test("mixed projects keep their identity, C# and resources while updates change 
   writeFileSync(join(srcDir, "Presets", "Notes.txt"), "existing resource");
   inspectBuild = ({ src, name }) => {
     assert.equal(name, "Coast");
+    assert.deepEqual(readFileSync(join(src, importerName)), importer());
     assert.equal(readFileSync(join(src, "Coast.cs"), "utf8"), "existing code");
     assert.equal(
       readFileSync(join(src, "build.txt"), "utf8"),
@@ -224,6 +229,7 @@ test("mixed projects keep their identity, C# and resources while updates change 
   assert.equal(second.name, first.name);
   assert.notEqual(second.presetsHash, first.presetsHash);
   assert.deepEqual(readdirSync(join(srcDir, "Presets")), ["Notes.txt"]);
+  assert.ok(!existsSync(join(srcDir, importerName)));
 });
 
 test("reject absent, incomplete or redirected working pairs before compiling", async (t) => {
@@ -265,4 +271,15 @@ test("reject a claimed managed resource and changes during compilation", async (
       "edited while building",
     );
   await assert.rejects(pack("new-build"), /presets.*changed/i);
+});
+
+test("reject a case-insensitive collision with the generated importer", async (t) => {
+  const { projectDir, pack } = setup(t);
+  pair(projectDir, "player", "scout");
+  const srcDir = join(projectDir, "src", "Coast");
+  mkdirSync(srcDir, { recursive: true });
+  const collision = join(srcDir, "AUTOPRESETIMPORT.cs");
+  writeFileSync(collision, "existing code");
+  await assert.rejects(pack(), /reserved preset importer/i);
+  assert.equal(readFileSync(collision, "utf8"), "existing code");
 });

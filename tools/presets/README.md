@@ -1,8 +1,8 @@
 # Package tModLoader player and world presets
 
-The P2.5 packaging API builds and verifies one `.tmod` for an existing project under `your_mods/`. Save players with the [player editor](../player/README.md) and select worlds with the [world generator](../world/README.md) before packaging.
+The packaging API builds and verifies one `.tmod` for an existing project under `your_mods/`. Save players with the [player editor](../player/README.md) and select worlds with the [world generator](../world/README.md) before packaging.
 
-Call `buildPresetMod` directly. It creates a package without installing it or importing saves. The existing `validate_mod` and `install_mod` tools do not yet package presets.
+Call `buildPresetMod` directly to create the `.tmod`. tModLoader runs the preset importer when it loads the enabled package. The `validate_mod` and `install_mod` tools handle code mod projects separately.
 
 | Project manifest | Files in the `.tmod` |
 | --- | --- |
@@ -10,7 +10,11 @@ Call `buildPresetMod` directly. It creates a package without installing it or im
 | `worlds/<id>/project.world.json` | `Presets/Worlds/<id>.wld` and `Presets/Worlds/<id>.twld` |
 | Legacy `world/project.world.json` | The same world paths under its candidate ID, or under `world` when the manifest has no candidate ID. |
 
-Provide at least one complete working save pair. The build uses the current `working/` files, including saved editor changes. For a preset-only project, the builder creates a minimal C# mod in temporary source. A project with one `src/<InternalName>/` directory uses that source and its `build.txt`. The compiled package must contain the expected preset paths and bytes. A `buildIgnore` rule that excludes a preset causes the build to fail verification.
+Provide at least one complete working save pair. The build uses the current `working/` files, including saved editor changes. For a preset-only project, the builder creates a minimal C# mod in temporary source. A project with one `src/<InternalName>/` directory uses that source and its `build.txt`. The compiled package must contain the expected preset paths and bytes. The builder adds `AutoPresetImport.cs` to the temporary source for both project types. Keep that filename available and outside your `buildIgnore` rules. Use a source build to compile the importer. A `buildIgnore` rule that excludes a preset resource causes the build to fail verification.
+
+## In-game import
+
+When the client loads the enabled mod, `PostSetupContent` copies each save pair into the local `Players` or `Worlds` folder. The filenames use `<Mod.Name>_<id>` before the extension, and the saves keep their original in-game display names. On reload or update, the importer skips a pair if either destination file already exists. Removing both destination files lets the next load recreate the pair. Uninstalling the mod leaves the local saves in place. Dedicated servers skip the import.
 
 ## Build from a repository-root script
 

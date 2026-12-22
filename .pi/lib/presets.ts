@@ -9,8 +9,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { project, requirePlain, sha } from "./mod-artifacts.ts";
 import { buildTml } from "./tml-build.ts";
+
+const importerName = "AutoPresetImport.cs";
+const importerPath = fileURLToPath(
+  new URL(`../../tools/presets/${importerName}`, import.meta.url),
+);
 
 const kinds = {
   player: {
@@ -168,6 +174,17 @@ export async function buildPresetMod({
         { flag: "wx" },
       );
     }
+    assert.ok(
+      !readdirSync(stage).some(
+        (file) => file.toLowerCase() === importerName.toLowerCase(),
+      ),
+      "Reserved preset importer already exists: " + importerName,
+    );
+    copyFileSync(
+      importerPath,
+      join(stage, importerName),
+      constants.COPYFILE_EXCL,
+    );
     for (const file of selected.files) {
       signal?.throwIfAborted();
       const dest = join(stage, file.entry);
