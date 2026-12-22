@@ -15,7 +15,12 @@ Use this route when the player wants a new world, a seed search, or a choice of 
 For a generation request, translate the player's priorities into world settings and visible checks. A request for easy building near spawn can be checked against local slopes, open area and nearby water. Keep requested size, difficulty, evil and seed. Use defaults for unspecified settings. Search across random seeds when the player describes terrain without a seed.
 
 Follow [setup-workspace](../setup-workspace/SKILL.md) for tModLoader. Use the bound project. If none is bound, call `create_mod_folder` before writing files.
-Use the [world generation commands](../../../tools/world/README.md) to generate disposable candidates in `.preview/`. A standard generation request can use an empty project directory. Use `--mod` only when the player wants an existing confirmed mod's generation rules. Validate that package first.
+Use the [world generation commands](../../../tools/world/README.md) to generate disposable candidates in `.preview/`.
+A standard generation request can use an empty project directory.
+You can add the project's mod later through [world editing](../world-edit/SKILL.md).
+
+Use `--mod` when generating a world with the project's mod enabled.
+Validate that package first.
 
 Compare the real maps and the matching survey or snapshot. Use the spawn preview for nearby details when available. Ground each comparison in observed facts such as distance from spawn or width of a dry surface. Treat survey biome ranges as estimates. Tell the player if the available evidence does not establish a requested feature.
 
@@ -44,7 +49,7 @@ areas to the agent.
 For further analysis or changes to the selected world,
 follow [world editing](../world-edit/SKILL.md).
 
-If the map cache is missing, follow
+If the map cache is missing, outdated or damaged, follow
 [prepare the map](../../../tools/world/README.md#view-the-selected-world).
 
 Game installation is a separate task.

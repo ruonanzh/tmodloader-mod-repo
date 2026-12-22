@@ -45,10 +45,23 @@ Keep your JavaScript in the bound project's `.preview/` directory.
 Pass the selected world's manifest path to `open`. If several worlds match the request, ask which one to edit.
 If the player sends a World Editor selection, use the supplied manifest and rectangle.
 
+The player can paint, erase, fill and sample tiles, walls and
+liquids in the World Editor. Each operation affects the selected
+layer. The player can undo and redo edits before saving.
+
 `world.wld` contains the vanilla world. `world.twld` contains tModLoader data.
 A modded tile or item can look empty in `.wld` alone.
 See the [world data guide](../../../tools/world/README.md#apply-persistent-edits-from-a-script)
 and the [game tables](../../../docs/game-data/INDEX.md).
+
+To add the project's mod to an existing world, run `validate_mod`
+and open the world with `mod: true`.
+
+```js
+const world = await open(manifest, { mod: true });
+```
+
+After recompiling the same mod, use its current validated build.
 
 ## Propose an edit
 
@@ -67,11 +80,18 @@ An absent `blockId` means air. `blockId: 0` means Dirt.
 Keep the fields you want to preserve. See the [tile field reference](../../../tools/world/README.md#tile-fields).
 When changing a multi-tile object, keep its tiles and associated records consistent.
 
+Liquids flow when the game loads the world.
+Some tiles, such as cobwebs and platforms, do not contain liquids.
+Falling blocks, such as sand, can move without support.
+
+Tell the player if these effects can change the intended result.
+
 ## Save and verify
 
 For questions, read the world without saving.
 For edits, call `await save(world)`. This validates the working pair in tModLoader
 and keeps the original world intact.
+You can continue editing and save the same world object again.
 
 Check the saved result against the player's request.
 A successful load alone does not establish that the design works.
