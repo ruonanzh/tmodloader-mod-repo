@@ -13,7 +13,7 @@ Start this procedure only when the player asks to install the mod in their game.
 
 If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
 
-Replace the placeholder with the actual directory name. Check the installed .tmod file and its internal name at the reported path. Report the actual location.
+Replace the placeholder with the actual directory name. Use the verified internal name, installed path and enabled status returned by install_mod. Give the player the relevant next step.
 
 ### Name conflicts
 

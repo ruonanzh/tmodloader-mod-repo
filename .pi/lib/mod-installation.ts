@@ -143,6 +143,50 @@ export class InstallFailure extends Error {
   readonly reason: "NO_TARGET" | "INVALID_ARTIFACTS";
 }
 
+function enabledState(root: string, name: string): boolean | null {
+  const file = join(root, "enabled.json");
+  try {
+    const stat = requirePlain(file);
+    if (!stat) return false;
+    if (!stat.isFile()) return null;
+    const names = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    return Array.isArray(names) &&
+      names.every((item) => typeof item === "string")
+      ? names.includes(name)
+      : null;
+  } catch {
+    // The install is already committed. Never repair the player's configuration.
+    return null;
+  }
+}
+
+function installedResult(root: string, installedPath: string, name: string) {
+  const enabled = enabledState(root, name);
+  const next =
+    enabled === null
+      ? "Ask the player to check Manage Mods, enable the mod if needed, and reload mods."
+      : enabled
+        ? "Ask the player to reload mods to apply the installed version."
+        : "Ask the player to enable the mod in Manage Mods and reload mods.";
+  return {
+    ok: true,
+    action: "install",
+    installed: true,
+    verified: true,
+    name,
+    installedPath,
+    enabled,
+    text: [
+      "PASS: Installed and verified " + name + ".",
+      "Internal name: " + name,
+      "Installed path: " + installedPath,
+      "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
+      "The tool did not change which mods the player enabled.",
+      "NEXT: " + next,
+    ].join("\n"),
+  };
+}
+
 const installsInProgress = new Set<string>();
 export async function install(
   mod: string,
@@ -287,9 +331,16 @@ async function transact(
       throw Error("Receipt mismatch");
     if (moved && sha(backup) !== prior!.hash)
       throw Error("Installed copy changed");
-    if (target && !matches(tmp)) throw Error("Receipt mismatch");
-    if (target) renameSync(tmp, receipt);
-    else rmSync(receipt);
+    if (target) {
+      if (!matches(tmp)) throw Error("Receipt mismatch");
+      if (
+        !matches(stage, target) ||
+        sha(target) !== next.artifactHash ||
+        readTmod(target).name !== next.name
+      )
+        throw Error("Installed copy changed");
+      renameSync(tmp, receipt);
+    } else rmSync(receipt);
   } catch (e) {
     // AOTA 4d2fb22: never overwrite a newly occupied path during rollback.
     try {
@@ -349,11 +400,12 @@ async function transact(
       };
     }
   }
+  if (target) return installedResult(root, target, next.name);
   return {
     ok: true,
     text:
-      "PASS: " +
-      (target ? "Installed " + target : "Removed " + old) +
+      "PASS: Removed " +
+      old +
       ". The tool did not change which mods the player enabled.",
   };
 }

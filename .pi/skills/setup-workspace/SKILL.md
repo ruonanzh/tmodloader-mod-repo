@@ -46,4 +46,4 @@ Keep the two game directories separate. Never install a loader into Terraria. Ch
 | The runtime is incomplete | Run `install_runtime`. Check the result with `check_runtime`. |
 | The selected location differs from the supplied path | Check the fallback warning and confirm the intended installation before deploying. |
 
-Check the tModLoader branch and version. Install only on stable. Verify the internal name and receipt against the installed .tmod file.
+Check the tModLoader branch and version. Install only on stable. Use the installation verification returned by install_mod.

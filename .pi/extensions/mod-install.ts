@@ -20,13 +20,14 @@ export default function register(pi: ExtensionAPI) {
     name: "install_mod",
     label: "install mod",
     description:
-      "Use action=install to install the validated artifact. For a new mod with a name conflict, the tool suggests an available internal name. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not enable mods.",
+      "Use action=install to install and verify the validated artifact. The result reports the internal name, installed path and enabled status. For a new mod with a name conflict, the tool suggests an available internal name. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not change which mods are enabled.",
     promptSnippet:
       "Install a validated project or remove its recorded game copy",
     promptGuidelines: [
       "Use install_mod with action=install only when the player explicitly requests installation or an update to the game copy. First ensure validate_mod passed for this version.",
       "Design approval alone does not authorize install_mod. Keep the validated project in the workspace unless the player requested installation.",
       "When install_mod suggests an available internal name for a new mod, follow mod-installer to rename, rebuild, test and retry automatically. Preserve existing mods and their identities.",
+      "After install_mod reports a verified installation, use the returned internal name, path and enabled status directly. Follow the reported next step. Installation and enablement do not confirm successful loading.",
       "Use install_mod with action=uninstall when the player requests removal.",
     ],
     parameters: Type.Object({

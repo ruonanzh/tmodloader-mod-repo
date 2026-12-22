@@ -58,14 +58,14 @@ function setup(t) {
   writeFileSync(tmlAssembly, "loader");
   writeFileSync(join(src, "build.txt"), "version = 1.0");
 
-  function build(version = "1") {
+  function build(version = "1", name = "Coast") {
     const id = randomUUID();
     const validation = join(mod, "obj", "validation");
     const output = join(validation, id, "save", "Mods");
-    const artifact = join(output, "Coast.tmod");
+    const artifact = join(output, name + ".tmod");
 
     mkdirSync(output, { recursive: true });
-    const bytes = tmodBytes("Coast", version);
+    const bytes = tmodBytes(name, version);
     writeFileSync(artifact, bytes);
     writeFileSync(
       join(validation, "current.json"),
@@ -73,13 +73,13 @@ function setup(t) {
         ok: true,
         id,
         kind: "tml",
-        name: "Coast",
+        name,
         mod,
         artifact,
         tmlDir: cwd,
         loaderHash: sha(tmlAssembly),
         artifactHash: sha(artifact),
-        inputHash: treeHash(src),
+        inputHash: treeHash(join(mod, "src", name)),
       }),
     );
 
@@ -280,7 +280,8 @@ test("a concurrent uninstall cannot remove a project being updated", async (t) =
 function assertPass({ content, details }) {
   assert.equal(details.ok, true, content);
   assert.match(content, /^PASS:/m);
-  assert.doesNotMatch(content, /^NEXT:/m);
+  if (details.action === "install") assert.match(content, /^NEXT:/m);
+  else assert.doesNotMatch(content, /^NEXT:/m);
 }
 
 function assertFail({ content, details }) {
@@ -433,6 +434,7 @@ for (const action of ["install", "uninstall"]) {
         );
         assert.equal(result.details.reason, action.toUpperCase() + "_CLEANUP");
         assert.equal(result.details.installed, action === "install");
+        assert.equal(result.details.verified, undefined);
         assert.equal(existsSync(record), action === "install");
         assert.equal(existsSync(s.target), action === "install");
         if (action === "install") {
@@ -684,4 +686,101 @@ test("Workshop links are skipped and a later collision blocks updates without re
   assert.deepEqual(readFileSync(s.target), before);
   assertPass(await s.uninstall());
   assert.deepEqual(readFileSync(join(item, "Other.tmod")), tmodBytes("Coast"));
+});
+
+test("a changed landed package preserves the prior receipt and backup", async (t) => {
+  const s = registered(t);
+  assertPass(await s.install());
+  const record = join(s.mod, ".pi-mod.json");
+  const prior = readFileSync(record);
+  s.build("2");
+  const external = tmodBytes("Coast", "3");
+  const result = await install(s.mod, "install", {
+    save: s.save,
+    beforeReceipt: () => writeFileSync(s.target, external),
+  });
+  assert.equal(result.reason, "RESTORE_FAILED");
+  assert.deepEqual(readFileSync(s.target), external);
+  assert.deepEqual(readFileSync(record), prior);
+  const backup = readdirSync(s.tmlRoot).find((f) => f.startsWith(".previous-"));
+  assert.deepEqual(readFileSync(join(s.tmlRoot, backup)), readFileSync(s.file));
+});
+
+function assertInstalled({ content, details }, root, name, enabled) {
+  const installedPath = join(root, name + ".tmod");
+  const next =
+    enabled === null
+      ? "check Manage Mods, enable the mod if needed, and reload mods."
+      : enabled
+        ? "reload mods to apply the installed version."
+        : "enable the mod in Manage Mods and reload mods.";
+  const text = [
+    "PASS: Installed and verified " + name + ".",
+    "Internal name: " + name,
+    "Installed path: " + installedPath,
+    "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
+    "The tool did not change which mods the player enabled.",
+    "NEXT: Ask the player to " + next,
+  ].join("\n");
+  assert.equal(content, text);
+  assert.deepEqual(details, {
+    ok: true,
+    action: "install",
+    installed: true,
+    verified: true,
+    name,
+    installedPath,
+    enabled,
+    text,
+  });
+}
+
+test("enabled.json is read without changes after installation and updates", async (t) => {
+  const s = registered(t);
+  const file = join(s.tmlRoot, "enabled.json");
+  assertInstalled(await s.install(), s.tmlRoot, "Coast", false);
+  assert.ok(!existsSync(file));
+  s.build("2");
+  for (const [input, expected] of [
+    ['\uFEFF["Coast"]', true],
+    ['["coast","Coast_pimod"]', false],
+    ['["Coast",42]', null],
+    ["{}", null],
+    ["[", null],
+  ]) {
+    writeFileSync(file, input);
+    assertInstalled(await s.install(), s.tmlRoot, "Coast", expected);
+    assert.equal(readFileSync(file, "utf8"), input);
+  }
+  writeFileSync(file, '["Coast"]');
+  const read = fs.readFileSync;
+  const denied = t.mock.method(fs, "readFileSync", (path, ...args) => {
+    if (path === file) throw Object.assign(Error("denied"), { code: "EACCES" });
+    return read(path, ...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    assertInstalled(await s.install(), s.tmlRoot, "Coast", null);
+  } finally {
+    denied.mock.restore();
+    syncBuiltinESMExports();
+  }
+  rmSync(file);
+  symlinkSync(s.src, file, "junction");
+  assertInstalled(await s.install(), s.tmlRoot, "Coast", null);
+});
+
+test("a renamed installation checks the new internal name", async (t) => {
+  const s = registered(t);
+  assertPass(await s.install());
+  writeFileSync(join(s.tmlRoot, "enabled.json"), '["Coast"]');
+  const name = "Coast_pimod";
+  fs.renameSync(s.src, join(s.mod, "src", name));
+  const artifact = s.build("2", name);
+  assertInstalled(await s.install(), s.tmlRoot, name, false);
+  assert.ok(!existsSync(s.target));
+  assert.deepEqual(
+    readFileSync(join(s.tmlRoot, name + ".tmod")),
+    readFileSync(artifact),
+  );
 });
