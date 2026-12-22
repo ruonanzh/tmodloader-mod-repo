@@ -7,7 +7,7 @@ node tools/player/examples/create-player.mjs your_mods/my_project "Starter"
 node tools/player/examples/edit-player.mjs "MANIFEST_PATH" "Trailblazer"
 ```
 
-Use the `manifestPath` printed by the first command for `MANIFEST_PATH`. Keep the `.plr` and `.tplr` files together. The output gives their paths and a summary of the saved player. The loader runs in an isolated save directory and the API writes the preset to the bound project.
+Use the `manifestPath` printed by the first command for `MANIFEST_PATH`. Keep the `.plr` and `.tplr` files together. The output gives their paths and the verified player summary. The loader runs in an isolated save directory and the API writes the preset to the bound project.
 
 ## Script API
 
@@ -15,7 +15,7 @@ Use the `manifestPath` printed by the first command for `MANIFEST_PATH`. Keep th
 | --- | --- |
 | `await create(fields, { projectDir, id, tmlDir, mod, signal })` | Prepare a preset in an existing project. Pass a display name in `fields.name`. Omit `id` to let the API assign one. |
 | `await open(manifestPath, { tmlDir, mod, signal })` | Open the saved preset definition as editable fields. |
-| `await save(player)` | Write the preset through tModLoader. Returns `manifestPath`, `plrPath`, `tplrPath` and `summary`. |
+| `await save(player, { lang })` | Write and verify the preset through tModLoader. Returns `manifestPath`, `plrPath`, `tplrPath`, `summary`, `pagePath` on preview success, and `warnings`. The optional preview language is `en` (default) or `zh`. |
 
 The configured loader supplies the default `tmlDir`. Pass `mod: true` to use the bound project's verified package. Run `validate_mod` after changing the mod sources or loader. Opening a saved preset uses its recorded mod mode by default.
 
@@ -54,6 +54,18 @@ await save(player);
 ```
 
 Item arrays may specify only the slots the preset needs. Custom item and buff names must resolve in the loaded package. For `modData`, use the keys and value types expected by the target `ModPlayer` and that it writes back through `SaveData`. The data accepts nested objects, strings, booleans and numbers.
+
+## Open a player preview
+
+The save writes `.preview/player-<id>.modpage.html` in the project. Open `pagePath` in Pi Desktop to view the saved character, equipment, inventory, buffs and other player data. If preview generation fails, `warnings` reports the error and the verified save pair can still be used.
+
+Run the preview command from the workspace root to regenerate the page or change its language. The command prints a Markdown link to the page.
+
+```sh
+node tools/player/render.mjs --player "MANIFEST_PATH" --lang zh
+```
+
+Use `en` for English or `zh` for Simplified Chinese. The preview uses the configured Terraria installation for images and the verified summary stored in the player manifest. Open and save older presets once to record a verified summary for previewing.
 
 ## Render a player portrait
 

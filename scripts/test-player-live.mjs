@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -36,6 +37,11 @@ test("the real loader creates and edits a player preset", {
     buffs: [{ id: 2, time: 900 }],
   }, options);
   const first = await save(player);
+  const manifest = JSON.parse(await readFile(first.manifestPath, "utf8"));
+  assert.deepEqual(manifest.summary, first.summary);
+  assert.equal(manifest.player.skinColor, undefined);
+  assert.equal(first.pagePath, undefined);
+  assert.match(first.warnings.join("\n"), /preview.*Terraria/i);
   const vanillaSidecar = readTwld(await readFile(first.tplrPath));
   assert.deepEqual(vanillaSidecar.usedMods, []);
   assert.doesNotMatch(JSON.stringify(vanillaSidecar), /LabPlayer/);
@@ -56,10 +62,29 @@ test("the real loader creates and edits a player preset", {
   assert.equal(observed.armor.find((item) => item.slot === 10)?.id, 89);
   assert.equal(observed.buffs.find((buff) => buff.id === 2)?.time, 900);
 
+  const gameDir = process.env.TERRA_TEST_PLAYER_GAME_DIR ?? join(dirname(tmlDir), "Terraria");
+  const state = paths(root, "set", { gameDir, tmlDir }, { steamRoots: [], save: root });
+  assert.ok(state.ok, state.text);
+  const cli = execFileSync(process.execPath, [
+    join(import.meta.dirname, "../tools/player/render.mjs"),
+    "--player", first.manifestPath, "--lang", "en",
+  ], { cwd: root, encoding: "utf8" });
+  const expectedPage = join(projectDir, ".preview", "player-starter.modpage.html");
+  assert.match(cli, /\[Player Mod Page\]\(your_mods\/project\/\.preview\/player-starter\.modpage\.html\)/);
+  const firstHtml = await readFile(expectedPage, "utf8");
+  assert.match(firstHtml, /<html[^>]+lang="en"/);
+  assert.ok(firstHtml.includes(manifest.summary.skinColor));
+
   reopened.life = 130;
-  const second = await save(reopened);
+  const second = await save(reopened, { lang: "zh" });
   assert.equal((await open(second.manifestPath, { tmlDir })).life, 130);
   assert.equal(second.summary.life, 130);
+  assert.equal(second.pagePath, expectedPage);
+  const editedHtml = await readFile(second.pagePath, "utf8");
+  assert.match(editedHtml, /<html[^>]+lang="zh(?:-[^"]+)?"/);
+  assert.match(editedHtml, /Starter/);
+  assert.match(editedHtml, /130\s*\/\s*140/);
+  assert.match(editedHtml, /data:image\/png;base64,/);
   assert.equal(second.plrPath, first.plrPath);
   assert.notDeepEqual(await readFile(second.plrPath), original);
   await assert.rejects(save(stale), /changed since opening/i);
@@ -76,9 +101,6 @@ test("the real loader creates and edits a player preset", {
   const fixture = "LabPlayerFixture";
   const sourceDir = join(projectDir, "src", fixture);
   await cp(join(import.meta.dirname, "fixtures", fixture), sourceDir, { recursive: true });
-  const gameDir = process.env.TERRA_TEST_PLAYER_GAME_DIR ?? join(dirname(tmlDir), "Terraria");
-  const state = paths(root, "set", { gameDir, tmlDir }, { steamRoots: [], save: root });
-  assert.ok(state.ok, state.text);
   const validated = await validate(projectDir);
   assert.ok(validated.ok, validated.text);
 
@@ -90,6 +112,9 @@ test("the real loader creates and edits a player preset", {
     modData,
   }, { ...options, id: "modded", mod: true });
   const saved = await save(custom);
+  assert.equal(saved.pagePath, join(projectDir, ".preview", "player-modded.modpage.html"));
+  assert.match(await readFile(saved.pagePath, "utf8"), /FixtureItem/);
+  assert.equal(await readFile(second.pagePath, "utf8"), editedHtml);
   const modSidecar = readTwld(await readFile(saved.tplrPath));
   assert.deepEqual(modSidecar.usedMods, [fixture]);
   assert.doesNotMatch(JSON.stringify(modSidecar), /\bLabPlayer\b/);

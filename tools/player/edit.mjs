@@ -16,8 +16,8 @@ function context(projectDir, id) {
   assert.ok(typeof id === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)
     && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id), "Invalid player ID");
   const root = resolve(projectDir);
-  const workspace = dirname(dirname(root));
-  const modRoot = project(workspace, root);
+  const modRoot = project(dirname(dirname(root)), root);
+  const workspace = dirname(dirname(modRoot));
   const parent = join(modRoot, "players");
   const dir = join(parent, id);
   for (const path of [parent, dir]) {
@@ -61,13 +61,17 @@ export async function create(player, { projectDir, id = randomUUID(), tmlDir, mo
   return draft;
 }
 
-export async function open(manifestPath, { tmlDir, mod, signal } = {}) {
+export function readSavedPlayer(manifestPath) {
   const path = resolve(manifestPath);
   const dir = dirname(path);
   const parent = dirname(dir);
   assert.ok(basename(path) === manifestName && basename(parent) === "players", "Expected a project.player.json path");
   const ctx = context(dirname(parent), basename(dir));
-  const { manifest, revision } = readManifest(ctx);
+  return { ctx, ...readManifest(ctx) };
+}
+
+export async function open(manifestPath, { tmlDir, mod, signal } = {}) {
+  const { ctx, manifest, revision } = readSavedPlayer(manifestPath);
   const draft = snapshot(manifest.player);
   drafts.set(draft, { ctx, revision, tmlDir, mod: mod ?? Boolean(manifest.target), signal });
   return draft;
@@ -82,7 +86,7 @@ function checkRevision(ctx, revision) {
   assert.equal(readManifest(ctx).revision, revision, "Player manifest changed since opening");
 }
 
-export async function save(player) {
+export async function save(player, { lang = "en" } = {}) {
   const draft = drafts.get(player);
   assert.ok(draft, "Expected a player returned by create or open");
   assert.ok(!draft.saving, "Player is already saving");
@@ -110,7 +114,7 @@ export async function save(player) {
     const summary = await generate({ tmlDir, target, input, outputPath, signal, tempDir: tmpdir() });
     signal?.throwIfAborted();
     const manifest = {
-      version: 1, id: ctx.id, player: input, working, hashes: hashes(next),
+      version: 1, id: ctx.id, player: input, summary, working, hashes: hashes(next),
       ...(target && { target: { name: target.name, artifactHash: target.artifactHash } }),
     };
     const stagedManifest = join(next, manifestName);
@@ -141,9 +145,17 @@ export async function save(player) {
       }
     }
     draft.revision = revision;
+    let pagePath;
+    let warnings;
+    try {
+      const { renderPlayer } = await import("./render.mjs");
+      ({ pagePath, warnings } = await renderPlayer(ctx.manifestPath, { lang, expectedRevision: revision }));
+    } catch (error) {
+      warnings = ["Player saved. Preview could not be rendered. " + (error instanceof Error ? error.message : String(error))];
+    }
     return {
       manifestPath: ctx.manifestPath, plrPath: join(ctx.dir, working.plr),
-      tplrPath: join(ctx.dir, working.tplr), summary,
+      tplrPath: join(ctx.dir, working.tplr), summary, pagePath, warnings,
     };
   } finally {
     draft.saving = false;

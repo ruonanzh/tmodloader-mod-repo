@@ -1,16 +1,9 @@
-import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
 import { encodePng } from "../../.pi/lib/art-png.ts";
-import { desktopDotnet, desktopEnv } from "../../.pi/lib/desktop-dotnet.ts";
-import { bundledReader } from "../../.pi/lib/desktop-helpers.ts";
-import { straightAlpha } from "../asset-image.ts";
 import { renderBody } from "./body.mjs";
 import { resolveGear } from "./gear.mjs";
-
-const repo = fileURLToPath(new URL("../..", import.meta.url));
+import { openTextureReader } from "./xnb.mjs";
 
 function isItem(item) {
   return item && (item.stack ?? 1) > 0 && (item.id > 0 || item.mod);
@@ -46,24 +39,7 @@ export async function portrait(summary, { contentDir }) {
     warnings.add("Dyes are omitted from the portrait.");
   }
 
-  const dotnet = desktopDotnet();
-  const child = spawn(dotnet, [bundledReader(repo)], {
-    env: desktopEnv(dotnet),
-    stdio: ["pipe", "pipe", "ignore"],
-    timeout: 30_000,
-    windowsHide: true,
-  });
-  const closed = new Promise((done) => child.once("close", done));
-  let readerError;
-  child.on("error", (error) => {
-    readerError = error;
-  });
-  child.stdin.on("error", (error) => {
-    readerError ??= error;
-  });
-  const lines = createInterface({ input: child.stdout })[
-    Symbol.asyncIterator
-  ]();
+  const reader = openTextureReader();
   const textures = new Map();
 
   async function load(name) {
@@ -79,19 +55,10 @@ export async function portrait(summary, { contentDir }) {
       warnings.add("Missing portrait texture: " + name + ".");
       return null;
     }
-    child.stdin.write(path + "\n");
-    const line = await lines.next();
-    if (line.done)
-      throw Error("Portrait texture reader stopped at " + name + ".", {
-        cause: readerError,
-      });
-    const { width, height, rgba, error } = JSON.parse(line.value);
-    if (error)
-      throw Error("Cannot read portrait texture " + name + ": " + error);
-    const pixels = Buffer.from(rgba, "base64");
-    if (straightAlpha(pixels))
+    const { clipped, ...texture } = await reader.read(path, name);
+    if (clipped)
       warnings.add("Some colors could not be fully restored in " + name + ".");
-    return { width, height, rgba: pixels };
+    return texture;
   }
 
   function read(name) {
@@ -107,7 +74,6 @@ export async function portrait(summary, { contentDir }) {
         : Buffer.from(base);
     return { base, equipped, warnings: [...warnings] };
   } finally {
-    child.stdin.end();
-    await closed;
+    await reader.close();
   }
 }
