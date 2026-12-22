@@ -43,6 +43,7 @@ or chat. Omit it for a temporary view.
 
 Keep your JavaScript in the bound project's `.preview/` directory.
 Pass the selected world's manifest path to `open`. If several worlds match the request, ask which one to edit.
+Keep the existing ID when editing a preset. Use a new ID and a distinct display name when creating another preset.
 If the player sends a World Editor selection, use the supplied manifest and rectangle.
 
 The player can paint, erase, fill and sample tiles, walls and
@@ -95,6 +96,7 @@ You can continue editing and save the same world object again.
 
 Check the saved result against the player's request.
 A successful load alone does not establish that the design works.
+When all requested project changes are ready, run `validate_mod` to package them.
 
 ## Example
 

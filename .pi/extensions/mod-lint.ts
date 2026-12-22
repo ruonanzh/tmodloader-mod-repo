@@ -6,11 +6,10 @@ export default function register(pi: ExtensionAPI) {
     name: "validate_mod",
     label: "validate mod",
     description:
-      "Validate one tModLoader project under src/<InternalName>/. Run C# diagnostics and use tModLoader -build in isolation. Record artifact hashes under obj.",
-    promptSnippet:
-      "Check and build a tModLoader mod in isolation",
+      "Validate and build a tModLoader project in isolation. Package mod code, player presets and selected worlds into one .tmod. Projects containing only presets are supported.",
+    promptSnippet: "Validate and package a tModLoader mod, players and worlds",
     promptGuidelines: [
-      "Run validate_mod on the mod directory before install_mod.",
+      "Run validate_mod after completing the requested changes and before install_mod.",
     ],
     parameters: Type.Object({
       modDir: Type.String({

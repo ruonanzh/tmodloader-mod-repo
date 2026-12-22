@@ -13,14 +13,14 @@ Start this procedure only when the player asks to install the mod in their game.
 
 If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
 
-Replace the placeholder with the actual directory name. Use the verified internal name, installed path and enabled status returned by install_mod. Give the player the relevant next step.
+Replace the placeholder with the actual directory name. Use the verified internal name, installed path and enabled status returned by install_mod. Give the player the relevant next step. For bundled presets, tell the player to enable the mod in Manage Mods if needed and reload. The presets then appear in the character and world selection lists. Existing saves are preserved.
 
 ### Name conflicts
 
 When `install_mod` suggests an available internal name for a new mod's first installation:
 
 1. Use the suggested internal name in the bound project.
-2. Rename `src/<InternalName>/` and update affected C# namespaces, localization keys, asset paths and internal references.
+2. For a project with C# source, rename `src/<InternalName>/` and update affected C# namespaces, localization keys, asset paths and internal references. For a preset-only project, write the suggested internal name as the only line in `preset-name.txt` at the project root.
 3. Keep the workspace directory and player-facing display name unchanged.
 4. Run `validate_mod` to rebuild the mod.
 5. Repeat the relevant gameplay tests.
@@ -36,7 +36,7 @@ Preserve installed copies, installation receipts, saved content and unrelated mo
 
 ## 2. Uninstall
 
-Before removal, have the player disable the package and close the game. When the player requests removal, run `install_mod` with the same `modDir` and `action="uninstall"`. The workspace source stays available for reinstallation.
+Before removal, have the player disable the package and close the game. When the player requests removal, run `install_mod` with the same `modDir` and `action="uninstall"`. The workspace source stays available for reinstallation. Uninstalling the mod leaves imported saves in place.
 
 If the tool reports changed or unrecorded files, tell the player which copy needs review. If the receipt disagrees with the installed files, preserve both. Do not delete player saves or change unrelated packages.
 

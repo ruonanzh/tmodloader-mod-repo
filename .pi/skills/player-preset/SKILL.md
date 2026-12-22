@@ -16,6 +16,7 @@ Use the bound project. If none is bound, call `create_mod_folder`.
 
 A vanilla player preset can use a project without C# source.
 Keep each character under `players/<id>/`.
+Keep the existing ID when editing a preset. Use a new ID and a distinct display name when creating another preset.
 
 For a new design, present a [Mod Page](../mod-page/SKILL.md)
 and wait for the player to confirm.
@@ -138,6 +139,7 @@ const player = await open(manifest, { mod: true });
 in tModLoader and creates a Player Mod Page.
 
 Check the returned summary and warnings against the player's request.
+When all requested project changes are ready, run `validate_mod` to package them.
 
 Include the Player Mod Page link in your reply.
 Use the actual returned page path and the player's language.

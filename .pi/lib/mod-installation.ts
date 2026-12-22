@@ -14,7 +14,13 @@ import {
   readdirSync,
 } from "node:fs";
 import { readPaths, saveRoot } from "./game-paths.ts";
-import { requirePlain, sha, verified, project } from "./mod-artifacts.ts";
+import {
+  requirePlain,
+  sha,
+  verified,
+  project,
+  StalePresets,
+} from "./mod-artifacts.ts";
 import { readTmod, readTmodName } from "./tml-build.ts";
 
 function child(root: string, name: string) {
@@ -122,7 +128,14 @@ function checkNames(
   if (!conflict) return;
   if (old) throw Error(conflict);
   for (let i = 1; ; i++) {
-    const candidate = name + "_pimod" + (i === 1 ? "" : i);
+    const suffix = "_pimod" + (i === 1 ? "" : i);
+    // readTmodName supports names of up to 127 UTF-8 bytes.
+    let prefix = "";
+    for (const character of name) {
+      if (Buffer.byteLength(prefix + character) + suffix.length > 127) break;
+      prefix += character;
+    }
+    const candidate = prefix + suffix;
     if (
       !taken.has(candidate) &&
       !requirePlain(child(root, candidate + ".tmod"))
@@ -140,7 +153,7 @@ export class InstallFailure extends Error {
     super(message, { cause });
     this.reason = reason;
   }
-  readonly reason: "NO_TARGET" | "INVALID_ARTIFACTS";
+  readonly reason: "NO_TARGET" | "INVALID_ARTIFACTS" | "STALE_PRESETS";
 }
 
 function enabledState(root: string, name: string): boolean | null {
@@ -160,7 +173,15 @@ function enabledState(root: string, name: string): boolean | null {
   }
 }
 
-function installedResult(root: string, installedPath: string, name: string) {
+function installedResult(
+  root: string,
+  installedPath: string,
+  { name, players = [], worlds = [] }: {
+    name: string;
+    players?: readonly string[];
+    worlds?: readonly string[];
+  },
+) {
   const enabled = enabledState(root, name);
   const next =
     enabled === null
@@ -168,6 +189,14 @@ function installedResult(root: string, installedPath: string, name: string) {
       : enabled
         ? "Ask the player to reload mods to apply the installed version."
         : "Ask the player to enable the mod in Manage Mods and reload mods.";
+  const presets =
+    players.length || worlds.length
+      ? [
+          "Bundled players: " + players.length,
+          "Bundled worlds: " + worlds.length,
+          "These presets are imported when the mod loads. Existing saves are preserved.",
+        ]
+      : [];
   return {
     ok: true,
     action: "install",
@@ -182,6 +211,7 @@ function installedResult(root: string, installedPath: string, name: string) {
       "Installed path: " + installedPath,
       "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
       "The tool did not change which mods the player enabled.",
+      ...presets,
       "NEXT: " + next,
     ].join("\n"),
   };
@@ -221,7 +251,9 @@ async function transact(
     );
   const next =
     action === "install"
-      ? await verified(mod).catch((e) => {
+      ? await verified(mod, { forInstall: true }).catch((e) => {
+          if (e instanceof StalePresets)
+            throw new InstallFailure("STALE_PRESETS", e.message, e);
           throw new InstallFailure("INVALID_ARTIFACTS", String(e), e);
         })
       : undefined;
@@ -400,7 +432,7 @@ async function transact(
       };
     }
   }
-  if (target) return installedResult(root, target, next.name);
+  if (target) return installedResult(root, target, next);
   return {
     ok: true,
     text:

@@ -2,8 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   readFileSync,
-  realpathSync,
-  lstatSync,
   readdirSync,
   mkdirSync,
   writeFileSync,
@@ -11,8 +9,12 @@ import {
 } from "node:fs";
 import { readPaths } from "./game-paths.ts";
 import { buildTml, readTmod, isExcludedInput } from "./tml-build.ts";
-import { diagnose } from "./tml-diagnostics.ts";
+import { diagnose, type ItemBinding } from "./tml-diagnostics.ts";
 import { decodePng } from "./art-png.ts";
+import { buildPresetMod, presetModName, presetSnapshot } from "./presets.ts";
+import { modSource, project, requirePlain, sha } from "./mod-project.ts";
+
+export { project, requirePlain, sha } from "./mod-project.ts";
 
 export function toolFailure(e: unknown) {
   if (e instanceof Error && e.cause && e.cause !== e) toolFailure(e.cause);
@@ -26,25 +28,6 @@ export function toolFailure(e: unknown) {
     )
   )
     throw Error("TOOL_FAILURE: " + String(e).slice(-1500), { cause: e });
-}
-export function requirePlain(path: string) {
-  const s = lstatSync(path, { throwIfNoEntry: false });
-  if (s?.isSymbolicLink()) throw Error("LINK: " + path);
-  return s;
-}
-export function project(cwd: string, modDir: string) {
-  if (typeof modDir !== "string" || !modDir.trim())
-    throw Error("PROJECT: Expected your_mods/<project>");
-  const parent = join(resolve(cwd), "your_mods"),
-    root = resolve(cwd, modDir);
-  if (
-    dirname(root) !== parent ||
-    !requirePlain(parent)?.isDirectory() ||
-    !requirePlain(root)?.isDirectory()
-  )
-    throw Error("PROJECT: Expected your_mods/<project>");
-  // Canonicalize only after rejecting linked projects and linked parents.
-  return realpathSync.native(root);
 }
 export function files(root: string, source = false) {
   const list: string[] = [];
@@ -63,29 +46,23 @@ export function files(root: string, source = false) {
   walk("");
   return list;
 }
-export function sha(file: string) {
-  if (!requirePlain(file)?.isFile()) throw Error("FILE: " + file);
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
-}
 export function treeHash(dir: string, list = files(dir)) {
   return createHash("sha256")
     .update(JSON.stringify(list.map((p) => [p, sha(join(dir, p))])))
     .digest("hex");
 }
 function input(mod: string) {
-  const src = join(mod, "src");
-  if (requirePlain(join(mod, "pack")) || !requirePlain(src)?.isDirectory())
+  if (requirePlain(join(mod, "pack")))
     throw Error(
       "Expected one tModLoader project under src/<name>/. Use the Terraria workspace for resource packs.",
     );
-  const names = readdirSync(src);
-  if (names.length !== 1)
-    throw Error("Expected one src/<name>/ directory");
-  const root = join(src, names[0]),
-    list = files(root, true);
+  const root = modSource(mod);
+  if (!root)
+    return { kind: "tml" as const, name: presetModName(mod) };
+  const list = files(root, true);
   return {
     kind: "tml" as const,
-    name: names[0],
+    name: basename(root),
     root,
     list,
     inputHash: treeHash(root, list),
@@ -121,16 +98,20 @@ export async function validate(path: string, signal?: AbortSignal) {
   try {
     signal?.throwIfAborted();
     const { kind, name, root, list, inputHash } = input(mod);
+    const presets = presetSnapshot(mod, signal);
+    if (!root && !presets.presetsHash)
+      throw Error("Expected source under src/<name>/ or a player or world preset.");
     const { tmlDir, tmlBuild: build } = paths;
-    const pngs = list.filter((f) => /\.png$/i.test(f));
-    for (const f of pngs) {
-      try {
-        decodePng(readFileSync(join(root, f)));
-      } catch (e) {
-        throw Error(f + " " + String(e), { cause: e });
+    if (root) {
+      for (const f of list.filter((f) => /\.png$/i.test(f))) {
+        try {
+          decodePng(readFileSync(join(root, f)));
+        } catch (e) {
+          throw Error(f + " " + String(e), { cause: e });
+        }
       }
+      if (!list.includes("build.txt")) throw Error("Missing build.txt");
     }
-    if (!list.includes("build.txt")) throw Error("Missing build.txt");
     if (!tmlDir || !paths.tmlAssembly)
       return {
         ok: false,
@@ -138,26 +119,34 @@ export async function validate(path: string, signal?: AbortSignal) {
         warnings,
         errors: ["Build skipped"],
       };
-    const diagnostics = await diagnose(root, list, tmlDir);
-    const { itemBindings } = diagnostics;
-    warnings.push(...diagnostics.warnings);
-    if (diagnostics.errors.length) throw Error(diagnostics.errors.join("\n"));
+    let itemBindings: ItemBinding[] = [];
+    if (root) {
+      const diagnostics = await diagnose(root, list, tmlDir);
+      itemBindings = diagnostics.itemBindings;
+      warnings.push(...diagnostics.warnings);
+      if (diagnostics.errors.length) throw Error(diagnostics.errors.join("\n"));
+    }
     const loaderHash = sha(join(tmlDir, "tModLoader.dll"));
-    const { artifact, version, log } = await buildTml({
-      tmlDir,
-      sourceDir: root,
-      root: join(dirname(record), id),
-      signal,
-    });
+    const options = { tmlDir, root: join(dirname(record), id), signal };
+    const { artifact, version, log } =
+      root && !presets.presetsHash
+        ? await buildTml({ ...options, sourceDir: root })
+        : await buildPresetMod({ ...options, projectDir: mod, presets });
     signal?.throwIfAborted();
+    if (!presets.presetsHash && presetSnapshot(mod, signal).presetsHash)
+      throw Error("Presets changed during build");
     const artifactHash = sha(artifact);
     const now = input(mod);
     if (
+      artifact !== join(options.root, "save", "Mods", name + ".tmod") ||
       now.inputHash !== inputHash ||
       now.name !== name ||
       json(record).id !== id
     )
       throw Error("Validation superseded or source changed");
+    const packaged = presets.presetsHash
+      ? { players: presets.players, worlds: presets.worlds }
+      : undefined;
     write(record, {
       id,
       ok: true,
@@ -167,6 +156,8 @@ export async function validate(path: string, signal?: AbortSignal) {
       artifact,
       artifactHash,
       inputHash,
+      presetsHash: presets.presetsHash,
+      ...packaged,
       itemBindings,
       tmlDir,
       build,
@@ -176,9 +167,13 @@ export async function validate(path: string, signal?: AbortSignal) {
     });
     return {
       ok: true,
+      ...packaged,
       text:
         "PASS: " +
         JSON.stringify({ kind, name, artifact, artifactHash, version, log }) +
+        (packaged
+          ? `\nPackaged players: ${packaged.players.length}\nPackaged worlds: ${packaged.worlds.length}`
+          : "") +
         warnings.map((w) => "\nWARN: " + w).join(""),
       errors: [],
       warnings,
@@ -198,7 +193,27 @@ export async function validate(path: string, signal?: AbortSignal) {
     };
   }
 }
-export async function verified(path: string) {
+export class StalePresets extends Error {
+  constructor(cause?: unknown) {
+    super("Player or world presets have changed since the last build.", { cause });
+  }
+}
+
+function verifyPresets(mod: string, presetsHash: unknown) {
+  let current;
+  try {
+    current = presetSnapshot(mod);
+  } catch (e) {
+    toolFailure(e);
+    throw new StalePresets(e);
+  }
+  if (current.presetsHash !== presetsHash) throw new StalePresets();
+  return current.presetsHash
+    ? { players: current.players, worlds: current.worlds }
+    : { players: undefined, worlds: undefined };
+}
+
+export async function verified(path: string, { forInstall = false } = {}) {
   const { mod, record, cwd } = state(path),
     paths = readPaths(cwd);
   const r = json(record),
@@ -211,6 +226,7 @@ export async function verified(path: string) {
     r.inputHash !== source.inputHash
   )
     throw Error("Revalidate changed input");
+  const packaged = forInstall ? verifyPresets(mod, r.presetsHash) : undefined;
   if (r.build !== paths.tmlBuild) throw Error("Build changed");
   if (
     !paths.tmlDir ||
@@ -231,5 +247,5 @@ export async function verified(path: string) {
     readTmod(r.artifact).name !== r.name
   )
     throw Error("Artifact changed");
-  return { ...r, ...source };
+  return { ...r, ...source, ...packaged };
 }

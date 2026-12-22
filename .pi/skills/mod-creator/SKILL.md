@@ -26,6 +26,7 @@ use the relevant skill directly. Skip unrelated game mechanics and
 source lookups.
 
 Follow that skill's Mod Page, player confirmation and delivery steps.
+After completing the requested changes, run `validate_mod` to package the project's mod code, player presets and selected worlds together.
 
 Continue here for gameplay mods and changes to the game's generation rules.
 

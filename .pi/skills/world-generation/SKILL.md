@@ -35,6 +35,8 @@ Each selected candidate has its own directory. Use the returned manifest link fo
 
 Wait for the player to confirm which candidate to keep. Treat saved page values as feedback. Use `--select` with the confirmed ID. Open the reported manifest and verify that both save pairs are present.
 
+Run `validate_mod` when the requested worlds are ready. It packages only selected worlds.
+
 Always include the World Editor link in your final reply after selecting
 a world. Use the returned manifest path. Translate the label into the
 player's language.

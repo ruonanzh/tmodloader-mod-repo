@@ -20,7 +20,7 @@ export default function register(pi: ExtensionAPI) {
     name: "install_mod",
     label: "install mod",
     description:
-      "Use action=install to install and verify the validated artifact. The result reports the internal name, installed path and enabled status. For a new mod with a name conflict, the tool suggests an available internal name. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not change which mods are enabled.",
+      "Use action=install to install and verify the validated .tmod. The result reports the internal name, installed path and enabled status. Bundled players and worlds are imported when the enabled mod loads. For a new mod with a name conflict, the tool suggests an available internal name. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not change which mods are enabled.",
     promptSnippet:
       "Install a validated project or remove its recorded game copy",
     promptGuidelines: [
@@ -66,6 +66,8 @@ export default function register(pi: ExtensionAPI) {
             },
           };
         }
+        if (e instanceof InstallFailure && e.reason === "STALE_PRESETS")
+          return failure(e.reason, e.message, "Run validate_mod again.");
         if (e instanceof InstallFailure)
           return failure(
             e.reason,

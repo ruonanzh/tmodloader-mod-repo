@@ -2,7 +2,7 @@
 
 The packaging API builds and verifies one `.tmod` for an existing project under `your_mods/`. Save players with the [player editor](../player/README.md) and select worlds with the [world generator](../world/README.md) before packaging.
 
-Call `buildPresetMod` directly to create the `.tmod`. tModLoader runs the preset importer when it loads the enabled package. The `validate_mod` and `install_mod` tools handle code mod projects separately.
+Run `validate_mod` to build the `.tmod` for preset-only and mixed projects. Run `install_mod` when the player requests installation. tModLoader runs the preset importer when it loads the enabled package.
 
 | Project manifest | Files in the `.tmod` |
 | --- | --- |

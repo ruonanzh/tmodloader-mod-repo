@@ -13,7 +13,7 @@ import {
   existsSync,
 } from "node:fs";
 import { tmodBytes } from "./fixtures/tmod.mjs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   verified,
   toolFailure,
@@ -58,7 +58,7 @@ function setup(t) {
   writeFileSync(tmlAssembly, "loader");
   writeFileSync(join(src, "build.txt"), "version = 1.0");
 
-  function build(version = "1", name = "Coast") {
+  function build(version = "1", name = "Coast", presets) {
     const id = randomUUID();
     const validation = join(mod, "obj", "validation");
     const output = join(validation, id, "save", "Mods");
@@ -79,7 +79,10 @@ function setup(t) {
         tmlDir: cwd,
         loaderHash: sha(tmlAssembly),
         artifactHash: sha(artifact),
-        inputHash: treeHash(join(mod, "src", name)),
+        inputHash: existsSync(join(mod, "src", name))
+          ? treeHash(join(mod, "src", name))
+          : undefined,
+        ...presets,
       }),
     );
 
@@ -706,7 +709,13 @@ test("a changed landed package preserves the prior receipt and backup", async (t
   assert.deepEqual(readFileSync(join(s.tmlRoot, backup)), readFileSync(s.file));
 });
 
-function assertInstalled({ content, details }, root, name, enabled) {
+function assertInstalled(
+  { content, details },
+  root,
+  name,
+  enabled,
+  presets = [],
+) {
   const installedPath = join(root, name + ".tmod");
   const next =
     enabled === null
@@ -720,6 +729,7 @@ function assertInstalled({ content, details }, root, name, enabled) {
     "Installed path: " + installedPath,
     "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
     "The tool did not change which mods the player enabled.",
+    ...presets,
     "NEXT: Ask the player to " + next,
   ].join("\n");
   assert.equal(content, text);
@@ -732,6 +742,132 @@ function assertInstalled({ content, details }, root, name, enabled) {
     installedPath,
     enabled,
     text,
+  });
+}
+
+function addPreset(projectDir, kind, id) {
+  const player = kind === "player";
+  const group = player ? "Players" : "Worlds";
+  const directory = join(projectDir, group.toLowerCase(), id);
+  const extensions = player ? ["plr", "tplr"] : ["wld", "twld"];
+  mkdirSync(join(directory, "working"), { recursive: true });
+  const working = Object.fromEntries(
+    extensions.map((ext) => [ext, `working/${kind}.${ext}`]),
+  );
+  const entries = extensions.map((ext) => {
+    const path = join(directory, working[ext]);
+    writeFileSync(path, `${id} ${ext}`);
+    return [`Presets/${group}/${id}.${ext}`, sha(path)];
+  });
+  writeFileSync(
+    join(directory, `project.${kind}.json`),
+    JSON.stringify({ working }),
+  );
+  return entries;
+}
+
+function presetBuild(s, entries, players, worlds, name = "Coast") {
+  const presetsHash = createHash("sha256")
+    .update(JSON.stringify([...entries].sort()))
+    .digest("hex");
+  return s.build("2", name, { presetsHash, players, worlds });
+}
+
+const stalePresetText =
+  "FAIL: Player or world presets have changed since the last build.\nNEXT: Run validate_mod again.";
+
+test("adding presets invalidates a legacy code-only build", async (t) => {
+  const s = registered(t);
+  assertPass(await s.install());
+  const receipt = join(s.mod, ".pi-mod.json");
+  const prior = [readFileSync(receipt), readFileSync(s.target)];
+  addPreset(s.mod, "player", "scout");
+
+  const result = await s.install();
+  assertFail(result);
+  assert.equal(result.details.reason, "STALE_PRESETS");
+  assert.equal(result.content, stalePresetText);
+  assert.deepEqual([readFileSync(receipt), readFileSync(s.target)], prior);
+  assertPass(await s.uninstall());
+});
+
+test("install reports bundled presets and leaves saves and enabled status intact", async (t) => {
+  const s = registered(t);
+  const entries = [
+    ...addPreset(s.mod, "player", "scout"),
+    ...addPreset(s.mod, "player", "mage"),
+    ...addPreset(s.mod, "world", "inland"),
+  ];
+  const artifact = presetBuild(s, entries, ["mage", "scout"], ["inland"]);
+  const root = join(s.save, "tModLoader");
+  const players = join(root, "Players"), worlds = join(root, "Worlds");
+  mkdirSync(players, { recursive: true });
+  mkdirSync(worlds);
+  writeFileSync(join(players, "Coast_scout.plr"), "original player");
+  writeFileSync(join(worlds, "Coast_inland.wld"), "original world");
+  const hash = [treeHash(players), treeHash(worlds)];
+  mkdirSync(s.tmlRoot);
+  const enabled = join(s.tmlRoot, "enabled.json");
+  writeFileSync(enabled, '["Coast","Unrelated"]');
+
+  assertInstalled(await s.install(), s.tmlRoot, "Coast", true, [
+    "Bundled players: 2",
+    "Bundled worlds: 1",
+    "These presets are imported when the mod loads. Existing saves are preserved.",
+  ]);
+  assert.deepEqual(readFileSync(s.target), readFileSync(artifact));
+  assert.deepEqual([treeHash(players), treeHash(worlds)], hash);
+  assert.equal(readFileSync(enabled, "utf8"), '["Coast","Unrelated"]');
+
+  const receipt = join(s.mod, ".pi-mod.json");
+  const prior = [readFileSync(receipt), readFileSync(s.target)];
+  writeFileSync(join(s.mod, "worlds", "inland", "working", "world.wld"), "edit");
+  const result = await s.install();
+  assertFail(result);
+  assert.equal(result.details.reason, "STALE_PRESETS");
+  assert.equal(result.content, stalePresetText);
+  assert.deepEqual([readFileSync(receipt), readFileSync(s.target)], prior);
+  assertPass(await s.uninstall());
+  assert.deepEqual([treeHash(players), treeHash(worlds)], hash);
+  assert.equal(readFileSync(enabled, "utf8"), '["Coast","Unrelated"]');
+});
+
+for (const name of ["Presets_coast", "Presets_" + "a".repeat(119)]) {
+  test(`a pure preset project can rebuild with a suggested name (${name.length} bytes)`, async (t) => {
+    const s = registered(t);
+    rmSync(join(s.mod, "src"), { recursive: true });
+    const entries = addPreset(s.mod, "world", "inland");
+    const nameFile = join(s.mod, "preset-name.txt");
+    if (name !== "Presets_coast") writeFileSync(nameFile, name + "\n");
+    presetBuild(s, entries, [], ["inland"], name);
+    mkdirSync(s.tmlRoot, { recursive: true });
+    const existing = join(s.tmlRoot, name + ".tmod");
+    const existingBytes = tmodBytes(name);
+    writeFileSync(existing, existingBytes);
+
+    const conflict = await s.install();
+    assertFail(conflict);
+    assert.equal(conflict.details.reason, "NAME_CONFLICT");
+    assert.equal(conflict.details.suggestedName, name.slice(0, 121) + "_pimod");
+    assert.ok(!existsSync(join(s.mod, ".pi-mod.json")));
+    const suggested = conflict.details.suggestedName;
+    writeFileSync(nameFile, suggested + "\n");
+    assertFail(await s.install());
+    assert.ok(!existsSync(join(s.tmlRoot, suggested + ".tmod")));
+    const artifact = presetBuild(s, entries, [], ["inland"], suggested);
+
+    assertInstalled(await s.install(), s.tmlRoot, suggested, false, [
+      "Bundled players: 0",
+      "Bundled worlds: 1",
+      "These presets are imported when the mod loads. Existing saves are preserved.",
+    ]);
+    assert.deepEqual(readFileSync(existing), existingBytes);
+    assert.deepEqual(
+      readFileSync(join(s.tmlRoot, suggested + ".tmod")),
+      readFileSync(artifact),
+    );
+    assert.ok(!existsSync(join(s.tmlRoot, "enabled.json")));
+    assert.ok(!existsSync(join(s.save, "tModLoader", "Worlds")));
   });
 }
 

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { project, requirePlain, sha } from "./mod-artifacts.ts";
+import { modSource, project, requirePlain, sha } from "./mod-project.ts";
 import { buildTml } from "./tml-build.ts";
 
 const importerName = "AutoPresetImport.cs";
@@ -95,7 +95,7 @@ function readPreset(
   return { id, kind, files };
 }
 
-function snapshot(projectDir: string, signal?: AbortSignal) {
+export function presetSnapshot(projectDir: string, signal?: AbortSignal) {
   const presets: Preset[] = [];
   for (const kind of ["player", "world"] as const) {
     const parent = join(projectDir, kinds[kind].directory);
@@ -108,8 +108,6 @@ function snapshot(projectDir: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const legacy = readPreset(join(projectDir, "world"), "world");
   if (legacy) presets.push(legacy);
-  assert.ok(presets.length, "No player or world presets found");
-
   const ids = new Set<string>();
   for (const { kind, id } of presets) {
     const key = kind + "/" + id.toLowerCase();
@@ -118,7 +116,9 @@ function snapshot(projectDir: string, signal?: AbortSignal) {
   }
   const files = presets.flatMap((preset) => preset.files);
   const expected = new Map(files.map((file) => [file.entry, file.digest]));
-  const presetsHash = digest(JSON.stringify([...expected].sort()));
+  const presetsHash = files.length
+    ? digest(JSON.stringify([...expected].sort()))
+    : undefined;
   const players = presets
     .filter((preset) => preset.kind === "player")
     .map((preset) => preset.id)
@@ -138,27 +138,40 @@ function shellName(label: string) {
   return `Presets_${safe.slice(0, 100)}__${digest(label).slice(0, 12)}`;
 }
 
+export function presetModName(mod: string) {
+  const file = join(mod, "preset-name.txt");
+  const stat = requirePlain(file);
+  if (!stat) return shellName(basename(mod));
+  assert.ok(stat.isFile(), "Expected a regular file: preset-name.txt");
+  const name = readFileSync(file, "utf8").trim();
+  assert.ok(
+    safeId(name) && /^[A-Za-z][A-Za-z0-9_]{0,126}$/.test(name),
+    "Invalid internal name in preset-name.txt",
+  );
+  return name;
+}
+
 export async function buildPresetMod({
   projectDir,
   tmlDir,
   root,
   signal,
+  presets,
 }: {
   projectDir: string;
   tmlDir: string;
   root: string;
   signal?: AbortSignal;
+  presets?: ReturnType<typeof presetSnapshot>;
 }) {
   signal?.throwIfAborted();
   const requested = resolve(projectDir);
   const mod = project(dirname(dirname(requested)), requested);
-  const selected = snapshot(mod, signal);
-  const src = join(mod, "src");
-  const sourceNames = folders(src);
-  assert.ok(sourceNames.length <= 1, "Expected one src/<name>/ directory");
-  const sourceDir = sourceNames.length ? join(src, sourceNames[0]) : undefined;
+  const selected = presets ?? presetSnapshot(mod, signal);
+  assert.ok(selected.presetsHash, "No player or world presets found");
+  const sourceDir = modSource(mod);
   const label = basename(mod);
-  const name = sourceDir ? basename(sourceDir) : shellName(label);
+  const name = sourceDir ? basename(sourceDir) : presetModName(mod);
 
   function prepareSource(stage: string) {
     if (!sourceDir) {
@@ -211,7 +224,7 @@ export async function buildPresetMod({
     prepareSource,
     expectedPresets: selected.expected,
   });
-  const now = snapshot(mod, signal);
+  const now = presetSnapshot(mod, signal);
   assert.equal(
     now.presetsHash,
     selected.presetsHash,

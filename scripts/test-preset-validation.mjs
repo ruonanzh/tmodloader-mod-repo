@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { test } from "node:test";
+import { isExcludedInput, readTmod } from "../.pi/lib/tml-build.ts";
+import { tmodBytes } from "./fixtures/tmod.mjs";
+
+let onBuild;
+let diagnosed;
+let diagnosticErrors = [];
+const key = Symbol.for("test-preset-validation.dependencies");
+globalThis[key] = {
+  isExcludedInput,
+  readTmod,
+  async buildTml({ root, sourceDir, name = basename(sourceDir), prepareSource }) {
+    const stage = join(root, "src", name);
+    mkdirSync(stage, { recursive: true });
+    if (sourceDir) cpSync(sourceDir, stage, { recursive: true });
+    prepareSource?.(stage);
+    onBuild?.({ name, stage });
+    const artifact = join(root, "save", "Mods", name + ".tmod");
+    mkdirSync(dirname(artifact), { recursive: true });
+    writeFileSync(artifact, tmodBytes(name));
+    return { artifact, version: "1.0.0", log: join(root, "out.log") };
+  },
+  async diagnose(root) {
+    diagnosed = root;
+    return { warnings: [], errors: diagnosticErrors, itemBindings: [] };
+  },
+};
+
+const lib = new URL("../.pi/lib/", import.meta.url).href;
+const hook = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      context.parentURL?.startsWith(lib) &&
+      ["./tml-build.ts", "./tml-diagnostics.ts"].includes(specifier)
+    ) {
+      return {
+        shortCircuit: true,
+        url: "data:text/javascript," + encodeURIComponent(`
+          export const { buildTml, diagnose, isExcludedInput, readTmod } =
+            globalThis[Symbol.for("test-preset-validation.dependencies")];
+        `),
+      };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { default: register } = await import("../.pi/extensions/mod-lint.ts");
+const { verified } = await import("../.pi/lib/mod-artifacts.ts");
+hook.deregister();
+
+function setup(t) {
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "validate-presets-")));
+  t.after(() => {
+    onBuild = undefined;
+    diagnosed = undefined;
+    diagnosticErrors = [];
+    rmSync(cwd, { recursive: true, force: true });
+  });
+  const modDir = "your_mods/Coast";
+  const mod = join(cwd, modDir);
+  mkdirSync(mod, { recursive: true });
+  const tmlAssembly = join(cwd, "tModLoader.dll");
+  writeFileSync(tmlAssembly, "fixture loader");
+  writeFileSync(
+    join(cwd, ".gamer-agent.local.json"),
+    JSON.stringify({ tmlDir: cwd, tmlAssembly }),
+  );
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  return {
+    mod,
+    source() {
+      const src = join(mod, "src", "CoastMod");
+      mkdirSync(src, { recursive: true });
+      writeFileSync(join(src, "build.txt"), "version = 1.0\n");
+      return src;
+    },
+    async validate() {
+      const result = await tool.execute("test", { modDir }, t.signal, undefined, { cwd });
+      assert.equal(result.details.text, result.content[0].text);
+      return result.details;
+    },
+    installArtifact: () => verified(mod, { forInstall: true }),
+  };
+}
+
+function pair(mod, kind, id) {
+  const dir = join(mod, kind + "s", id);
+  const extensions = kind === "player" ? ["plr", "tplr"] : ["wld", "twld"];
+  mkdirSync(join(dir, "working"), { recursive: true });
+  const working = Object.fromEntries(extensions.map((ext) => {
+    const path = `working/${kind}.${ext}`;
+    writeFileSync(join(dir, path), `${id} ${ext}`);
+    return [ext, path];
+  }));
+  writeFileSync(join(dir, `project.${kind}.json`), JSON.stringify({ working }));
+  return dir;
+}
+
+const stale = { message: "Player or world presets have changed since the last build." };
+
+test("validate_mod builds a preset-only player project and reports its IDs", async (t) => {
+  const { mod, validate, installArtifact } = setup(t);
+  pair(mod, "player", "scout");
+  onBuild = ({ name, stage }) => {
+    assert.equal(name, "Presets_Coast");
+    assert.equal(readFileSync(join(stage, "Presets", "Players", "scout.plr"), "utf8"), "scout plr");
+  };
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  assert.equal(diagnosed, undefined);
+  assert.deepEqual(result.players, ["scout"]);
+  assert.deepEqual(result.worlds, []);
+  assert.match(result.text, /^Packaged players: 1$/m);
+  assert.match(result.text, /^Packaged worlds: 0$/m);
+  assert.deepEqual((await installArtifact()).players, ["scout"]);
+});
+
+test("validate_mod builds only selected worlds and honors a preset-only internal name", async (t) => {
+  const { mod, validate, installArtifact } = setup(t);
+  pair(mod, "world", "valley");
+  const preview = join(mod, ".preview", "world-candidates", "preview");
+  mkdirSync(preview, { recursive: true });
+  writeFileSync(join(preview, "world.wld"), "candidate");
+  const nameFile = join(mod, "preset-name.txt");
+  writeFileSync(nameFile, "Presets_Coast_pimod\n");
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  assert.deepEqual(result.players, []);
+  assert.deepEqual(result.worlds, ["valley"]);
+  assert.match(result.text, /^Packaged worlds: 1$/m);
+  assert.equal((await installArtifact()).name, "Presets_Coast_pimod");
+  writeFileSync(nameFile, "Presets_Coast_pimod2");
+  await assert.rejects(installArtifact(), /changed input/i);
+  writeFileSync(nameFile, "../invalid");
+  assert.match((await validate()).text, /^FAIL: .*preset-name\.txt/m);
+});
+
+test("mixed validation checks source and packages players and worlds with the source identity", async (t) => {
+  const { mod, source, validate, installArtifact } = setup(t);
+  const src = source();
+  writeFileSync(join(dirname(src), ".DS_Store"), "unrelated file");
+  pair(mod, "player", "scout");
+  pair(mod, "world", "valley");
+  writeFileSync(join(mod, "preset-name.txt"), "IgnoredWithSource");
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  assert.equal(diagnosed, src);
+  assert.deepEqual(result.players, ["scout"]);
+  assert.deepEqual(result.worlds, ["valley"]);
+  assert.equal((await installArtifact()).name, "CoastMod");
+  const receipt = join(mod, "obj", "validation", "current.json");
+  const record = JSON.parse(readFileSync(receipt, "utf8"));
+  writeFileSync(receipt, JSON.stringify({ ...record, players: null, worlds: [] }));
+  const checked = await installArtifact();
+  assert.deepEqual(checked.players, ["scout"]);
+  assert.deepEqual(checked.worlds, ["valley"]);
+  diagnosticErrors = ["fixture diagnostic error"];
+  assert.match((await validate()).text, /^FAIL: .*fixture diagnostic error/m);
+  await assert.rejects(installArtifact(), /changed input/i);
+});
+
+test("preset edits and removals block installation but allow continued development", async (t) => {
+  const { mod, validate, installArtifact } = setup(t);
+  const player = pair(mod, "player", "scout");
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  const artifact = (await installArtifact()).artifact;
+  writeFileSync(join(player, "working", "player.plr"), "edited");
+  assert.equal((await verified(mod)).artifact, artifact);
+  await assert.rejects(installArtifact(), stale);
+  rmSync(join(player, "working", "player.tplr"));
+  assert.equal((await verified(mod)).artifact, artifact);
+  await assert.rejects(installArtifact(), stale);
+  rmSync(player, { recursive: true });
+  assert.equal((await verified(mod)).artifact, artifact);
+  await assert.rejects(installArtifact(), stale);
+});
+
+test("code-only validation keeps its shape and detects later additions before installation", async (t) => {
+  const { mod, source, validate, installArtifact } = setup(t);
+  const src = source();
+  const old = await validate();
+  assert.ok(old.ok, old.text);
+  assert.equal(old.players, undefined);
+  assert.equal(old.worlds, undefined);
+  assert.doesNotMatch(old.text, /Packaged/);
+  const artifact = (await installArtifact()).artifact;
+  pair(mod, "world", "valley");
+  assert.equal((await verified(mod)).artifact, artifact);
+  await assert.rejects(installArtifact(), stale);
+  const mixed = await validate();
+  assert.ok(mixed.ok, mixed.text);
+  assert.deepEqual((await installArtifact()).worlds, ["valley"]);
+  writeFileSync(join(src, "build.txt"), "version = 2.0\n");
+  await assert.rejects(verified(mod), /changed input/i);
+});
+
+test("validate_mod rejects an empty project and a preset added during a code build", async (t) => {
+  const { source, mod, validate, installArtifact } = setup(t);
+  const empty = await validate();
+  assert.equal(empty.ok, false, empty.text);
+  source();
+  onBuild = () => pair(mod, "player", "scout");
+  const changed = await validate();
+  assert.equal(changed.ok, false, changed.text);
+  assert.match(changed.text, /presets.*changed/i);
+  await assert.rejects(installArtifact());
+});
