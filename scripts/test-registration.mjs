@@ -68,6 +68,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "multiplayer",
     "npc",
     "player",
+    "player-preset",
     "projectile",
     "recipe",
     "setup-workspace",

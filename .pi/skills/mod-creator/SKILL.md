@@ -15,14 +15,17 @@ Apply these steps to every task, including research-only questions.
 
 ## Start with the request
 
-| World task | Skill |
+| Task | Skill |
 |---|---|
 | Generate a world, search seeds or compare candidates | [World generation](../world-generation/SKILL.md#generate-or-compare-worlds) |
 | View or analyze an existing world, build, or work with a World Editor selection | [World editing](../world-edit/SKILL.md) |
+| Create or edit a character, change its starting equipment, inventory, appearance or buffs, or respond to Player Mod Page feedback | [Player presets](../player-preset/SKILL.md) |
 
-When the world request is clear and requires no mod code, use the relevant
-world skill directly. Skip unrelated game mechanics and source lookups.
-Follow the world skill's Mod Page, player confirmation and delivery steps.
+When a world or character request is clear and requires no mod code,
+use the relevant skill directly. Skip unrelated game mechanics and
+source lookups.
+
+Follow that skill's Mod Page, player confirmation and delivery steps.
 
 Continue here for gameplay mods and changes to the game's generation rules.
 
@@ -60,7 +63,7 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Behavior | Guide |
 |---|---|
 | Movement, collision and hits of fired objects | [Projectiles](../projectile/SKILL.md) |
-| Character stats, abilities and per-player data | [Players](../player/SKILL.md) |
+| Character abilities, stat modifiers and per-player behavior implemented with ModPlayer | [Player effects](../player/SKILL.md) |
 | Enemies, spawns and loot | [NPCs](../npc/SKILL.md) |
 | Boss encounters and phases | [Bosses](../boss/SKILL.md) |
 | Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
