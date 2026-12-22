@@ -8,7 +8,12 @@ import {
 } from "../lib/art-tool-files.ts";
 import { markdownPath } from "../lib/asset-worker.ts";
 import { worldEditorLink } from "../../tools/world/delivery.ts";
-import { viewWorld } from "../../tools/world/view.ts";
+import type { viewWorld } from "../../tools/world/view.ts";
+import { runWorldProcess } from "../lib/world-process.ts";
+
+type RenderedView = Omit<Awaited<ReturnType<typeof viewWorld>>, "png"> & {
+  png: string;
+};
 
 export default function register(pi: ExtensionAPI) {
   pi.registerTool({
@@ -50,7 +55,7 @@ export default function register(pi: ExtensionAPI) {
         }),
       ),
     }),
-    async execute(_id, args, _signal, _update, ctx) {
+    async execute(_id, args, signal, _update, ctx) {
       const {
         file: manifest,
         root,
@@ -60,13 +65,17 @@ export default function register(pi: ExtensionAPI) {
         args.out === undefined
           ? undefined
           : modFile(workspace, root, args.out, ".png");
-      const { png, ...bounds } = await viewWorld(ctx.cwd, args);
+      const { png, ...bounds }: RenderedView = JSON.parse(
+        await runWorldProcess(ctx.cwd, { action: "view", args }, signal),
+      );
       const { x, y, width, height } = bounds;
       const lines = [
         `PASS World map with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
         worldEditorLink(workspace, manifest),
       ];
-      const output = target && publishArtOutput(workspace, target, png);
+      const output =
+        target &&
+        publishArtOutput(workspace, target, Buffer.from(png, "base64"));
       if (target && output) {
         lines.push(`[World PNG](${markdownPath(output)})`);
         if (output !== portablePath(workspace, target)) {
@@ -81,7 +90,7 @@ export default function register(pi: ExtensionAPI) {
           },
           {
             type: "image",
-            data: png.toString("base64"),
+            data: png,
             mimeType: "image/png",
           },
         ],

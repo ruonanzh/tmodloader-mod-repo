@@ -132,3 +132,14 @@ test("a selected world can publish previews in the bound project without followi
   symlinkSync(worldDir, join(root, linked), "junction");
   await assert.rejects(viewWorld(root, { world: linked + "/project.world.json" }), /LINK/);
 });
+
+test("registered world previews preserve errors and never publish a cancelled result", async t => {
+  const { root } = await setup(t);
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  const out = "your_mods/test/.preview/invalid.png";
+  const view = (x, signal) => tool.execute("view", { world, x, y: 0, out }, signal, undefined, { cwd: root });
+  await assert.rejects(view(width), /out of world bounds/);
+  await assert.rejects(view(0, AbortSignal.abort()), { name: "AbortError" });
+  assert.deepEqual(readdirSync(join(root, "your_mods/test")), ["world"]);
+});
