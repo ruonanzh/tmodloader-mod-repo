@@ -13,6 +13,7 @@ import {
   copyFileSync,
   readdirSync,
 } from "node:fs";
+import { presetDisplayName } from "./presets.ts";
 import { readPaths, saveRoot } from "./game-paths.ts";
 import {
   requirePlain,
@@ -173,9 +174,20 @@ function enabledState(root: string, name: string): boolean | null {
   }
 }
 
+function installationDisplayName(mod: string, name: string, source?: string) {
+  if (!source) return presetDisplayName(mod, name);
+  try {
+    const build = readFileSync(join(source, "build.txt"), "utf8");
+    return build.match(/^\s*displayName[ \t]*=([^\r\n]*)/im)?.[1].trim() || name;
+  } catch {
+    return name;
+  }
+}
+
 function installedResult(
   root: string,
   installedPath: string,
+  displayName: string,
   { name, players = [], worlds = [] }: {
     name: string;
     players?: readonly string[];
@@ -203,10 +215,12 @@ function installedResult(
     installed: true,
     verified: true,
     name,
+    displayName,
     installedPath,
     enabled,
     text: [
       "PASS: Installed and verified " + name + ".",
+      "Display name: " + displayName,
       "Internal name: " + name,
       "Installed path: " + installedPath,
       "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
@@ -258,6 +272,7 @@ async function transact(
         })
       : undefined;
   if (!next && !prior) throw Error("No installation receipt");
+  const displayName = next ? installationDisplayName(mod, next.name, next.root) : "";
   const kind = next?.kind ?? prior!.kind;
   if (kind !== "tml" || requirePlain(join(mod, "pack")))
     throw Error("Package type changed");
@@ -432,7 +447,7 @@ async function transact(
       };
     }
   }
-  if (target) return installedResult(root, target, next);
+  if (target) return installedResult(root, target, displayName, next);
   return {
     ok: true,
     text:

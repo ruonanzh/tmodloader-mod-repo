@@ -13,7 +13,11 @@ Start this procedure only when the player asks to install the mod in their game.
 
 If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
 
-Replace the placeholder with the actual directory name. Use the verified internal name, installed path and enabled status returned by install_mod. Give the player the relevant next step. For bundled presets, tell the player to enable the mod in Manage Mods if needed and reload. The presets then appear in the character and world selection lists. Existing saves are preserved.
+Replace the placeholder with the actual directory name. Follow the next step returned by `install_mod`. Use the display name in player instructions and the internal name for troubleshooting.
+
+Bundled characters and worlds appear in their selection lists when the enabled mod loads.
+
+When updating a preset, explain that existing saves keep their progress. To use the updated preset, the player can delete the old copy in the game and reload the mod. This deletes the old progress.
 
 ### Name conflicts
 

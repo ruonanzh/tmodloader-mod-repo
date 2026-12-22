@@ -129,9 +129,19 @@ to keep single-player and multiplayer behavior compatible.
 
 ## Test before delivery
 
+Test the content you changed.
+
+- Player presets. Read the saved character and check the requested changes.
+- World presets. Inspect the selected world and check the requested changes.
+- Gameplay code. Follow the tests below.
+
+For mixed projects, use the applicable checks. The headless `world` command creates a new test world. It does not check a bundled world or character.
+
+### Gameplay code
+
 Test in tModLoader. Use disposable test worlds and characters. Never copy player saves from Terraria. Check the changed behavior, an unaffected case and restoration after disabling the mod.
 
-1. For tModLoader, immediately after validation follow the [runner instructions](../../../tools/headless-test/README.md). Keep all probes and test data outside the delivery tree.
+1. After validation, follow the [runner instructions](../../../tools/headless-test/README.md). Keep all probes and test data outside the delivery tree.
 2. Exercise the game action the player would use. Check loading, the changed behavior, and an unaffected case.
 
    For gameplay effects, adapt the [C# examples](../../../tools/headless-test/README.md#test-gameplay-effects) to the player's request. Add tests for specific conditions and interactions. Keep scripts in `.preview/tests/` inside the bound project.
@@ -142,7 +152,7 @@ Test in tModLoader. Use disposable test worlds and characters. Never copy player
 
    Use `--control` to compare behavior with and without the mod. The script receives a null target in the control phase.
 
-3. Run the appropriate command from the workspace root. Replace the example path with the bound directory. For dirt to clay, use the approved quantity. For world data, use the second command.
+3. Run the appropriate command from the workspace root. Replace the example path with the bound directory. For dirt to clay, use the approved quantity. For code that changes world generation or world state, use the second command.
 
 ```sh
 node tools/headless-test/run.ts your_mods/clay_recipe recipe 7

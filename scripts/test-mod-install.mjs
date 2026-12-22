@@ -715,6 +715,7 @@ function assertInstalled(
   name,
   enabled,
   presets = [],
+  displayName = name,
 ) {
   const installedPath = join(root, name + ".tmod");
   const next =
@@ -725,6 +726,7 @@ function assertInstalled(
         : "enable the mod in Manage Mods and reload mods.";
   const text = [
     "PASS: Installed and verified " + name + ".",
+    "Display name: " + displayName,
     "Internal name: " + name,
     "Installed path: " + installedPath,
     "Enabled: " + (enabled === null ? "unknown" : enabled ? "yes" : "no"),
@@ -739,6 +741,7 @@ function assertInstalled(
     installed: true,
     verified: true,
     name,
+    displayName,
     installedPath,
     enabled,
     text,
@@ -860,7 +863,7 @@ for (const name of ["Presets_coast", "Presets_" + "a".repeat(119)]) {
       "Bundled players: 0",
       "Bundled worlds: 1",
       "These presets are imported when the mod loads. Existing saves are preserved.",
-    ]);
+    ], "coast");
     assert.deepEqual(readFileSync(existing), existingBytes);
     assert.deepEqual(
       readFileSync(join(s.tmlRoot, suggested + ".tmod")),
@@ -870,6 +873,13 @@ for (const name of ["Presets_coast", "Presets_" + "a".repeat(119)]) {
     assert.ok(!existsSync(join(s.save, "tModLoader", "Worlds")));
   });
 }
+
+test("installation reports the display name from the validated source", async (t) => {
+  const s = registered(t);
+  writeFileSync(join(s.src, "build.txt"), "version = 2.0\r\ndisplayName = Côte = Coast\r\n");
+  s.build("2");
+  assertInstalled(await s.install(), s.tmlRoot, "Coast", false, [], "Côte = Coast");
+});
 
 test("enabled.json is read without changes after installation and updates", async (t) => {
   const s = registered(t);

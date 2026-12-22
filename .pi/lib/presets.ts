@@ -138,6 +138,10 @@ function shellName(label: string) {
   return `Presets_${safe.slice(0, 100)}__${digest(label).slice(0, 12)}`;
 }
 
+export function presetDisplayName(mod: string, name: string) {
+  return basename(mod).replace(/[\r\n\u2028\u2029]/g, " ").trim() || name;
+}
+
 export function presetModName(mod: string) {
   const file = join(mod, "preset-name.txt");
   const stat = requirePlain(file);
@@ -170,12 +174,11 @@ export async function buildPresetMod({
   const selected = presets ?? presetSnapshot(mod, signal);
   assert.ok(selected.presetsHash, "No player or world presets found");
   const sourceDir = modSource(mod);
-  const label = basename(mod);
   const name = sourceDir ? basename(sourceDir) : presetModName(mod);
 
   function prepareSource(stage: string) {
     if (!sourceDir) {
-      const title = label.replace(/[\r\n\u2028\u2029]/g, " ").trim() || name;
+      const title = presetDisplayName(mod, name);
       writeFileSync(
         join(stage, "build.txt"),
         `displayName = ${title}\nauthor = Player\nversion = 0.1\n`,
