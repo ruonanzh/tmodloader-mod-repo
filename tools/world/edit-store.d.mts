@@ -6,6 +6,7 @@ type WorldInput = {
   baseRevision?: string;
   tmlDir?: string;
   artifact?: string;
+  mod?: boolean;
   signal?: AbortSignal;
 };
 export function readEditProject(manifestPath: string): {
@@ -32,6 +33,7 @@ export function readEditProject(manifestPath: string): {
 type SaveResult = Awaited<ReturnType<typeof validateWorldPair>> & {
   edit?: { tiles: number; walls: number; liquids: number };
   hashes: PairHashes;
+  revision: string;
 };
 
 export function saveWorldEdits(

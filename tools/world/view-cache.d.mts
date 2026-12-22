@@ -1,4 +1,10 @@
 export const maxWorldBytes: number;
+export function moveViewCache(
+  directory: string,
+  next: string | undefined,
+  previous: string,
+  move: (from: string, to: string) => void,
+): void;
 export function createViewCache(worldDir: string): Promise<{
   version: number;
   sha256: string;

@@ -120,7 +120,12 @@ In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.jso
 
 The map displays vanilla `.wld` data. To inspect modded data in the `.twld` sidecar, open the pair in a script. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
-Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds remain playable without a preview. The cache is a snapshot. After changing a working save outside the app, move the old `view/` directory aside and rebuild the cache. For a previously selected world that lacks a cache, run this command with the actual manifest path and open the manifest again.
+Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds
+remain playable without a preview. The cache is a snapshot of the working
+`.wld`. If the working save changed outside the app, or the cache is missing
+or damaged, run this command with the actual manifest path and open the
+manifest again. The command rebuilds the cache in place and preserves
+unrelated files in `view/`.
 
 ```sh
 node tools/world/view-cache.mjs your_mods/river_world/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json
@@ -208,14 +213,28 @@ containers requires type information the script API currently cannot supply.
 
 `save(world)` takes the object returned by `open`. It stages the edited pair,
 checks that tModLoader can load it, then publishes both working files and
-refreshes the map cache when supported. It records the working hashes in the
-manifest and retains the original pair. The result includes reload verification,
-timings and working hashes. A changed manifest or working file blocks the save.
-Open the manifest again for a new batch. For questions, open and read the pair
-without calling `save`.
+refreshes the map cache when supported. Other files and folders in `working/`
+stay in place. It records the working hashes in the manifest and retains the
+original pair. The result includes reload verification, timings and working
+hashes. Make more edits on the same object and call `save(world)` again after
+the previous save finishes. Each save checks the revision published by the
+preceding save. If the manifest or working files change elsewhere, open the
+current manifest again before editing. For read-only inspection, call `open`
+on its own.
 
 The workspace's recorded tModLoader installation is used at save time. Pass
 `{ tmlDir }` to `open` to select a specific installation. For a world with a
-target mod, saving uses the matching validated package. Pass `{ artifact }`
-to `open` to supply the matching `.tmod` explicitly. Check that the saved world
-meets the requested change and refresh any open map editor.
+target mod, saving uses the project's current verified package with the
+same internal name. Run `validate_mod` again after a source or loader change. A
+newly validated build of that mod can have a different package hash or mod
+version. The loader version recorded by a previous generation or save is
+historical. Compatibility is checked against the loader and package used for
+the current save. Pass `{ artifact }` to `open` to supply a `.tmod` with the
+same internal name explicitly.
+
+To associate a previously untargeted world with the project's verified mod,
+pass `{ mod: true }` to `open` and save the world. You can combine this option
+with `artifact` to supply the package explicitly. After successful reload
+verification, the working sidecar lists the mod and the manifest records its
+internal name, mod version and package hash. Check that the saved world meets
+the requested change and refresh any open map editor.

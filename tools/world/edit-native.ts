@@ -28,13 +28,14 @@ type Target = {
   artifactHash: string;
   name: string;
   version: string;
-  modVersion?: string;
 };
 
 type Report = {
   run: string;
   width: number;
   height: number;
+  tmlVersion: string;
+  targetVersion?: string;
 };
 
 const pairNames = ["world.wld", "world.twld"];
@@ -73,10 +74,24 @@ async function hashPair(directory: string, signal?: AbortSignal) {
   );
 }
 
-async function readReport(file: string, run: string): Promise<Report> {
+async function readReport(
+  file: string,
+  run: string,
+  tmlVersion: string,
+  target?: Target,
+): Promise<Report> {
   await checkFile(file);
   const report = JSON.parse(await readFile(file, "utf8")) as Report;
   assert.equal(report.run, run, "Native report run");
+  assert.equal(report.tmlVersion, tmlVersion, "Native report loader version");
+  if (target) {
+    assert.ok(
+      typeof report.targetVersion === "string" && report.targetVersion.trim(),
+      "Native report target version missing",
+    );
+  } else {
+    assert.equal(report.targetVersion, undefined, "Unexpected native report target version");
+  }
   for (const value of [report.width, report.height]) {
     assert.ok(
       Number.isSafeInteger(value) && value > 0,
@@ -88,14 +103,12 @@ async function readReport(file: string, run: string): Promise<Report> {
 
 export async function validateWorldPair({
   tmlDir,
-  tmlVersion,
   stage,
   working,
   target,
   signal,
 }: {
   tmlDir: string;
-  tmlVersion?: string;
   stage: string;
   working: string;
   target?: Target;
@@ -162,8 +175,6 @@ export async function validateWorldPair({
     root: join(stage, "build"),
     signal,
   });
-  if (tmlVersion !== undefined)
-    assert.equal(built.version, tmlVersion, "World loader build version");
   if (target)
     assert.equal(built.version, target.version, "Target loader build version");
   const buildMs = Math.round(performance.now() - buildStarted);
@@ -208,7 +219,6 @@ export async function validateWorldPair({
       report,
       tmlVersion: built.version,
       target: target?.name,
-      targetVersion: target?.modVersion,
     }),
   );
   await ctx.run([
@@ -225,7 +235,7 @@ export async function validateWorldPair({
     "-noupnp",
     "-autoshutdown",
   ]);
-  const verification = await readReport(report, run);
+  const verification = await readReport(report, run, built.version, target);
   assert.deepEqual(
     (await readdir(directory)).sort(),
     [...pairNames].sort(),

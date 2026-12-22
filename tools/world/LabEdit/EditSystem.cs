@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent;
@@ -19,10 +20,11 @@ namespace LabEdit;
 public sealed class LabEdit : Mod { }
 
 internal sealed record ValidationRequest(
-    string Run, string Save, string World, string Report, string TmlVersion,
-    string Target, string TargetVersion);
+    string Run, string Save, string World, string Report, string TmlVersion, string Target);
 
-internal sealed record ValidationReport(string Run, int Width, int Height);
+internal sealed record ValidationReport(
+    string Run, int Width, int Height, string TmlVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string TargetVersion);
 
 public sealed class EditSystem : ModSystem
 {
@@ -125,9 +127,6 @@ public sealed class EditSystem : ModSystem
                 .SequenceEqual(expectedMods), "Unexpected loaded mods");
             Require(Loader.Mods.Where(mod => mod.Name != "ModLoader")
                 .All(mod => mod.TModLoaderVersion.ToString() == request.TmlVersion), "Mod loader version mismatch");
-            if (request.TargetVersion != null)
-                Require(request.Target != null && Loader.GetMod(request.Target).Version.ToString() == request.TargetVersion,
-                    "Target mod version mismatch");
 
             string sidecar = Path.ChangeExtension(request.World, ".twld");
             Require(File.Exists(sidecar), "Native world sidecar missing");
@@ -137,8 +136,11 @@ public sealed class EditSystem : ModSystem
             Require(header.GetList<string>("usedMods").SequenceEqual(target), "World mod list mismatch");
             Require(header.GetCompound("saveModDataErrors").Count == 0, "World contains mod save errors");
             ValidateReferences(data);
+            string targetVersion = request.Target == null ? null : Loader.GetMod(request.Target).Version.ToString();
+            var report = new ValidationReport(request.Run, Main.maxTilesX, Main.maxTilesY,
+                BuildInfo.tMLVersion.ToString(), targetVersion);
             using (var output = new FileStream(request.Report, FileMode.CreateNew))
-                JsonSerializer.Serialize(output, new ValidationReport(request.Run, Main.maxTilesX, Main.maxTilesY), Json);
+                JsonSerializer.Serialize(output, report, Json);
             Environment.Exit(0);
         }
         catch (Exception error)

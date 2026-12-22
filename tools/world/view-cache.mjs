@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
+import { constants, mkdirSync, readdirSync, renameSync } from "node:fs";
+import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { worldPaths } from "./paths.ts";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -16,8 +16,14 @@ const partBytes = partCharacters * 3 / 4;
 const maxParts = Math.ceil(maxCompressedBytes / partBytes);
 const usage = "Usage: node tools/world/view-cache.mjs your_mods/<project>/worlds/<candidate-id>/project.world.json";
 
+function directoryExists(path) {
+  const stat = requirePlain(path);
+  if (stat && !stat.isDirectory()) throw Error("DIRECTORY: Expected a directory at " + path);
+  return Boolean(stat);
+}
+
 function requireDirectory(path) {
-  if (!requirePlain(path)?.isDirectory()) throw Error("DIRECTORY: Expected a directory at " + path);
+  if (!directoryExists(path)) throw Error("DIRECTORY: Expected a directory at " + path);
 }
 
 async function readBounded(path, limit) {
@@ -47,79 +53,126 @@ async function readBounded(path, limit) {
   }
 }
 
-function invalidCache(directory, cause) {
-  return Error("VIEW_CACHE_INVALID: Move the existing " + directory + " directory aside before preparing the map again.", { cause });
+export function moveViewCache(directory, next, previous, move) {
+  if (!directoryExists(directory)) {
+    if (next) move(next, directory);
+    return;
+  }
+  const chunks = next ? readdirSync(next).filter(name => /^(0|[1-9]\d*)\.txt$/.test(name)) : [];
+  const names = new Set(readdirSync(directory));
+  const existing = ["meta.json", ...chunks].filter(name => {
+    const path = join(directory, name);
+    const stat = requirePlain(path);
+    if (!stat) return false;
+    // A case-insensitive filesystem can resolve a different entry at this path.
+    if (!names.has(name) || !stat.isFile()) throw Error("FILE: Expected a regular file at " + path);
+    return true;
+  });
+  // Withdraw the old metadata before changing its chunks. Publish new metadata last.
+  if (existing.length) mkdirSync(previous);
+  for (const name of existing) move(join(directory, name), join(previous, name));
+  if (next) {
+    for (const name of [...chunks, "meta.json"]) move(join(next, name), join(directory, name));
+  }
+}
+
+async function readCacheFile(path, limit) {
+  try {
+    return await readBounded(path, limit);
+  } catch (cause) {
+    if (cause.code !== "ENOENT" && !/^(FILE|FILE_SIZE|FILE_CHANGED):/.test(cause.message)) throw cause;
+  }
 }
 
 async function reuseCache(directory, bytes, sha256) {
-  requireDirectory(directory);
+  if (!directoryExists(directory)) return;
+  const encodedMeta = await readCacheFile(join(directory, "meta.json"), 1024);
+  if (!encodedMeta) return;
   let meta;
   try {
-    meta = JSON.parse(await readBounded(join(directory, "meta.json"), 1024));
-  } catch (cause) {
-    if (cause.message.startsWith("LINK:")) throw cause;
-    throw invalidCache(directory, cause);
+    meta = JSON.parse(encodedMeta);
+  } catch {
+    return;
   }
-  if (meta?.version !== 1 || typeof meta.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
-    !Number.isSafeInteger(meta.bytes) || meta.bytes < 1 || meta.bytes > maxWorldBytes ||
+  if (meta?.version !== 1 || meta.sha256 !== sha256 || meta.bytes !== bytes.length ||
     !Number.isSafeInteger(meta.parts) || meta.parts < 1 || meta.parts > maxParts) {
-    throw invalidCache(directory);
+    return;
   }
-  if (meta.sha256 !== sha256 || meta.bytes !== bytes.length) {
-    throw Error("VIEW_CACHE_STALE: Move the existing " + directory + " directory aside before preparing the current map.");
+  const chunks = [];
+  for (let i = 0; i < meta.parts; i++) {
+    const encoded = await readCacheFile(join(directory, `${i}.txt`), partCharacters);
+    if (!encoded) return;
+    const text = encoded.toString("utf8");
+    const chunk = Buffer.from(text, "base64");
+    if (text !== chunk.toString("base64") || (i < meta.parts - 1 && text.length !== partCharacters)) return;
+    chunks.push(chunk);
   }
+  const compressed = Buffer.concat(chunks);
+  if (compressed.length > maxCompressedBytes) return;
   try {
-    const chunks = [];
-    for (let i = 0; i < meta.parts; i++) {
-      const text = (await readBounded(join(directory, `${i}.txt`), partCharacters)).toString("utf8");
-      const chunk = Buffer.from(text, "base64");
-      if (text !== chunk.toString("base64") || (i < meta.parts - 1 && text.length !== partCharacters)) {
-        throw Error("Invalid base64 chunk " + i);
-      }
-      chunks.push(chunk);
-    }
-    const compressed = Buffer.concat(chunks);
-    if (compressed.length > maxCompressedBytes ||
-      !(await gunzipBytes(compressed, { maxOutputLength: bytes.length })).equals(bytes)) {
-      throw Error("Cache data differs from the working save");
-    }
+    if ((await gunzipBytes(compressed, { maxOutputLength: bytes.length })).equals(bytes)) return meta;
   } catch (cause) {
-    if (cause.message.startsWith("LINK:")) throw cause;
-    throw invalidCache(directory, cause);
+    if (!["Z_DATA_ERROR", "Z_BUF_ERROR", "ERR_BUFFER_TOO_LARGE"].includes(cause.code)) throw cause;
   }
-  return meta;
 }
 
 /** Prepare a text-bridge cache of the working .wld without modifying either save. */
 export async function createViewCache(worldDir) {
   requireDirectory(worldDir);
-  requireDirectory(join(worldDir, "working"));
-  const bytes = await readBounded(join(worldDir, "working/world.wld"), maxWorldBytes);
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const working = join(worldDir, "working");
+  const save = join(working, "world.wld");
   const directory = join(worldDir, "view");
-  if (requirePlain(directory)) return reuseCache(directory, bytes, sha256);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    requireDirectory(working);
+    const before = requirePlain(save);
+    function current() {
+      requireDirectory(working);
+      const after = requirePlain(save);
+      return before && after && before.dev === after.dev && before.ino === after.ino &&
+        before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
+    }
 
-  const compressed = await gzipBytes(bytes);
-  if (compressed.length > maxCompressedBytes) throw Error("VIEW_CACHE_SIZE: World cache exceeds its size limit.");
-  const parts = Math.ceil(compressed.length / partBytes);
-  const meta = { version: 1, sha256, bytes: bytes.length, parts };
-  const stage = await mkdtemp(join(worldDir, ".view-"));
-  try {
-    for (let i = 0; i < parts; i++) {
-      const data = compressed.subarray(i * partBytes, (i + 1) * partBytes).toString("base64");
-      await writeFile(join(stage, `${i}.txt`), data, { flag: "wx" });
-    }
-    await writeFile(join(stage, "meta.json"), JSON.stringify(meta) + "\n", { flag: "wx" });
+    const bytes = await readBounded(save, maxWorldBytes);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const cached = await reuseCache(directory, bytes, sha256);
+    if (!current()) continue;
+    if (cached) return cached;
+
+    const compressed = await gzipBytes(bytes);
+    if (compressed.length > maxCompressedBytes) throw Error("VIEW_CACHE_SIZE: World cache exceeds its size limit.");
+    const parts = Math.ceil(compressed.length / partBytes);
+    const meta = { version: 1, sha256, bytes: bytes.length, parts };
+    const stage = await mkdtemp(join(worldDir, ".view-"));
+    const next = join(stage, "next");
+    let cleanup = true;
     try {
-      await rename(stage, directory);
-    } catch (cause) {
-      if (!requirePlain(directory)) throw cause;
-      return await reuseCache(directory, bytes, sha256);
+      mkdirSync(next);
+      for (let i = 0; i < parts; i++) {
+        const data = compressed.subarray(i * partBytes, (i + 1) * partBytes).toString("base64");
+        await writeFile(join(next, `${i}.txt`), data, { flag: "wx" });
+      }
+      await writeFile(join(next, "meta.json"), JSON.stringify(meta) + "\n", { flag: "wx" });
+      if (!current()) continue;
+      const moves = [];
+      try {
+        moveViewCache(directory, next, join(stage, "previous"), (from, to) => {
+          renameSync(from, to);
+          moves.push([from, to]);
+        });
+      } catch (cause) {
+        cleanup = false;
+        for (const [from, to] of moves.reverse()) renameSync(to, from);
+        cleanup = true;
+        if (!moves.length && ["EEXIST", "ENOTEMPTY", "EPERM"].includes(cause.code) &&
+          await reuseCache(directory, bytes, sha256)) continue;
+        throw cause;
+      }
+    } finally {
+      if (cleanup) await rm(stage, { recursive: true, force: true });
     }
-    return meta;
-  } finally {
-    await rm(stage, { recursive: true, force: true });
+    if (current()) return meta;
   }
+  throw Error("FILE_CHANGED: File changed while reading " + save);
 }
 
 if (import.meta.main) {

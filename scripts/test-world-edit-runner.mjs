@@ -53,6 +53,8 @@ const probe = (behavior) => `
     fs.writeFileSync(req.report, JSON.stringify({
       run: behavior === 'foreign-report' ? 'unknown' : req.run,
       width: 4200, height: 1200,
+      tmlVersion: behavior === 'wrong-loader' ? '1.1.0' : req.tmlVersion,
+      targetVersion: behavior !== 'missing-target-version' && req.target ? '2.3.0' : undefined,
     }));
   }
 `;
@@ -127,18 +129,17 @@ test("loads the candidate in a fresh isolated process and keeps both files intac
   );
   assert.equal(result.verification.width, 4200);
   assert.equal(result.verification.height, 1200);
+  assert.equal(result.verification.tmlVersion, "1.0.0");
+  assert.equal(result.verification.targetVersion, "2.3.0");
   assert.ok(result.timings.verifyMs >= 0);
 });
 
-test("supports a world with no target and rejects a different world loader build", async (t) => {
+test("supports a world with no target and verifies against the active loader", async (t) => {
   const options = await setup(t);
-  await validateWorldPair({ ...options, target: undefined });
-  const incompatible = await setup(t);
-  await assert.rejects(
-    validateWorldPair({ ...incompatible, tmlVersion: "1.1.0" }),
-    /world loader build version/i,
-  );
-  assert.deepEqual(await pair(incompatible.working), candidate);
+  const { verification } = await validateWorldPair({ ...options, target: undefined, tmlVersion: "0.2.0" });
+  assert.equal(verification.tmlVersion, "1.0.0");
+  assert.equal(verification.targetVersion, undefined);
+  assert.deepEqual(await pair(options.working), candidate);
 });
 
 test("rejects a failed load, missing or foreign report, save or fallback", async (t) => {
@@ -146,6 +147,8 @@ test("rejects a failed load, missing or foreign report, save or fallback", async
     ["crash", /exit 3/],
     ["missing-report", /report\.json/],
     ["foreign-report", /native report run/i],
+    ["wrong-loader", /native report loader version/i],
+    ["missing-target-version", /native report target version/i],
     ["save", /verification changed the world pair/i],
     ["fallback", /unexpected files/i],
   ]) {
@@ -174,6 +177,13 @@ test("rejects a missing sidecar, unsafe staging directory, and mismatched target
       target: { ...options.target, name: "Other" },
     }),
     /target package identity/i,
+  );
+  await assert.rejects(
+    validateWorldPair({
+      ...options,
+      target: { ...options.target, artifactHash: "0".repeat(64) },
+    }),
+    /target artifact hash/i,
   );
   await rm(join(options.working, "world.twld"));
   await assert.rejects(validateWorldPair(options), /world\.twld/);

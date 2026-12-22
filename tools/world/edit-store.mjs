@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { constants, createReadStream, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { constants, createReadStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { readPaths } from "../../.pi/lib/game-paths.ts";
@@ -8,7 +8,7 @@ import { worldPaths } from "./paths.ts";
 import { requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
 import { readTmod } from "../../.pi/lib/tml-build.ts";
 import { makeEditRules } from "./edit-rules.mjs";
-import { createViewCache, maxWorldBytes } from "./view-cache.mjs";
+import { createViewCache, maxWorldBytes, moveViewCache } from "./view-cache.mjs";
 import { createDraft, protectedCells } from "./viewer/draft.mjs";
 
 const pair = ["wld", "twld"];
@@ -42,17 +42,16 @@ export function readEditProject(manifestPath) {
   return { manifest, working, world, root, workspace, file, revision };
 }
 
-async function dependency({ manifest, root }, artifact) {
-  if (!manifest.target) {
+async function dependency({ manifest, root }, { artifact, mod }) {
+  if (!manifest.target && mod !== true) {
     assert.ok(!artifact, "Unexpected package for a world without a target");
     return;
   }
-  const { name, version: modVersion, artifactHash } = manifest.target;
-  const path = artifact ? resolve(artifact) : (await verified(root)).artifact;
-  assert.equal(sha(path), artifactHash, "Target package has changed");
-  const identity = readTmod(path);
-  assert.equal(identity.name, name, "Unexpected target");
-  return { ...identity, modVersion, artifactHash, artifact: path };
+  const current = artifact ? { artifact: resolve(artifact) } : await verified(root);
+  const artifactHash = current.artifactHash ?? sha(current.artifact);
+  const identity = readTmod(current.artifact);
+  if (manifest.target) assert.equal(identity.name, manifest.target.name, "Unexpected target");
+  return { ...identity, artifactHash, artifact: current.artifact };
 }
 
 function checkHashes(manifest, hashes) {
@@ -97,17 +96,27 @@ export async function readWorkingWorld({ manifest, working, file, revision }, si
   return { wld, twld };
 }
 
-async function stageWorld(raw, next, manifest, signal) {
+async function stageWorld(raw, next, manifest, target, signal) {
   checkIdentity(raw.wld, manifest);
   const { writeWld, readTwld, writeTwld } = await import("./codec.mjs");
   signal?.throwIfAborted();
   const wld = await writeWld(raw.wld);
-  const twld = await writeTwld(raw.twld);
-  assert.deepEqual(await readTwld(twld), raw.twld, "Some .twld changes could not be saved");
+  let twld = writeTwld(raw.twld);
+  const sidecar = readTwld(twld);
+  assert.deepEqual(sidecar, raw.twld, "Some .twld changes could not be saved");
+  const usedMods = sidecar["0header"]?.usedMods;
+  let boundMods;
+  if (target && Array.isArray(usedMods) && usedMods.length === 0) {
+    // The decoded list retains its element type.
+    boundMods = raw.twld["0header"].usedMods;
+    usedMods.push(target.name);
+    twld = writeTwld(sidecar);
+    assert.deepEqual(readTwld(twld), sidecar, "World mod list could not be saved");
+  }
   mkdirSync(next);
   await writeFile(join(next, "world.wld"), wld, { flag: "wx", signal });
   await writeFile(join(next, "world.twld"), twld, { flag: "wx", signal });
-  return { wld: digest(wld), twld: digest(twld) };
+  return { hashes: { wld: digest(wld), twld: digest(twld) }, boundMods };
 }
 
 function loadEditRules() {
@@ -199,16 +208,16 @@ export async function saveWorldEdits(input, run) {
 
     const tmlDir = input.tmlDir ?? readPaths(workspace).tmlDir;
     assert.ok(tmlDir, "Missing tModLoader installation");
-    const target = await dependency(context, input.artifact);
+    const target = await dependency(context, input);
     const native = join(stage, "native");
     mkdirSync(native);
     const raw = input.raw ?? await readWorkingWorld(context, input.signal);
     const edit = input.raw ? undefined : applyRectangles(raw, input.operations);
     const next = join(stage, "working");
-    const hashes = await stageWorld(raw, next, manifest, input.signal);
+    const { hashes, boundMods } = await stageWorld(raw, next, manifest, target, input.signal);
     const execute = run ?? (await import("./edit-native.ts")).validateWorldPair;
     const { verification, timings } = await execute({
-      stage: native, working: next, target, tmlDir, tmlVersion: manifest.tmlVersion, signal: input.signal,
+      stage: native, working: next, target, tmlDir, signal: input.signal,
     });
     assert.ok(verification.width === manifest.width && verification.height === manifest.height,
       "Native verification dimensions do not match the manifest");
@@ -216,37 +225,48 @@ export async function saveWorldEdits(input, run) {
     const preview = requirePlain(join(next, "world.wld")).size <= maxWorldBytes;
     if (preview) await createViewCache(stage);
     const metadata = { ...manifest, workingHashes: hashes };
+    if (verification.tmlVersion) metadata.tmlVersion = verification.tmlVersion;
+    if (target) metadata.target = {
+      name: target.name, version: verification.targetVersion, artifactHash: target.artifactHash,
+    };
     if (input.changeId === undefined) delete metadata.lastEditorChangeId;
     else metadata.lastEditorChangeId = input.changeId;
-    writeFileSync(join(stage, basename(file)), JSON.stringify(metadata, null, 2) + "\n");
+    const content = JSON.stringify(metadata, null, 2) + "\n";
+    const publishedRevision = digest(content);
+    writeFileSync(join(stage, basename(file)), content);
     assert.deepEqual(await pairHashes(working, input.signal), before, "World changed during save");
     assert.equal(sha(file), revision, "Manifest changed during save");
     input.signal?.throwIfAborted();
-    assert.deepEqual(readdirSync(working).sort(), ["world.twld", "world.wld"], "Unexpected files in working directory");
-    const existing = requirePlain(join(world, "view"));
-    if (existing) assert.ok(existing.isDirectory() && readdirSync(join(world, "view")).every(
-      name => /^(meta\.json|\d+\.txt)$/.test(name)), "Unexpected map cache files");
-
-    // Publish both save files with a directory rename. The manifest is the final
-    // notification for readers. Reverse completed moves if publication fails.
+    // Replace the managed files in place. Publish the manifest last and
+    // reverse completed moves if publication fails.
+    const previous = join(stage, "previous");
+    mkdirSync(previous);
     const moves = [];
     function move(from, to) {
       renameSync(from, to);
       moves.push([from, to]);
     }
+    if (boundMods) {
+      assert.ok(boundMods === raw.twld["0header"]?.usedMods && boundMods.length === 0,
+        "World mod list changed during save");
+      boundMods.push(target.name);
+    }
     try {
-      move(working, join(stage, "previous"));
-      move(next, working);
-      if (existing) move(join(world, "view"), join(stage, "previous-view"));
-      if (preview) move(join(stage, "view"), join(world, "view"));
+      for (const ext of pair) {
+        const name = "world." + ext;
+        move(join(working, name), join(previous, name));
+        move(join(next, name), join(working, name));
+      }
+      moveViewCache(join(world, "view"), preview ? join(stage, "view") : undefined, join(stage, "previous-view"), move);
       move(join(stage, basename(file)), file);
     } catch (cause) {
       cleanup = false;
+      boundMods?.pop();
       for (const [from, to] of moves.reverse()) renameSync(to, from);
       cleanup = true;
       throw cause;
     }
-    return { ...(edit && { edit }), verification, timings, hashes };
+    return { ...(edit && { edit }), verification, timings, hashes, revision: publishedRevision };
   } finally {
     if (cleanup) rmSync(stage, { recursive: true, force: true, maxRetries: 3 });
   }

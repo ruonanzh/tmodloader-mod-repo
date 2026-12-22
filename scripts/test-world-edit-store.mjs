@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { sha } from "../.pi/lib/mod-artifacts.ts";
 import { saveWorldEdits, readEditProject } from "../tools/world/edit-store.mjs";
 import { createViewCache } from "../tools/world/view-cache.mjs";
@@ -39,6 +39,11 @@ const run = () => ({ verification: { width, height }, timings: {} });
 
 test("publish the verified pair together, refresh view, retain generation hashes", async t => {
   const { input, world, get, files, manifest } = await fixture(t);
+  mkdirSync(join(world, "working", "notes"));
+  writeFileSync(join(world, "working", "notes", "details.txt"), "working notes");
+  writeFileSync(join(world, "working", "world.wld.bak"), files.wld);
+  mkdirSync(join(world, "view", "notes"));
+  writeFileSync(join(world, "view", "notes", "details.txt"), "view notes");
   const result = await saveWorldEdits(input, async ({ working }) => {
     assert.notEqual(working, join(world, "working"));
     const { readWld, readTwld } = await import("../tools/world/codec.mjs");
@@ -46,6 +51,7 @@ test("publish the verified pair together, refresh view, retain generation hashes
     assert.equal(wld.worldTiles.tiles.getTile(120, 80).blockId, 1);
     assert.deepEqual(await readTwld(readFileSync(join(working, "world.twld"))), {});
     assert.deepEqual(get("working/world.wld"), files.wld);
+    writeFileSync(join(world, "working", "new-notes.txt"), "created during verification");
     return run();
   });
   for (const ext of ["wld", "twld"]) assert.deepEqual(get("original/world." + ext), files[ext]);
@@ -54,7 +60,12 @@ test("publish the verified pair together, refresh view, retain generation hashes
   assert.deepEqual(m.workingHashes, result.hashes);
   assert.deepEqual(result.edit, { tiles: 1, walls: 0, liquids: 0 });
   assert.equal(m.lastEditorChangeId, input.changeId);
-  assert.equal((await createViewCache(world)).sha256, result.hashes.wld);
+  assert.equal(JSON.parse(get("view/meta.json")).sha256, result.hashes.wld);
+  assert.deepEqual(gunzipSync(Buffer.from(get("view/0.txt").toString(), "base64")), get("working/world.wld"));
+  assert.equal(get("working/notes/details.txt").toString(), "working notes");
+  assert.equal(get("working/new-notes.txt").toString(), "created during verification");
+  assert.deepEqual(get("working/world.wld.bak"), files.wld);
+  assert.equal(get("view/notes/details.txt").toString(), "view notes");
 });
 
 test("failed reload, incomplete output and concurrent replacement cannot publish", async t => {
@@ -91,8 +102,11 @@ test("reject redirected paths and unexpected mod packages", async t => {
 
 test("a publication error restores both working files and the previous map", async t => {
   const { input, world, get, files } = await fixture(t);
+  writeFileSync(join(world, "working", "notes.txt"), "working notes");
+  writeFileSync(join(world, "view", "notes.txt"), "view notes");
   const original = get("project.world.json");
-  const cache = get("view/meta.json");
+  const cacheMeta = get("view/meta.json");
+  const cacheChunk = get("view/0.txt");
   const fs = (await import("node:fs")).default;
   const { syncBuiltinESMExports } = await import("node:module");
   const rename = fs.renameSync;
@@ -109,7 +123,10 @@ test("a publication error restores both working files and the previous map", asy
   }
   for (const ext of ["wld", "twld"]) assert.deepEqual(get("working/world." + ext), files[ext]);
   assert.deepEqual(get("project.world.json"), original);
-  assert.deepEqual(get("view/meta.json"), cache);
+  assert.deepEqual(get("view/meta.json"), cacheMeta);
+  assert.deepEqual(get("view/0.txt"), cacheChunk);
+  assert.equal(get("working/notes.txt").toString(), "working notes");
+  assert.equal(get("view/notes.txt").toString(), "view notes");
   await createViewCache(world);
 });
 

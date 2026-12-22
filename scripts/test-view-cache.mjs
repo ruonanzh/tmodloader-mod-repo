@@ -70,19 +70,54 @@ test("concurrent creation converges and a valid cache is reused", async (t) => {
   assert.equal(statSync(metadataPath).mtimeMs, time.valueOf());
 });
 
-test("stale and corrupted caches are rejected without overwriting them", async (t) => {
-  const { world, cache, vanilla } = fixture(t);
+test("stale and corrupted caches rebuild without overwriting unrelated files", async (t) => {
+  const { world, cache } = fixture(t, randomBytes(2_500_000));
   await createViewCache(world);
   const save = join(world, "working/world.wld");
   const part = join(cache, "0.txt");
-  const originalPart = readFileSync(part);
-  writeFileSync(save, "updated save");
-  await assert.rejects(createViewCache(world), /VIEW_CACHE_STALE/);
-  assert.deepEqual(readFileSync(part), originalPart);
-  writeFileSync(save, vanilla);
+  const metadataPath = join(cache, "meta.json");
+  const updated = Buffer.from("updated save");
+  mkdirSync(join(cache, "notes"));
+  writeFileSync(join(cache, "notes", "notes.txt"), "keep these notes");
+  writeFileSync(join(cache, "00.txt"), "keep this distinct filename");
+  writeFileSync(join(cache, "23.txt"), "keep this unrelated numbered file");
+  writeFileSync(save, updated);
+  const results = await Promise.all([createViewCache(world), createViewCache(world)]);
+  assert.deepEqual(results[0], results[1]);
+  assert.deepEqual(gunzipSync(Buffer.from(readFileSync(part, "utf8"), "base64")), updated);
+  assert.equal(results[0].parts, 1);
   writeFileSync(part, "AAAA");
-  await assert.rejects(createViewCache(world), /VIEW_CACHE_INVALID/);
-  assert.equal(readFileSync(part, "utf8"), "AAAA");
+  assert.deepEqual(await createViewCache(world), results[0]);
+  assert.deepEqual(gunzipSync(Buffer.from(readFileSync(part, "utf8"), "base64")), updated);
+  writeFileSync(metadataPath, "{");
+  assert.deepEqual(await createViewCache(world), results[0]);
+  rmSync(part);
+  assert.deepEqual(await createViewCache(world), results[0]);
+  assert.deepEqual(gunzipSync(Buffer.from(readFileSync(part, "utf8"), "base64")), updated);
+  assert.equal(readFileSync(join(cache, "notes", "notes.txt"), "utf8"), "keep these notes");
+  assert.equal(readFileSync(join(cache, "00.txt"), "utf8"), "keep this distinct filename");
+  assert.equal(readFileSync(join(cache, "23.txt"), "utf8"), "keep this unrelated numbered file");
+  assert.deepEqual(readFileSync(save), updated);
+  assert.equal(readFileSync(join(world, "working/world.twld"), "utf8"), "sidecar bytes");
+});
+
+test("an unsafe cache path blocks replacement before any cache file is changed", async (t) => {
+  const { cwd, world, cache } = fixture(t);
+  await createViewCache(world);
+  const metadata = readFileSync(join(cache, "meta.json"));
+  const external = join(cwd, "external.txt");
+  writeFileSync(external, "outside world");
+  const part = join(cache, "0.txt");
+  rmSync(part);
+  symlinkSync(external, part, "file");
+  writeFileSync(join(world, "working/world.wld"), "updated save");
+  await assert.rejects(createViewCache(world), /LINK/);
+  assert.deepEqual(readFileSync(join(cache, "meta.json")), metadata);
+  assert.equal(readFileSync(external, "utf8"), "outside world");
+  rmSync(part);
+  mkdirSync(part);
+  await assert.rejects(createViewCache(world), /FILE/);
+  assert.deepEqual(readFileSync(join(cache, "meta.json")), metadata);
 });
 
 test("a linked cache or working directory cannot take the operation outside the world", async (t) => {

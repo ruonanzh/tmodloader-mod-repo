@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import {
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -46,7 +47,6 @@ test(
     const target = {
       name: "LabEditFixture",
       version: built.version,
-      modVersion: "0.1",
       artifact: built.artifact,
       artifactHash: createHash("sha256")
         .update(await readFile(built.artifact))
@@ -126,7 +126,6 @@ test(
           stage,
           working,
           target: packageIdentity,
-          tmlVersion: built.version,
         });
       } finally {
         assert.deepEqual(await readPair(working), before);
@@ -151,6 +150,8 @@ test(
       [loaded.verification.width, loaded.verification.height],
       [4200, 1200],
     );
+    assert.equal(loaded.verification.tmlVersion, built.version);
+    assert.equal(loaded.verification.targetVersion, "0.1");
     const independent = await loadFixture("independent", edited);
     assert.deepEqual(JSON.parse(await readFile(independent.report, "utf8")), {
       progress: 819,
@@ -194,10 +195,19 @@ test(
       validate("corrupt", corrupt),
       /native world load did not complete/i,
     );
-    await assert.rejects(
-      validate("wrong-version", edited, { ...target, modVersion: "1.2" }),
-      /target mod version mismatch/i,
-    );
+    const sourceDir = join(root, "updated-src", target.name);
+    await cp(join(repo, "scripts", "fixtures", target.name), sourceDir, { recursive: true });
+    const buildFile = join(sourceDir, "build.txt");
+    const buildText = await readFile(buildFile, "utf8");
+    await writeFile(buildFile, buildText.replace("version = 0.1", "version = 1.2"));
+    const updated = await buildTml({ tmlDir, sourceDir, root: join(root, "updated-target") });
+    const reloaded = await validate("updated-target", edited, {
+      ...target,
+      version: updated.version,
+      artifact: updated.artifact,
+      artifactHash: createHash("sha256").update(await readFile(updated.artifact)).digest("hex"),
+    });
+    assert.equal(reloaded.verification.targetVersion, "1.2");
     assert.deepEqual(await readPair(source), original);
   },
 );

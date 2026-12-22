@@ -7,6 +7,7 @@ import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import * as api from "../tools/world/edit.mjs";
+import { tmodBytes } from "./fixtures/tmod.mjs";
 import { fixtureWorld, height, width, seed } from "./fixtures/world.mjs";
 
 const editorUrl = new URL("../tools/world/edit-store.mjs", import.meta.url).href;
@@ -32,11 +33,11 @@ test.after(() => {
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const receipt = { verification: { width, height }, timings: {} };
 
-async function setup(t) {
+async function setup(t, sidecar = "0a00000800046e616d6500044c616b6500") {
   const directory = await mkdtemp(join(tmpdir(), "world-edit-api-"));
   const path = join(directory, "your_mods", "river", "world");
   const manifest = join(path, "project.world.json");
-  const files = { wld: fixtureWorld(), twld: gzipSync(Buffer.from("0a00000800046e616d6500044c616b6500", "hex")) };
+  const files = { wld: fixtureWorld(), twld: gzipSync(Buffer.from(sidecar, "hex")) };
   const metadata = {
     version: 1, seed, width, height, tmlVersion: "test",
     hashes: Object.fromEntries(Object.entries(files).map(([key, bytes]) => [key, hash(bytes)])),
@@ -65,7 +66,7 @@ test("open and save expose only the raw pair and preserve changes through public
   assert.deepEqual(await readFile(join(path, "working/world.wld")), files.wld);
   validate = async args => {
     assert.equal(args.tmlDir, tmlDir);
-    assert.equal(args.tmlVersion, "test");
+    assert.equal(args.tmlVersion, undefined);
     assert.equal(dirname(args.working), join(path, ".world-edit"));
     assert.deepEqual(await readFile(join(path, "working/world.twld")), files.twld);
     return receipt;
@@ -121,7 +122,68 @@ test("failed verification can be retried and concurrent saves are rejected", asy
   assert.deepEqual(await readFile(join(path, "working/world.twld")), files.twld);
   validate = () => receipt;
   await api.save(world);
-  await assert.rejects(api.save(world), /saved/i);
+  world.twld.name = "Saved again";
+  const next = await api.save(world);
+  assert.equal((await api.open(manifest)).twld.name, "Saved again");
+  assert.deepEqual(JSON.parse(await readFile(manifest)).workingHashes, next.hashes);
+  assert.equal(log.mock.callCount(), 2);
+});
+
+test("a repeat save rejects an external revision published immediately after its own", async t => {
+  const { manifest } = await setup(t);
+  const world = await api.open(manifest, { tmlDir: "unused" });
+  world.twld.name = "First";
+  validate = () => receipt;
+  t.mock.method(console, "log", () => {});
+  const fs = (await import("node:fs")).default;
+  const { syncBuiltinESMExports } = await import("node:module");
+  const rename = fs.renameSync;
+  const fault = t.mock.method(fs, "renameSync", (from, to) => {
+    rename(from, to);
+    if (to === manifest) {
+      const published = JSON.parse(fs.readFileSync(manifest, "utf8"));
+      fs.writeFileSync(manifest, JSON.stringify({ ...published, externalNote: "New revision" }));
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    await api.save(world);
+  } finally {
+    fault.mock.restore();
+    syncBuiltinESMExports();
+  }
+  world.twld.name = "Second";
+  validate = () => assert.fail("Native verification should not run");
+  await assert.rejects(api.save(world), /revision/i);
+  assert.equal(JSON.parse(await readFile(manifest)).externalNote, "New revision");
+  assert.equal((await api.open(manifest)).twld.name, "First");
+});
+
+test("opening with mod true associates the supplied package on a verified save", async t => {
+  const { directory, manifest } = await setup(t, "0a00000a000730686561646572090008757365644d6f647308000000000000");
+  const artifact = join(directory, "River.tmod");
+  const bytes = tmodBytes("River");
+  await writeFile(artifact, bytes);
+  const world = await api.open(manifest, { tmlDir: directory, mod: true, artifact });
+  t.mock.method(console, "log", () => {});
+  validate = () => { throw Error("native verification failed"); };
+  await assert.rejects(api.save(world), /native verification failed/);
+  assert.equal(JSON.parse(await readFile(manifest)).target, undefined);
+  validate = ({ target }) => {
+    assert.equal(target.artifact, artifact);
+    assert.equal(target.name, "River");
+    return { ...receipt, verification: { ...receipt.verification, tmlVersion: "1.0.0", targetVersion: "2.0.0" } };
+  };
+  await api.save(world);
+  const published = JSON.parse(await readFile(manifest));
+  assert.deepEqual(published.target, { name: "River", version: "2.0.0", artifactHash: hash(bytes) });
+  assert.equal(published.tmlVersion, "1.0.0");
+  assert.deepEqual((await api.open(manifest)).twld["0header"].usedMods, ["River"]);
+  world.wld.worldTiles.tiles.setTile(120, 80, { blockId: 1 });
+  await api.save(world);
+  const reopened = await api.open(manifest);
+  assert.deepEqual(reopened.twld["0header"].usedMods, ["River"]);
+  assert.equal(reopened.wld.worldTiles.tiles.getTile(120, 80).blockId, 1);
 });
 
 test("saving one selected world preserves its sibling and the legacy world", async t => {
