@@ -1,0 +1,3 @@
+displayName = Player Preset Test Fixture
+author = Test Fixture
+version = 0.1
