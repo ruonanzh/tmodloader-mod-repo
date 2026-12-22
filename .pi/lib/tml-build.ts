@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 
 function tmodHeader(b: Buffer) {
   assert.equal(b.toString("ascii", 0, 4), "TMOD");
@@ -56,7 +57,10 @@ export function readTmodName(path: string) {
   }
 }
 
-export function readTmod(artifact: string) {
+export function readTmod(
+  artifact: string,
+  expectedPresets?: ReadonlyMap<string, string>,
+) {
   const b = readFileSync(artifact);
   const { name, version, start, end } = tmodHeader(b);
   assert.equal(b.readUInt32LE(start - 4), b.length - start);
@@ -66,7 +70,95 @@ export function readTmod(artifact: string) {
       .digest()
       .equals(b.subarray(end, end + 20)),
   );
+  if (expectedPresets?.size)
+    verifyPresetEntries(b, start + 1 + b[start], expectedPresets);
   return { name, version };
+}
+
+export function verifyPackagedPresets(
+  artifact: string,
+  expected: ReadonlyMap<string, string>,
+) {
+  if (expected.size) readTmod(artifact, expected);
+}
+
+function verifyPresetEntries(
+  bytes: Buffer,
+  position: number,
+  expected: ReadonlyMap<string, string>,
+) {
+  // .NET BinaryWriter strings start with their 7-bit encoded UTF-8 byte count.
+  function readString() {
+    let length = 0;
+    for (let shift = 0; shift <= 28; shift += 7) {
+      const byte = bytes.readUInt8(position++);
+      length += (byte & 127) * 2 ** shift;
+      if (byte & 128) continue;
+      const end = position + length;
+      assert.ok(
+        length <= 0x7fffffff && end <= bytes.length,
+        "Invalid tmod string length",
+      );
+      const value = bytes.toString("utf8", position, end);
+      position = end;
+      return value;
+    }
+    throw Error("Invalid tmod string length");
+  }
+
+  readString(); // Mod version. The header version is the loader version.
+  const count = bytes.readInt32LE(position);
+  position += 4;
+  assert.ok(
+    count >= 0 && count <= (bytes.length - position) / 9,
+    "Invalid tmod file count",
+  );
+  const entries = new Map<
+    string,
+    { offset: number; length: number; storedLength: number }
+  >();
+  let dataLength = 0;
+  for (let i = 0; i < count; i++) {
+    const name = readString();
+    const length = bytes.readInt32LE(position);
+    const storedLength = bytes.readInt32LE(position + 4);
+    position += 8;
+    assert.ok(
+      length >= 0 && storedLength >= 0 && storedLength <= length,
+      "Invalid tmod entry length",
+    );
+    if (expected.has(name)) {
+      assert.ok(!entries.has(name), "Duplicate packaged preset: " + name);
+      entries.set(name, { offset: dataLength, length, storedLength });
+    } else if (/^Presets\/(?:Players|Worlds)(?:\/|$)/i.test(name)) {
+      throw Error("Unexpected packaged preset: " + name);
+    }
+    dataLength += storedLength;
+  }
+  assert.equal(
+    position + dataLength,
+    bytes.length,
+    "Invalid tmod file table length",
+  );
+
+  for (const [name, hash] of expected) {
+    const entry = entries.get(name);
+    if (!entry) throw Error("Missing packaged preset: " + name);
+    const { offset, length, storedLength } = entry;
+    const stored = bytes.subarray(
+      position + offset,
+      position + offset + storedLength,
+    );
+    const contents =
+      storedLength === length
+        ? stored
+        : inflateRawSync(stored, { maxOutputLength: length });
+    if (
+      contents.length !== length ||
+      createHash("sha256").update(contents).digest("hex") !== hash
+    )
+      throw Error("Packaged preset bytes differ: " + name);
+  }
 }
 
 type Monitor = (p: ChildProcess, signal: AbortSignal) => Promise<void> | void;
@@ -249,21 +341,30 @@ export const isExcludedInput = (file: string) =>
   /^(?:\.preview|\.pi-mod\.json|\.git|bin|obj|compile_temp|workshop\.json)$|\.tmod$/i.test(
     file,
   );
+type PrepareSource = (src: string) => void;
+type BuildSource =
+  | { sourceDir: string; name?: never; prepareSource?: PrepareSource }
+  | { sourceDir?: never; name: string; prepareSource: PrepareSource };
+
 export async function buildTml({
   tmlDir,
   sourceDir,
+  name: virtualName,
+  prepareSource,
+  expectedPresets,
   root,
   signal,
 }: {
   tmlDir: string;
-  sourceDir: string;
+  expectedPresets?: ReadonlyMap<string, string>;
   root: string;
   signal?: AbortSignal;
-}) {
+} & BuildSource) {
   const ctx = prepare(tmlDir, root, signal);
-  const name = basename(resolve(sourceDir)),
-    src = join(ctx.root, "src", name);
+  const name =
+    sourceDir === undefined ? virtualName : basename(resolve(sourceDir));
   assert.ok(name);
+  const src = join(ctx.root, "src", name);
   function copy(dir: string, dst: string) {
     assert.ok(!lstatSync(dir).isSymbolicLink());
     mkdirSync(dst, { recursive: true });
@@ -278,10 +379,16 @@ export async function buildTml({
       }
     }
   }
-  copy(sourceDir, src);
+  if (sourceDir === undefined) {
+    assert.match(name, /^[A-Za-z][A-Za-z0-9_]*$/, "Invalid staged mod name");
+    mkdirSync(src, { recursive: true });
+  } else {
+    copy(sourceDir, src);
+  }
+  prepareSource?.(src);
   await ctx.run(["-build", src]);
   const artifact = join(ctx.mods, name + ".tmod");
-  const meta = readTmod(artifact);
+  const meta = readTmod(artifact, expectedPresets);
   assert.equal(meta.name, name);
   assert.deepEqual(
     JSON.parse(readFileSync(join(ctx.mods, "enabled.json"), "utf8")),

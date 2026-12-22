@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { deflateRawSync } from "node:zlib";
+import * as tml from "../.pi/lib/tml-build.ts";
+
+function temporary(t) {
+  const root = mkdtempSync(join(tmpdir(), "tml-resources-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+function string(value) {
+  const bytes = Buffer.from(value);
+  let length = bytes.length;
+  const prefix = [];
+  while (length >= 128) {
+    prefix.push((length & 127) | 128);
+    length >>>= 7;
+  }
+  prefix.push(length);
+  return Buffer.concat([Buffer.from(prefix), bytes]);
+}
+
+function integer(value) {
+  const bytes = Buffer.alloc(4);
+  bytes.writeInt32LE(value);
+  return bytes;
+}
+
+function packageBytes(entries) {
+  const table = [],
+    data = [];
+  for (const [name, bytes, compress] of entries) {
+    const stored = compress ? deflateRawSync(bytes) : bytes;
+    table.push(string(name), integer(bytes.length), integer(stored.length));
+    data.push(stored);
+  }
+  const payload = Buffer.concat([
+    string("LabPresets"),
+    string("0.1"),
+    integer(entries.length),
+    ...table,
+    ...data,
+  ]);
+  return Buffer.concat([
+    Buffer.from("TMOD"),
+    string("2026.1.0"),
+    createHash("sha1").update(payload).digest(),
+    Buffer.alloc(256),
+    integer(payload.length),
+    payload,
+  ]);
+}
+
+const player = "Presets/Players/Hero.plr";
+const world = `Presets/Worlds/${"Lake".repeat(32)}.wld`;
+const playerBytes = Buffer.from([0, 15, 255, 128, 0, 92]);
+const worldBytes = Buffer.alloc(3000, 205);
+const expected = new Map(
+  [
+    [player, playerBytes],
+    [world, worldBytes],
+  ].map(([name, bytes]) => [
+    name,
+    createHash("sha256").update(bytes).digest("hex"),
+  ]),
+);
+
+test("verifies stored and compressed preset bytes by their exact package names", (t) => {
+  const artifact = join(temporary(t), "LabPresets.tmod");
+  writeFileSync(
+    artifact,
+    packageBytes([
+      ["LabPresets.dll", Buffer.from("unrelated")],
+      [world, worldBytes, true],
+      ["Presets/README.txt", Buffer.from("other mod resource")],
+      [player, playerBytes],
+    ]),
+  );
+  assert.deepEqual(tml.readTmod(artifact), {
+    name: "LabPresets",
+    version: "2026.1.0",
+  });
+  tml.verifyPackagedPresets(artifact, expected);
+});
+
+test("rejects a missing, changed, or unexpected preset despite a valid package hash", (t) => {
+  const artifact = join(temporary(t), "LabPresets.tmod");
+  writeFileSync(artifact, packageBytes([[player, playerBytes]]));
+  assert.throws(
+    () => tml.verifyPackagedPresets(artifact, expected),
+    /Missing packaged preset: Presets\/Worlds\//,
+  );
+
+  const changed = Buffer.from(worldBytes);
+  changed[100] = 0;
+  writeFileSync(
+    artifact,
+    packageBytes([
+      [player, playerBytes],
+      [world, changed, true],
+    ]),
+  );
+  assert.throws(
+    () => tml.verifyPackagedPresets(artifact, expected),
+    /Packaged preset bytes differ: Presets\/Worlds\//,
+  );
+
+  const extra = "Presets/players/Other.plr";
+  writeFileSync(
+    artifact,
+    packageBytes([
+      [player, playerBytes],
+      [world, worldBytes, true],
+      [extra, playerBytes],
+    ]),
+  );
+  assert.throws(
+    () => tml.verifyPackagedPresets(artifact, expected),
+    /Unexpected packaged preset: Presets\/players\/Other\.plr/,
+  );
+});
+
+for (const existing of [true, false]) {
+  test(`prepares an isolated build source ${existing ? "with" : "without"} a source directory`, async (t) => {
+    const base = temporary(t);
+    const tmlDir = join(base, "game");
+    const sourceDir = join(base, "project", "LabPresets");
+    const root = join(base, "build");
+    for (const dir of ["Libraries", "Content"])
+      mkdirSync(join(tmlDir, dir), { recursive: true });
+    for (const file of [
+      "tModLoader.dll",
+      "tModLoader.deps.json",
+      "tModLoader.runtimeconfig.json",
+      "tMLMod.targets",
+    ])
+      writeFileSync(join(tmlDir, file), "");
+    if (existing) {
+      mkdirSync(sourceDir, { recursive: true });
+      writeFileSync(join(sourceDir, "Fixture.cs"), "source");
+    }
+
+    const prepared = new Error("Preparation finished before spawn");
+    await assert.rejects(
+      tml.buildTml({
+        tmlDir,
+        ...(existing ? { sourceDir } : { name: "LabPresets" }),
+        root,
+        prepareSource(src) {
+          assert.equal(src, join(root, "src", "LabPresets"));
+          const fixture = join(src, "Fixture.cs");
+          if (existing) assert.equal(readFileSync(fixture, "utf8"), "source");
+          else assert.equal(existsSync(fixture), false);
+          writeFileSync(fixture, "staged");
+          throw prepared;
+        },
+      }),
+      (error) => error === prepared,
+    );
+    const original = join(sourceDir, "Fixture.cs");
+    if (existing) assert.equal(readFileSync(original, "utf8"), "source");
+    else assert.equal(existsSync(sourceDir), false);
+    assert.equal(existsSync(join(root, "status.json")), false);
+  });
+}
