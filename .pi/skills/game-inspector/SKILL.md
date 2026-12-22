@@ -30,6 +30,7 @@ Use shell commands only when the inspection tools cannot answer the question.
 ## Resolve names
 
 - Use search for partial names and discovery.
+- For API search and strings, omit `target` to browse the selected assemblies.
 - Search for qualified members with Type.Member.
 - Use exact case-sensitive names for type lookups.
 - Use Outer.Inner or Outer+Inner for nested types.
@@ -39,6 +40,7 @@ Use shell commands only when the inspection tools cannot answer the question.
 
 ## Trace relationships
 
+- Use the exact full declaring type name. For global namespace types, use the type name alone, such as `GlobalType`.
 - Use references to find callers and member accesses.
 - Use callees to follow calls from a method.
 - Use derived to find subclasses and interface implementations.
@@ -93,7 +95,9 @@ and relevant diagnostics. For direct calls, read each `# Page:` line.
 | `fragments_returned` | Parts of oversized groups on this page, when present |
 
 Follow numeric `next_offset` values exactly, even if `returned` is zero.
-Stop at null, a repeated position or the requested scope.
+For multi-assembly search and strings, `limit` is shared.
+If an assembly returns no rows and its offset stays unchanged, continue with its exact `dll` and reported `next_offset`.
+Stop at null, a repeated position in the same query or the requested scope.
 Keep each assembly's continuation separate.
 Never calculate offsets from `limit` or count formatted lines.
 
@@ -136,7 +140,9 @@ A split group uses `fragment` to mark its position range. Group fragments share 
 Use page counters to count groups once. Use row fields to select examples. Check `scanned` before reporting coverage.
 
 API symbol rows include `kind`, `type`, `name` and `signature` where applicable. String rows use `value`.
-`references` and `callees` rows use `caller`, `target` and `sites`. `derived` rows use `type` and `depth`.
+`references` and `callees` rows use `caller`, `target` and `sites`. `sites` is an integer.
+Reference signatures include return types and parameter names when available.
+`derived` rows use `type` and `depth`.
 Code search rows include `path`, `line` and `text`. Line zero identifies a file name match. Nearby lines are in `context`.
 
 ## Stop and report

@@ -7,7 +7,7 @@ import type { InspectorFields, InspectorResult, InspectorStatus } from "./struct
 export interface Query {
   dll?: string;
   action: string;
-  target: string;
+  target?: string;
   member?: string;
   targetDll?: string;
   access?: string;
@@ -124,7 +124,19 @@ export function validateRelationArgs(q: Query, groupLabels: string[]): void {
   if ((q.action !== "derived" || q.member !== undefined) && (typeof q.member !== "string" || !q.member.trim())) {
     throw new Error(`INVALID_ARGS: action=${q.action} requires a non-empty member.`);
   }
-  if (!/^[^.\s]+(?:\.[^.\s][^.]*)+$/.test(q.target.trim())) {
+  // Check separators and whitespace outside generic argument lists.
+  let path = "";
+  let depth = 0;
+  for (const char of q.target?.trim() ?? "") {
+    if (char === "<") {
+      if (depth++ === 0) path += "<>";
+    } else if (char === ">") {
+      if (--depth < 0) break;
+    } else if (depth === 0) {
+      path += char;
+    }
+  }
+  if (depth !== 0 || !/^[^.+\s]+(?:[.+][^.+\s]+)*$/.test(path)) {
     throw new Error(`INVALID_ARGS: action=${q.action} requires a fully qualified declaring type name.`);
   }
   if (q.targetDll !== undefined) {
@@ -138,7 +150,7 @@ export function validateRelationArgs(q: Query, groupLabels: string[]): void {
   }
 }
 
-export async function inspectRelations(q: Query, scope: Scope, host: ApiHost) {
+export async function inspectRelations(q: Query & { target: string }, scope: Scope, host: ApiHost) {
   const { active, requested, describe, notes, definitions, dotnet, repoRoot, probeDll } = scope;
   const member = q.member?.trim();
   const name = member ? q.target + "." + member : q.target;

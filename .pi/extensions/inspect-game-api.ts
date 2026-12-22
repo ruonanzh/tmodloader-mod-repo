@@ -25,15 +25,16 @@ export default function register(pi: ExtensionAPI) {
     name: "inspect_game_api",
     label: "Inspect tModLoader API",
     description:
-      "Inspect tModLoader.dll and selected tModLoader libraries without executing game code. Find signatures, callers, direct callees, field and property accesses, derived types, interface implementations and overrides. Read C#, IL and string literals.",
+      "Inspect tModLoader.dll and selected tModLoader libraries without executing game code. Browse types and members. Find signatures, property accessors, callers, direct callees, field and property accesses, derived types, interface implementations and overrides. Read C#, IL and string literals.",
     promptSnippet:
       "Inspect types, signatures, static relationships, IL and C# in tModLoader.dll",
     promptGuidelines: [
       "Before using inspect_game_api for impact analysis, reference counting, multiple queries or paginated investigation, read the game-inspector skill. Use codemode when available to process results and aggregate statistics in one traversal.",
       "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
+      "For inspect_game_api search and members, check get, set, init and accessor visibility before assigning a property. Accessors alone do not establish the property's overall visibility.",
       "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
       "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Verify implementations with inspect_game_code.",
-      "In CodeMode, inspect_game_api returns an object. Use rows and page or pages. For direct calls, read # Page: JSON. Use the page DLL when present. Follow next_offset even when returned is zero. Stop when next_offset is null. Report missing coverage on PARTIAL.",
+      "In CodeMode, inspect_game_api returns an object. Use rows and page or pages. For direct calls, read # Page: JSON. Follow the exact next_offset. For multi-assembly search or strings, if an assembly returns no rows and its offset stays unchanged, continue with its exact dll and reported next_offset. Stop at null. Report missing coverage on PARTIAL.",
     ],
     outputSchema: inspectorOutputSchema as TSchema,
     parameters: Type.Object(
@@ -54,10 +55,12 @@ export default function register(pi: ExtensionAPI) {
               "search: find types and member signatures. members: list members and base types. references: find static callers and member accesses. decompile: read C#. il: read IL. strings: find string literals. callees: list direct method and constructor call targets. derived: find derived types, interface implementations and member overrides.",
           },
         ),
-        target: Type.String({
-          description:
-            "For search, a substring or qualified member name. For strings, a literal substring. For members, decompile and il, an exact type name. For references, callees and derived, the fully qualified declaring type name.",
-        }),
+        target: Type.Optional(
+          Type.String({
+            description:
+              "Optional for search and strings. Omit to browse the selected assemblies. For search, use a substring or qualified member name. For strings, use a literal substring. Required for other actions. Use the exact full type name. For global namespace types, use the type name alone.",
+          }),
+        ),
         member: Type.Optional(
           Type.String({
             description:
@@ -96,7 +99,7 @@ export default function register(pi: ExtensionAPI) {
           Type.Integer({
             minimum: 1,
             description:
-              "Optional. Maximum matches for search and strings, groups or group fragments for references and callees, result rows for derived, or body lines for members, decompile and il. Headers do not count. Defaults to 400. The 49,152-byte output limit may shorten a page.",
+              "Optional. Maximum matches shared across assemblies for search and strings. Counts groups or group fragments for references and callees, result rows for derived, or body lines for members, decompile and il. Headers do not count. Defaults to 400. The 49,152-byte output limit may shorten a page.",
           }),
         ),
         offset: Type.Optional(

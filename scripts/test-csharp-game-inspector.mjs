@@ -295,7 +295,7 @@ live(
       assert.ok(text.startsWith("PASS:") && text.includes(method.member));
       if (action === "il") assert.ok(text.includes("IL_"));
     }
-    const callers = await query(api, {
+    const callers = await inspect({
       action: "references",
       ...method,
       access: "call",
@@ -305,7 +305,19 @@ live(
       target: "Terraria.Player",
       member: "UpdateEquips",
     });
-    assert.ok(callers.includes("Terraria.Player.UpdateEquips"));
+    const caller = callers.structuredContent.rows.find((row) =>
+      row.caller.includes("Terraria.Player.UpdateEquips("),
+    );
+    assert.equal(
+      caller.caller,
+      "System.Void Terraria.Player.UpdateEquips(System.Int32 i)",
+    );
+    assert.equal(
+      caller.target,
+      "METHOD System.Void Terraria.ModLoader.ItemLoader.UpdateInventory(Terraria.Item item, Terraria.Player player)",
+    );
+    for (const signature of [caller.caller, caller.target])
+      assert.ok(callers.content[0].text.includes(signature));
     assert.ok(
       callees.includes("Terraria.ModLoader.ItemLoader.UpdateInventory"),
     );
@@ -345,3 +357,95 @@ test("the source cache cannot add an undeclared DLL", async (t) => {
     /INVALID_ARGS/,
   );
 });
+
+const inspect = (args) =>
+  api.execute("check", args, undefined, undefined, { cwd: root });
+test("target omission is allowed only for search and strings", async () => {
+  const schema = api.parameters;
+  assert.ok(
+    schema.properties
+      ? schema.properties.target && !schema.required?.includes("target")
+      : schema.target.kind === "Optional",
+  );
+  for (const action of [
+    "members",
+    "decompile",
+    "il",
+    "references",
+    "callees",
+    "derived",
+  ])
+    await assert.rejects(inspect({ action }), /INVALID_ARGS: target/);
+});
+
+for (const action of ["search", "strings"])
+  live(action + " uses a shared limit across four assemblies", async () => {
+    const browse = async (limit, dll = "all", offset = 0) =>
+      (await inspect({ action, limit, dll, offset })).structuredContent;
+    const { pages, rows } = await browse(8);
+    assert.deepEqual(
+      pages.map((p) => p.returned),
+      [2, 2, 2, 2],
+    );
+    assert.equal(rows.length, 8);
+    const small = await browse(1);
+    assert.equal(small.rows.length, 1);
+    const deferred = small.pages.find(
+      (p) => p.returned === 0 && p.next_offset === 0,
+    );
+    assert.ok(deferred);
+    const next = await browse(1, deferred.dll, deferred.next_offset);
+    assert.equal(next.rows.length, 1);
+    assert.deepEqual(
+      next.rows[0],
+      rows.find((row) => row.dll === deferred.dll),
+    );
+  });
+
+live("derived resolves the global type FileOriginChecker", async () => {
+  const { structuredContent: data } = await inspect({
+    action: "derived",
+    target: "FileOriginChecker",
+  });
+  assert.equal(data.status, "PASS");
+  assert.deepEqual(data.definitions, ["tModLoader"]);
+  assert.equal(data.page.next_offset, null);
+});
+
+live(
+  "property signatures agree in search, members and direct text",
+  async () => {
+    for (const [type, props] of Object.entries({
+      "Terraria.Item": {
+        Name: "get;",
+        Variant: "get; private set;",
+        ModItem: "get; internal set;",
+      },
+      "Terraria.Condition": { Description: "get; init;" },
+      "Terraria.ModLoader.Mod": { PreJITFilter: "get; protected set;" },
+      "Terraria.ModLoader.AbstractNPCShop": { NpcType: "get; private init;" },
+    })) {
+      const members = await inspect({
+        action: "members",
+        target: type,
+        limit: 2000,
+      });
+      for (const [name, access] of Object.entries(props)) {
+        const target = type + "." + name;
+        const search = await inspect({ action: "search", target });
+        const signatures = [search, members].map((result) => {
+          const row = result.structuredContent.rows.find(
+            (r) => r.type === type && r.name === name && r.kind === "property",
+          );
+          assert.ok(
+            row?.signature.endsWith(target + " { " + access + " }"),
+            row?.signature ?? target,
+          );
+          assert.ok(result.content[0].text.includes(row.signature));
+          return row.signature;
+        });
+        assert.equal(signatures[0], signatures[1]);
+      }
+    }
+  },
+);

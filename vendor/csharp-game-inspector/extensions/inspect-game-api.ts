@@ -26,6 +26,34 @@ function queryRows(stderr: string): InspectorResult["rows"] {
   return json ? JSON.parse(json) : undefined;
 }
 
+function balanceMatchRows(
+  streams: { lines: string[]; metadata(returned: number): InspectorPage }[],
+  remaining: number,
+  available: number,
+): string[][] {
+  // One row per assembly per round. Assemblies with no next row leave their share to the others.
+  const rows = streams.map(() => [] as string[]);
+  let pending = streams.flatMap((stream, i) => stream.lines.length ? [i] : []);
+  while (remaining > 0 && pending.length > 0) {
+    const next: number[] = [];
+    for (const i of pending) {
+      if (remaining === 0) break;
+      const { lines, metadata } = streams[i];
+      const count = rows[i].length;
+      const line = lines[count];
+      const metadataChange = Buffer.byteLength(pageLine(metadata(count + 1))) - Buffer.byteLength(pageLine(metadata(count)));
+      const size = 1 + Buffer.byteLength(line) + metadataChange;
+      if (size > available) continue;
+      rows[i].push(line);
+      available -= size;
+      remaining--;
+      if (count + 1 < lines.length) next.push(i);
+    }
+    pending = next;
+  }
+  return rows;
+}
+
 function failedResult(action: string, reason: string, message: string) {
   return {
     content: [{ type: "text" as const, text: message }],
@@ -43,9 +71,12 @@ export function createApiInspector(host: ApiHost) {
       return failedResult(action, "BAD_ACTION", boundResult(`FAIL: unknown action ${JSON.stringify(params.action)}.\nNEXT: use one of search, members, decompile, il, strings, references, callees, or derived.`));
     }
 
+    const matchPaging = action === "search" || action === "strings";
     const target = (params.target ?? "").trim();
-    if (!target) throw new Error("INVALID_ARGS: target must not be empty.");
-    validateRelationArgs(params, host.groupLabels);
+    if (!target && (!matchPaging || params.target !== undefined)) {
+      throw new Error("INVALID_ARGS: target must not be empty.");
+    }
+    validateRelationArgs({ ...params, target }, host.groupLabels);
     if (params.offset !== undefined && (!Number.isInteger(params.offset) || params.offset < 0)) {
       throw new Error("INVALID_ARGS: offset must be a non-negative integer.");
     }
@@ -88,7 +119,6 @@ export function createApiInspector(host: ApiHost) {
         notes: [...new Set([...notes, ...definitions.notes])],
       }, host);
     }
-    const matchPaging = action === "search" || action === "strings";
     // Every returned row needs at least one byte, even an empty body line.
     const limit = Math.min(params.limit ?? 400, matchPaging ? INSPECT_BYTES : 2000);
     const runs: ProbeRun[] = [];
@@ -101,9 +131,8 @@ export function createApiInspector(host: ApiHost) {
         s.dllPath,
         "--action",
         action,
-        "--target",
-        target,
       ];
+      if (target) args.push("--target", target);
       if (params.member) args.push("--member", params.member);
       // Read one extra body line to distinguish an exact last page from a full page.
       args.push("--limit", String(matchPaging ? limit : limit + 1));
@@ -165,10 +194,11 @@ export function createApiInspector(host: ApiHost) {
       };
     }
     const footer: string[] = [];
-    let summary = `PASS: Matches for "${target}".`;
+    const matchNoun = action === "search" ? "symbols" : "strings";
+    let summary = target ? `PASS: Matches for "${target}".` : `PASS: Listing ${matchNoun} in ${scope}.`;
     if (!hits.length) {
       const memberMissing = params.member && selected.some(run => run.memberMissing);
-      if (matchPaging) summary = `PASS: 0 matches for "${target}" in ${scope}.`;
+      if (matchPaging) summary = target ? `PASS: 0 matches for "${target}" in ${scope}.` : `PASS: 0 ${matchNoun} in ${scope}.`;
       else if (memberMissing) summary = `WARN: Member "${params.member}" was not found on "${target}" in ${scope}.`;
       else summary = `WARN: Type "${target}" was not found in ${scope}.`;
       const suggestions = valid.flatMap(run => run.stdout.split("\n"))
@@ -178,7 +208,10 @@ export function createApiInspector(host: ApiHost) {
     }
     if (partial) {
       summary = partialCoverage(valid.map(run => describe(run.source)), requested, [...notes, ...failures]);
-      if (!hits.length) footer.unshift(partialMiss(params.member ? target + "." + params.member : target));
+      if (!hits.length) {
+        footer.unshift(target ? partialMiss(params.member ? target + "." + params.member : target)
+          : `0 ${matchNoun} in the assemblies read.`);
+      }
       footer.push("NEXT: Report the available results and the coverage limitations. Retry only if complete coverage is required.");
     }
     // Fit the final response, including metadata for the other assembly streams.
@@ -211,15 +244,27 @@ export function createApiInspector(host: ApiHost) {
     let prefix = truncate(summary, Infinity, streams.length ? INSPECT_BYTES / 4 : INSPECT_BYTES);
     let omittedStreamPages = false;
     const answer = () => [prefix, ...blocks, ...footer].join("\n");
-    if (blocks.length && Buffer.byteLength(answer()) >= INSPECT_BYTES) {
+    const multiAssemblyMatches = matchPaging && streams.length > 1;
+    const unallocatedRowsHint = "NEXT: For assemblies with remaining matches and no returned rows, query each exact dll at its reported next_offset.";
+    const availableBytes = () => INSPECT_BYTES - Buffer.byteLength(answer());
+    const fitPageHeaders = (extraBytes = 0) => {
+      if (!blocks.length || extraBytes < availableBytes()) return;
       // Keep complete page lines even if the assembly list alone exhausts the response.
-      footer.push(truncationNotice(INSPECT_BYTES), "NEXT: Specify dll to select the declaring assembly.");
+      if (!omittedStreamPages) footer.push(truncationNotice(INSPECT_BYTES), "NEXT: Specify dll to select the declaring assembly.");
       const retained = fittingCount(blocks.length, count =>
-        Buffer.byteLength([prefix, ...blocks.slice(0, count), ...footer].join("\n")) < INSPECT_BYTES / 2);
+        Buffer.byteLength([prefix, ...blocks.slice(0, count), ...footer].join("\n")) + extraBytes < INSPECT_BYTES / 2);
       omittedStreamPages = true;
       prefix = prefix.replace(/^PASS:/, "PARTIAL:");
       blocks = blocks.slice(0, retained);
       streams.length = retained;
+    };
+    fitPageHeaders();
+    let balancedRows = multiAssemblyMatches ? balanceMatchRows(streams, limit, availableBytes()) : undefined;
+    const needsContinuationHint = (page: InspectorPage) => page.returned === 0 && page.next_offset !== null;
+    if (balancedRows?.some((rows, i) => needsContinuationHint(streams[i].metadata(rows.length)))) {
+      const hintBytes = Buffer.byteLength(unallocatedRowsHint) + 1;
+      fitPageHeaders(hintBytes);
+      balancedRows = balanceMatchRows(streams, limit, availableBytes() - hintBytes);
     }
     let remaining = limit;
     const pages: InspectorPage[] = [];
@@ -227,14 +272,16 @@ export function createApiInspector(host: ApiHost) {
     const textBlocks: { dll: string; text: string }[] = [];
     const typedRows = action !== "decompile" && action !== "il";
     for (const [i, stream] of streams.entries()) {
-      const available = INSPECT_BYTES - Buffer.byteLength([prefix, ...blocks.filter((_, index) => index !== i), ...footer].join("\n")) - 1;
-      const count = Math.min(remaining, stream.lines.length);
-      const fits = (rows: string[]) => Buffer.byteLength(stream.render(rows)) <= available;
-      const returned = fittingCount(count, n => fits(stream.lines.slice(0, n)));
-      const rows = stream.lines.slice(0, returned);
-      if (!returned && count && remaining === limit) {
-        const space = available - Buffer.byteLength(stream.render([""]));
-        if (space > 0) rows.push(truncate(stream.lines[0], Infinity, space));
+      let rows = balancedRows?.[i];
+      if (!rows) {
+        const available = availableBytes() + Buffer.byteLength(blocks[i]);
+        const count = Math.min(remaining, stream.lines.length);
+        const returned = fittingCount(count, n => Buffer.byteLength(stream.render(stream.lines.slice(0, n))) <= available);
+        rows = stream.lines.slice(0, returned);
+        if (!returned && count && remaining === limit) {
+          const space = available - Buffer.byteLength(stream.render([""]));
+          if (space > 0) rows.push(truncate(stream.lines[0], Infinity, space));
+        }
       }
       remaining -= rows.length;
       pages.push(stream.metadata(rows.length));
@@ -249,6 +296,8 @@ export function createApiInspector(host: ApiHost) {
       }
       blocks[i] = stream.render(rows);
     }
+    const showContinuationHint = multiAssemblyMatches && pages.some(needsContinuationHint);
+    if (showContinuationHint) footer.push(unallocatedRowsHint);
 
     const status = partial || omittedStreamPages ? "PARTIAL" : !hits.length && !matchPaging ? "WARN" : "PASS";
     return {
@@ -256,7 +305,7 @@ export function createApiInspector(host: ApiHost) {
         status, action, target, ...coverage,
         ...(pages.length === 1 ? { page: pages[0] } : { pages }),
         ...(typedRows ? { rows: data } : textBlocks.length > 1 ? { blocks: textBlocks } : { text: textBlocks[0]?.text ?? "" }),
-        ...(status !== "PASS" ? { message: [prefix, ...footer].join("\n") } : {}),
+        ...(status !== "PASS" || showContinuationHint ? { message: [prefix, ...footer].join("\n") } : {}),
       } satisfies InspectorResult,
       content: [
         {
