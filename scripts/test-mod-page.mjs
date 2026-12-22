@@ -94,6 +94,21 @@ assert.equal(labels.translate("Reload", "zh-CN"), "\u91cd\u65b0\u52a0\u8f7d");
 assert.equal(labels.translate("Reload", "zh-TW"), "\u91cd\u65b0\u8f09\u5165");
 assert.equal(labels.translate("Reload", "en-US"), "Reload");
 assert.equal(labels.translate("Reload", "fr"), "Reload");
+const pageChanged = "Page changed outside this editor. Click Reload to view it.";
+const pageChangedWithEdits = `${pageChanged} Reloading will discard unsent changes.`;
+const pageChangedZh = "\u9875\u9762\u5df2\u5728\u5916\u90e8\u4fee\u6539\uff0c\u70b9\u51fb\u91cd\u65b0\u52a0\u8f7d\u67e5\u770b\u3002";
+assert.equal(labels.translate(pageChanged, "zh-CN"), pageChangedZh);
+assert.equal(labels.translate(pageChangedWithEdits, "zh-CN"), `${pageChangedZh}\u91cd\u65b0\u52a0\u8f7d\u4f1a\u4e22\u5f03\u672a\u53d1\u9001\u7684\u4fee\u6539\u3002`);
+for (const status of [
+  pageChanged,
+  pageChangedWithEdits,
+  "Could not read the page. Click Reload to try again.",
+  "Page reloaded. Unsent changes were discarded.",
+]) {
+  assert.equal(labels.translate(status, "en-US"), status);
+  assert.notEqual(labels.translate(status, "zh-CN"), status);
+  assert.notEqual(labels.translate(status, "zh-TW"), status);
+}
 assert.equal(labels.cardLabel("Inventory slot", "zh-CN"), "\u7269\u54c1\u680f\u69fd\u4f4d");
 assert.equal(labels.cardLabel("Inventory slot", "zh-TW"), "\u7269\u54c1\u6b04\u69fd\u4f4d");
 assert.equal(labels.cardLabel("Player's custom state", "zh-CN"), "Player's custom state");

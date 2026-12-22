@@ -8,6 +8,7 @@
 const FEEDBACK_ID = "pi-page-feedback";
 const SCRIPT_RE = new RegExp(`<script[^>]*id="${FEEDBACK_ID}"[^>]*>[\\s\\S]*?</script>\\s*`, "i");
 const BLOCK_RE = new RegExp(`<script[^>]*id="${FEEDBACK_ID}"[^>]*>([\\s\\S]*?)</script>`, "i");
+const CHANGE_CHECK_MS = 5_000;
 
 const state = document.getElementById("state");
 const count = document.getElementById("count");
@@ -26,9 +27,15 @@ let revision = null;
 let source = "";
 let writable = false;
 let comments = [];
+let savedComments = [];
 let baseline = {};
 let pending = null;
-let pendingReload = null;
+let initialized = false;
+let pendingRead = null;
+let refreshQueued = false;
+let playerPage = false;
+let diskChanged = false;
+let changePoll = null;
 let savedSinceLoad = false;
 let selectedId = null;
 let lastRange = null;
@@ -61,7 +68,16 @@ let cardLabels = [];
 
 function say(text) {
   statusText = typeof text === "function" ? text : () => translate(text);
-  state.textContent = statusText();
+  renderStatus();
+}
+
+function renderStatus() {
+  const text = diskChanged
+    ? translate(hasUnsentChanges()
+      ? "Page changed outside this editor. Click Reload to view it. Reloading will discard unsent changes."
+      : "Page changed outside this editor. Click Reload to view it.")
+    : statusText();
+  if (state.textContent !== text) state.textContent = text;
 }
 
 function commentKind(kind) {
@@ -101,7 +117,6 @@ function applyLanguage(locale) {
   }
   promptLabel.textContent = translate(pending?.kind === "replace" ? "Replace with" : "Comment text");
   saveButton.title = writable ? "" : translate("Files outside the mod are read-only.");
-  state.textContent = statusText();
   for (const apply of cardLabels) apply();
   for (const mark of page.querySelectorAll("mark[data-comment]")) {
     const entry = comments.find(c => c.id === mark.dataset.comment);
@@ -110,10 +125,29 @@ function applyLanguage(locale) {
   updateBar();
 }
 
-/** Reload from disk. Discard unsent comments by convention. */
 function reloadFromDisk(reason) {
-  pendingReload = reason;
-  post({ type: "editor:readFile", requestId: `r${++seq}` });
+  if (pendingRead || sending) return;
+  const requestId = `r${++seq}`;
+  pendingRead = { requestId, reason };
+  updateBar();
+  post({ type: "editor:readFile", requestId });
+}
+
+function checkForDiskChange(fromWatch = false) {
+  if (!initialized || diskChanged) return;
+  if (pendingRead || sending) {
+    if (fromWatch) refreshQueued = true;
+    return;
+  }
+  reloadFromDisk(playerPage ? "check" : "changed");
+}
+
+function finishActivity() {
+  updateBar();
+  if (refreshQueued) {
+    refreshQueued = false;
+    checkForDiskChange();
+  }
 }
 
 reloadButton.addEventListener("click", () => reloadFromDisk("manual"));
@@ -157,6 +191,7 @@ function renderPage(content) {
   Array.from(doc.body.childNodes).forEach((node) => page.append(node.cloneNode(true)));
   if (doc.body.classList.contains("art-document")) collectCardLabels();
   else cardLabels = [];
+  return Boolean(doc.body.querySelector(":scope > .player-page"));
 }
 
 /* ---------- Form controls ---------- */
@@ -195,6 +230,11 @@ function sameControls(left, right) {
   const names = new Set([...Object.keys(left), ...Object.keys(right)]);
   for (const name of names) if ((left[name] ?? "") !== (right[name] ?? "")) return false;
   return true;
+}
+
+function hasUnsentChanges() {
+  return comments.length !== savedComments.length || comments.some((comment, index) => comment !== savedComments[index])
+    || !sameControls(readControls(), baseline);
 }
 
 /* ---------- Comments ---------- */
@@ -291,9 +331,10 @@ function paintComments() {
 
 function updateBar() {
   count.textContent = comments.length === 0 ? "" : `${comments.length} ${translate(comments.length === 1 ? "comment" : "comments")}`;
-  // Keep the button enabled for empty feedback unless the file is read-only.
-  saveButton.disabled = sending || !writable;
+  saveButton.disabled = sending || Boolean(pendingRead) || diskChanged || !writable || revision === null;
+  reloadButton.disabled = sending || Boolean(pendingRead) || !initialized;
   removeButton.hidden = selectedId === null;
+  renderStatus();
 }
 
 const SEND_ERROR_TEXT = {
@@ -474,6 +515,7 @@ removeButton.addEventListener("click", () => {
 /* ---------- Save ---------- */
 
 saveButton.addEventListener("click", async () => {
+  if (sending || pendingRead || diskChanged || revision === null) return;
   if (!writable) {
     say("Files outside the mod are read-only.");
     return;
@@ -484,14 +526,16 @@ saveButton.addEventListener("click", async () => {
     return;
   }
   sending = true;
-  saveButton.disabled = true;
+  updateBar();
   say("Sending…");
-  const next = withBlock(source, comments, controls);
+  const nextComments = comments.slice();
+  const next = withBlock(source, nextComments, controls);
   const result = await request("editor:save", { data: next, baseRevision: revision });
   if (result?.type === "editor:saved") {
     revision = result.revision;
     source = next;
-    baseline = readControls();
+    baseline = controls;
+    savedComments = nextComments;
     savedSinceLoad = true;
     say("Page saved. Notifying the agent…");
     const text = pagePath ? `/page-annotated ${JSON.stringify(pagePath)}` : "/page-annotated";
@@ -504,10 +548,11 @@ saveButton.addEventListener("click", async () => {
     }
   } else {
     const code = result?.code ?? "SAVE_FAILED";
-    say(() => translate(SAVE_ERROR_TEXT[code] ?? "Could not save the page ({code}).").replace("{code}", () => code));
+    if (playerPage && code === "CONFLICT") diskChanged = true;
+    else say(() => translate(SAVE_ERROR_TEXT[code] ?? "Could not save the page ({code}).").replace("{code}", () => code));
   }
   sending = false;
-  updateBar();
+  finishActivity();
 });
 
 /* ---------- Host bridge ---------- */
@@ -520,14 +565,68 @@ function setTheme(data) {
   }
 }
 
-window.addEventListener("message", (event) => {
-  const data = event.data ?? {};
+function applyRead(data, reason) {
+  if (data.type === "editor:error") {
+    if (reason === "manual" || reason === "initial") say("Could not read the page. Click Reload to try again.");
+    return;
+  }
+  const incoming = data.revision ?? null;
+  if (reason === "check") {
+    diskChanged = incoming !== revision;
+    return;
+  }
+  if (reason === "changed" && incoming !== null && incoming === revision) return;
+  const dropped = playerPage ? hasUnsentChanges() : comments.length > 0 && !savedSinceLoad;
+  const preserveScroll = playerPage && reason === "manual";
+  const { scrollTop, scrollLeft } = scroll;
+  if (preserveScroll) {
+    closePrompt();
+    hideToolbar();
+    selectedId = null;
+  }
+  diskChanged = false;
+  revision = incoming;
+  source = typeof data.data === "string" ? data.data : "";
+  const block = readBlock(source);
+  comments = block.comments;
+  savedComments = comments.slice();
+  playerPage = renderPage(source);
+  if (playerPage && changePoll === null) {
+    // The host watches the file itself. Atomic replacements can leave that watcher on the old file.
+    changePoll = setInterval(() => checkForDiskChange(), CHANGE_CHECK_MS);
+  } else if (!playerPage && changePoll !== null) {
+    clearInterval(changePoll);
+    changePoll = null;
+  }
+  applyControls(block.controls);
+  baseline = readControls();
+  savedSinceLoad = false;
+  paintComments();
+  if (preserveScroll) {
+    scroll.scrollTop = scrollTop;
+    scroll.scrollLeft = scrollLeft;
+  }
+  if (reason === "initial") {
+    say(comments.length ? "Showing previous comments." : "Select text to add a comment.");
+  } else if (preserveScroll && dropped) {
+    say("Page reloaded. Unsent changes were discarded.");
+  } else {
+    const head = reason === "changed" ? "Page updated" : "Page reloaded";
+    say(() => translate(head) + translate(dropped ? ". Unsent comments were discarded." : ". You have the latest version."));
+  }
+}
+
+window.addEventListener("message", ({ data, source: sender }) => {
+  if (sender !== window.parent || !data) return;
   if (data.type === "editor:init") {
     writable = data.writable === true;
     pagePath = typeof data.file?.path === "string" ? data.file.path : "";
     setTheme(data);
     applyLanguage(data.language);
-    post({ type: "editor:readFile", requestId: `r${++seq}` });
+    if (!initialized) {
+      initialized = true;
+      reloadFromDisk("initial");
+    }
     return;
   }
   if (data.type === "editor:theme") {
@@ -535,33 +634,16 @@ window.addEventListener("message", (event) => {
     if (data.language && data.language !== language) applyLanguage(data.language);
     return;
   }
-  if (data.type === "editor:fileContent") {
-    const reload = pendingReload;
-    pendingReload = null;
-    const incoming = data.revision ?? null;
-    // Ignore an unchanged notification caused by our own save.
-    if (reload === "changed" && incoming !== null && incoming === revision) return;
-    const dropped = comments.length > 0 && !savedSinceLoad;
-    revision = incoming;
-    source = typeof data.data === "string" ? data.data : "";
-    const block = readBlock(source);
-    comments = block.comments;
-    renderPage(source);
-    applyControls(block.controls);
-    baseline = readControls();
-    savedSinceLoad = false;
-    paintComments();
-    if (reload) {
-      const head = reload === "changed" ? "Page updated" : "Page reloaded";
-      say(() => translate(head) + translate(dropped ? ". Unsent comments were discarded." : ". You have the latest version."));
-    } else {
-      say(comments.length ? "Showing previous comments." : "Select text to add a comment.");
-    }
+  if (pendingRead && data.requestId === pendingRead.requestId
+    && (data.type === "editor:fileContent" || data.type === "editor:error")) {
+    const { reason } = pendingRead;
+    pendingRead = null;
+    applyRead(data, reason);
+    finishActivity();
     return;
   }
   if (data.type === "editor:fileChanged") {
-    // Reload after an external rewrite and discard old comments.
-    reloadFromDisk("changed");
+    checkForDiskChange(true);
     return;
   }
   if (data.type === "editor:saved" || data.type === "editor:sent" || data.type === "editor:error") {

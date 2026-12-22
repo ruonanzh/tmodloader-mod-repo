@@ -61,6 +61,8 @@ Item arrays may specify only the slots the preset needs. Custom item and buff na
 
 Saving also attempts to write `.preview/player-<id>.modpage.html` in the project. Open `pagePath` in Pi Desktop to view the saved character, equipment, inventory, buffs and other player data. If preview generation fails, `warnings` reports the error and the verified save pair can still be used.
 
+If the file changes while the preview is open, a notice appears. Click **Reload** to see the updated page. Reloading discards unsent edits.
+
 Run the preview command from the workspace root to regenerate the page or change its language. The command prints a Markdown link to the page.
 
 ```sh
