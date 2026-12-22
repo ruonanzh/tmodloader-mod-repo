@@ -90,6 +90,27 @@ function setup(title, { player = true } = {}) {
   };
 }
 
+test("page feedback travels alone or with annotations in the same saved block", async () => {
+  for (const annotated of [false, true]) {
+    const app = setup("Iris");
+    const value = "More torches.\nKeep <everything> else.";
+    const field = { getAttribute: () => "playerFeedback", value, type: "textarea" };
+    app.get("page").querySelectorAll = selector => selector.includes("textarea[name]") ? [field] : [];
+    if (annotated) app.addDraft();
+    const sending = app.get("save").click();
+    const write = app.take("editor:save");
+    const block = JSON.parse(write.data.match(/id="pi-page-feedback">([\s\S]+?)<\/script>/)[1]);
+    assert.equal(block.controls.playerFeedback, value);
+    assert.equal(block.comments.length, annotated ? 1 : 0);
+    app.receive({ type: "editor:saved", requestId: write.requestId, revision: "saved" });
+    await new Promise(setImmediate);
+    const prompt = app.take("editor:sendPrompt");
+    assert.equal(prompt.text, '/page-annotated "player.modpage.html"');
+    app.receive({ type: "editor:sent", requestId: prompt.requestId });
+    await sending;
+  }
+});
+
 test("an external change keeps the displayed player page and draft until Reload", () => {
   const app = setup("Iris");
   app.addDraft();

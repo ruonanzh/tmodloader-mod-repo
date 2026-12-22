@@ -1,4 +1,6 @@
 const chinese = new Map([
+  ["Feedback for the assistant", "\u7ed9\u52a9\u624b\u7684\u53cd\u9988"],
+  ["Describe any changes to this character. You can send this with your comments.", "\u5199\u4e0b\u60f3\u5bf9\u8fd9\u4e2a\u89d2\u8272\u505a\u7684\u4fee\u6539\uff0c\u53ef\u4ee5\u548c\u6279\u6ce8\u4e00\u8d77\u53d1\u9001\u3002"],
   ["Player preset", "\u89d2\u8272\u9884\u8bbe"],
   ["Last verified snapshot", "\u6700\u8fd1\u4e00\u6b21\u9a8c\u8bc1\u7684\u5feb\u7167"],
   ["Appearance", "\u5916\u89c2"],
@@ -350,6 +352,10 @@ export function playerPage({ summary, base, equipped, warnings = [], items = {},
     ${equipment(entries, translate)}
   </div>
   ${extras(summary, entries, translate)}
+  <section class="card extra">
+    <h2><label for="player-feedback">${translate("Feedback for the assistant")}</label></h2>
+    <textarea id="player-feedback" name="playerFeedback" rows="4" placeholder="${translate("Describe any changes to this character. You can send this with your comments.")}"></textarea>
+  </section>
 </main>
 </body>
 </html>`;
@@ -781,6 +787,22 @@ const styles = `
 }
 .player-page .extra {
   margin: 10px;
+}
+.player-page #player-feedback {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--frame);
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+}
+.player-page #player-feedback::placeholder {
+  color: var(--muted);
+}
+.player-page #player-feedback:focus {
+  outline: 2px solid var(--accent);
 }
 .player-page .extra > div + div {
   margin-top: 12px;

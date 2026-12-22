@@ -26,6 +26,7 @@ assert.ok(
 );
 
 const prompt = read(".pi/prompts/page-annotated.md");
+assert.ok(prompt.includes("controls.playerFeedback") && prompt.includes("pi-page-feedback"));
 assert.ok(prompt.includes("Terraria mod page"));
 assert.ok(prompt.includes("${1:-not supplied}"));
 const feedbackSection = "Read feedback and revise";

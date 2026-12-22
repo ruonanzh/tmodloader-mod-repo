@@ -29,6 +29,14 @@ function render(options = {}) {
   return playerPage({ summary, base: png, equipped: png, ...options });
 }
 
+test("player pages include one labeled feedback field with or without artwork", () => {
+  for (const html of [render(), render({ lang: "zh", base: undefined, equipped: undefined })]) {
+    assert.equal(html.match(/<textarea\b[^>]*name="playerFeedback"/g)?.length, 1);
+    assert.match(html, /<label for="player-feedback">[^<]+<\/label>/);
+    assert.match(html, /<textarea\b[^>]*id="player-feedback"[^>]*><\/textarea>/);
+  }
+});
+
 test("the standalone page embeds portraits and shows saved appearance and stats", () => {
   const html = render();
   assert.match(html, /<!doctype html>/i);
