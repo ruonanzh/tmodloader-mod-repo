@@ -4,7 +4,7 @@ import { project, toolFailure } from "../lib/mod-artifacts.ts";
 import {
   install,
   InstallFailure,
-  InternalNameConflict,
+  NameConflict,
 } from "../lib/mod-installation.ts";
 // Adapted from AOTA 4d2fb22.
 function failure(reason: string, detail: string, next: string) {
@@ -20,12 +20,13 @@ export default function register(pi: ExtensionAPI) {
     name: "install_mod",
     label: "install mod",
     description:
-      "Use action=install to install the validated artifact. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not enable mods.",
+      "Use action=install to install the validated artifact. For a new mod with a name conflict, the tool suggests an available internal name. Use action=uninstall to remove the installed copy only if it matches the installation receipt. This tool does not enable mods.",
     promptSnippet:
       "Install a validated project or remove its recorded game copy",
     promptGuidelines: [
       "Use install_mod with action=install only when the player explicitly requests installation or an update to the game copy. First ensure validate_mod passed for this version.",
       "Design approval alone does not authorize install_mod. Keep the validated project in the workspace unless the player requested installation.",
+      "When install_mod suggests an available internal name for a new mod, follow mod-installer to rename, rebuild, test and retry automatically. Preserve existing mods and their identities.",
       "Use install_mod with action=uninstall when the player requests removal.",
     ],
     parameters: Type.Object({
@@ -50,6 +51,20 @@ export default function register(pi: ExtensionAPI) {
         };
       } catch (e) {
         toolFailure(e);
+        if (e instanceof NameConflict) {
+          const text = `FAIL: ${e.message}\nSuggested internal name: ${e.suggestedName}.\nThe existing mod was left unchanged.\nNEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod, repeat the relevant tests and retry install_mod. For an existing mod or uncertain ownership, stop and report the conflict.`;
+          return {
+            content: [{ type: "text" as const, text }],
+            details: {
+              ok: false,
+              reason: "NAME_CONFLICT",
+              name: e.internalName,
+              suggestedName: e.suggestedName,
+              detail: e.message,
+              text,
+            },
+          };
+        }
         if (e instanceof InstallFailure)
           return failure(
             e.reason,
@@ -61,9 +76,7 @@ export default function register(pi: ExtensionAPI) {
         return failure(
           "INSTALL_CONFLICT",
           String(e),
-          e instanceof InternalNameConflict
-            ? "Compare the installed mod and the project to check whether they are the same mod. For a new mod, follow these steps. 1. Choose a unique internal name. 2. Run validate_mod to rebuild the mod. 3. Retry installation only if validation passes. Renaming the .tmod file does not change its internal name."
-            : "Check the installation receipt and the installed copy before retrying.",
+          "Check the installation receipt and the installed copy before retrying.",
         );
       }
     },

@@ -8,6 +8,9 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import {
   appendFileSync,
+  openSync,
+  readSync,
+  closeSync,
   constants,
   copyFileSync,
   cpSync,
@@ -21,13 +24,41 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 
-export function readTmod(artifact: string) {
-  const b = readFileSync(artifact);
+function tmodHeader(b: Buffer) {
   assert.equal(b.toString("ascii", 0, 4), "TMOD");
   const end = 5 + b[4],
     start = end + 20 + 256 + 4;
   const version = b.toString("utf8", 5, end);
   assert.match(version, /^\d+(\.\d+){2,3}$/);
+  const length = b[start];
+  assert.ok(length > 0 && length < 128 && start + 1 + length <= b.length);
+  return {
+    name: b.toString("utf8", start + 1, start + 1 + length),
+    version,
+    start,
+    end,
+  };
+}
+
+// Workshop discovery needs only the identity, never the payload.
+export function readTmodName(path: string) {
+  const fd = openSync(path, "r");
+  try {
+    // Magic, version, hash, signature, size and length-prefixed name.
+    const prefix = Buffer.alloc(5 + 255 + 20 + 256 + 4 + 1 + 127);
+    const count = readSync(fd, prefix);
+    return tmodHeader(prefix.subarray(0, count)).name;
+  } catch (e) {
+    if (e instanceof assert.AssertionError) return undefined;
+    throw e;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function readTmod(artifact: string) {
+  const b = readFileSync(artifact);
+  const { name, version, start, end } = tmodHeader(b);
   assert.equal(b.readUInt32LE(start - 4), b.length - start);
   assert.ok(
     createHash("sha1")
@@ -35,8 +66,7 @@ export function readTmod(artifact: string) {
       .digest()
       .equals(b.subarray(end, end + 20)),
   );
-  assert.ok(b[start] > 0 && b[start] < 128);
-  return { name: b.toString("utf8", start + 1, start + 1 + b[start]), version };
+  return { name, version };
 }
 
 type Monitor = (p: ChildProcess, signal: AbortSignal) => Promise<void> | void;

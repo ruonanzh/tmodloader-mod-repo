@@ -199,7 +199,10 @@ for (const fault of ["pack receipt", "external change"]) {
       );
     else writeFileSync(s.target, "external");
     const before = [readFileSync(r), readFileSync(s.target)];
-    assertFail(await s.install());
+    const result = await s.install();
+    assertFail(result);
+    assert.equal(result.details.reason, "INSTALL_CONFLICT");
+    assert.equal(result.details.suggestedName, undefined);
     assertFail(await s.uninstall());
     assert.deepEqual([readFileSync(r), readFileSync(s.target)], before);
     assert.equal(treeHash(other), hash);
@@ -603,15 +606,82 @@ test("registered install explains a duplicate internal name under a different fi
   const other = join(tmlRoot, "Sunset.tmod");
   writeFileSync(other, bytes);
   const result = await s.install("your_mods/coast");
-  assertFail(result);
-  assert.equal(result.details.reason, "INSTALL_CONFLICT");
-  assert.match(result.content, /Internal name taken: Sunset\.tmod/);
-  assert.match(
-    result.content,
-    /NEXT: Compare .*unique internal name.*validate_mod to rebuild.*Retry installation only if validation passes/i,
-  );
-  assert.match(result.content, /renaming .*\.tmod.*does not/i);
+  assertNameConflict(result, "Coast_pimod");
+  assert.equal(result.details.detail, "Internal name taken: Sunset.tmod");
   assert.deepEqual(readFileSync(other), bytes);
   assert.deepEqual(readdirSync(tmlRoot), ["Sunset.tmod"]);
   assert.ok(!existsSync(join(mod, ".pi-mod.json")));
+});
+
+function assertNameConflict(result, suggestedName) {
+  assertFail(result);
+  assert.equal(result.details.reason, "NAME_CONFLICT");
+  assert.equal(result.details.name, "Coast");
+  assert.equal(result.details.suggestedName, suggestedName);
+  assert.deepEqual(result.content.split("\n"), [
+    "FAIL: " + result.details.detail,
+    `Suggested internal name: ${suggestedName}.`,
+    "The existing mod was left unchanged.",
+    "NEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod, repeat the relevant tests and retry install_mod. For an existing mod or uncertain ownership, stop and report the conflict.",
+  ]);
+}
+
+test("first install respects an occupied filename and skips taken suggestions", async (t) => {
+  const s = registered(t);
+  mkdirSync(s.tmlRoot, { recursive: true });
+  writeFileSync(s.target, tmodBytes("Sunset"));
+  writeFileSync(join(s.tmlRoot, "Coast_pimod.tmod"), tmodBytes("Beach"));
+  writeFileSync(join(s.tmlRoot, "Ocean.tmod"), tmodBytes("Coast_pimod2"));
+  const before = treeHash(s.tmlRoot);
+  const result = await s.install();
+  assertNameConflict(result, "Coast_pimod3");
+  assert.equal(result.details.detail, "Install target occupied: " + s.target);
+  assert.equal(treeHash(s.tmlRoot), before);
+  assert.ok(!existsSync(join(s.mod, ".pi-mod.json")));
+});
+
+test("first install checks internal names in the discovered Workshop directory", async (t) => {
+  const s = registered(t);
+  const tmlWorkshopDir = join(s.cwd, "workshop", "content", "1281930");
+  const dir = join(tmlWorkshopDir, "123456", "2025.10");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "Sunset.tmod"), tmodBytes("Coast"));
+  const nested = join(dir, "extra", "mods");
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, "Beach.tmod"), tmodBytes("Coast_pimod"));
+  writeFileSync(s.state, JSON.stringify({ ...s.paths, tmlWorkshopDir }));
+  const before = treeHash(tmlWorkshopDir);
+  const result = await s.install();
+  assertNameConflict(result, "Coast_pimod2");
+  assert.equal(
+    result.details.detail,
+    "Internal name taken by a Workshop mod: Coast.",
+  );
+  assert.equal(treeHash(tmlWorkshopDir), before);
+  assert.ok(!existsSync(s.target));
+  assert.ok(!existsSync(join(s.mod, ".pi-mod.json")));
+});
+
+test("Workshop links are skipped and a later collision blocks updates without renaming", async (t) => {
+  const s = registered(t);
+  const tmlWorkshopDir = join(s.cwd, "workshop");
+  const outside = join(s.cwd, "outside");
+  mkdirSync(tmlWorkshopDir);
+  mkdirSync(outside);
+  writeFileSync(join(outside, "Another.tmod"), tmodBytes("Coast"));
+  symlinkSync(outside, join(tmlWorkshopDir, "12345"), "junction");
+  writeFileSync(s.state, JSON.stringify({ ...s.paths, tmlWorkshopDir }));
+  assertPass(await s.install());
+  const before = readFileSync(s.target);
+  s.build("2");
+  const item = join(tmlWorkshopDir, "23456");
+  mkdirSync(item);
+  writeFileSync(join(item, "Other.tmod"), tmodBytes("Coast"));
+  const result = await s.install();
+  assertFail(result);
+  assert.equal(result.details.reason, "INSTALL_CONFLICT");
+  assert.equal(result.details.suggestedName, undefined);
+  assert.deepEqual(readFileSync(s.target), before);
+  assertPass(await s.uninstall());
+  assert.deepEqual(readFileSync(join(item, "Other.tmod")), tmodBytes("Coast"));
 });

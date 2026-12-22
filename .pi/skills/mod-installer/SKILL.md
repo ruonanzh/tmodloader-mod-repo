@@ -13,7 +13,26 @@ Start this procedure only when the player asks to install the mod in their game.
 
 If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
 
-Replace the placeholder with the actual directory name. Check the installed .tmod file and its internal name at the reported path. Report the actual location. If another package owns the target, preserve it. Agree on a new identity and rebuild.
+Replace the placeholder with the actual directory name. Check the installed .tmod file and its internal name at the reported path. Report the actual location.
+
+### Name conflicts
+
+When `install_mod` suggests an available internal name for a new mod's first installation:
+
+1. Use the suggested internal name in the bound project.
+2. Rename `src/<InternalName>/` and update affected C# namespaces, localization keys, asset paths and internal references.
+3. Keep the workspace directory and player-facing display name unchanged.
+4. Run `validate_mod` to rebuild the mod.
+5. Repeat the relevant gameplay tests.
+6. Retry `install_mod` after validation and testing pass.
+
+The player's installation request covers this retry.
+Tell the player that the existing mod was preserved.
+
+Renaming the `.tmod` file alone does not change its internal name.
+
+For an existing mod, uncertain ownership or a conflict without a suggested name, stop and report the conflict.
+Preserve installed copies, installation receipts, saved content and unrelated mods.
 
 ## 2. Uninstall
 

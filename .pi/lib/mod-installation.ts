@@ -2,6 +2,7 @@ import { join, basename, dirname, resolve, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   mkdirSync,
+  lstatSync,
   constants,
   realpathSync,
   type Stats,
@@ -14,7 +15,7 @@ import {
 } from "node:fs";
 import { readPaths, saveRoot } from "./game-paths.ts";
 import { requirePlain, sha, verified, project } from "./mod-artifacts.ts";
-import { readTmod } from "./tml-build.ts";
+import { readTmod, readTmodName } from "./tml-build.ts";
 
 function child(root: string, name: string) {
   if (
@@ -67,7 +68,68 @@ function readRecord(path: string): InstallRecord | null {
   throw Error(`Could not read the mod install record at ${path}.`);
 }
 
-export class InternalNameConflict extends Error {}
+export class NameConflict extends Error {
+  readonly internalName: string;
+  readonly suggestedName: string;
+  constructor(message: string, internalName: string, suggestedName: string) {
+    super(message);
+    this.internalName = internalName;
+    this.suggestedName = suggestedName;
+  }
+}
+
+function* workshopNames(root: string): Generator<string> {
+  if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) return;
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) yield* workshopNames(path);
+    if (entry.isFile() && /\.tmod$/i.test(entry.name)) {
+      const name = readTmodName(path);
+      if (name) yield name;
+    }
+  }
+}
+
+function checkNames(
+  root: string,
+  target: string,
+  name: string,
+  old?: string,
+  workshop?: string,
+) {
+  let conflict =
+    target !== old && requirePlain(target)
+      ? "Install target occupied: " + target
+      : undefined;
+  const taken = new Set<string>();
+  for (const file of requirePlain(root) ? readdirSync(root) : []) {
+    if (!/\.tmod$/i.test(file)) continue;
+    const path = child(root, file);
+    if (path === old) continue;
+    taken.add(file.slice(0, -5));
+    if (!requirePlain(path)?.isFile()) continue;
+    const internal = path === target ? readTmodName(path) : readTmod(path).name;
+    if (internal) taken.add(internal);
+    if (internal === name) conflict ??= "Internal name taken: " + file;
+  }
+  if (workshop && isAbsolute(workshop)) {
+    for (const internal of workshopNames(workshop)) {
+      taken.add(internal);
+      if (internal === name)
+        conflict ??= "Internal name taken by a Workshop mod: " + name + ".";
+    }
+  }
+  if (!conflict) return;
+  if (old) throw Error(conflict);
+  for (let i = 1; ; i++) {
+    const candidate = name + "_pimod" + (i === 1 ? "" : i);
+    if (
+      !taken.has(candidate) &&
+      !requirePlain(child(root, candidate + ".tmod"))
+    )
+      throw new NameConflict(conflict, name, candidate);
+  }
+}
 
 export class InstallFailure extends Error {
   constructor(
@@ -155,19 +217,7 @@ async function transact(
   }
   const projectName = prior?.project ?? basename(mod);
   const target = next ? child(root, next.name + ".tmod") : undefined;
-  if (target && target !== old && requirePlain(target))
-    throw Error("Install target occupied: " + target);
-  if (target && requirePlain(root)) {
-    for (const f of readdirSync(root).filter((f) => /\.tmod$/i.test(f))) {
-      const other = child(root, f);
-      if (
-        other !== old &&
-        requirePlain(other)?.isFile() &&
-        readTmod(other).name === next.name
-      )
-        throw new InternalNameConflict("Internal name taken: " + f);
-    }
-  }
+  if (target) checkNames(root, target, next.name, old, paths.tmlWorkshopDir);
   mkdirSync(root, { recursive: true });
   const id = randomUUID(),
     stage = join(root, ".stage-" + id),
