@@ -35,7 +35,7 @@ export async function generate({ tmlDir, target, input, outputPath, signal, temp
     });
     let runError;
     try {
-      await ctx.run(["-nosteam", "-skipselect"], undefined, 30_000);
+      await ctx.run(["-nosteam", "-skipselect"]);
     } catch (error) {
       runError = error;
     }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
-  copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
+  copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -43,12 +43,12 @@ function hashes(dir) {
 
 function readManifest(ctx) {
   assert.ok(requirePlain(ctx.manifestPath)?.isFile(), "Missing player manifest");
-  const revision = sha(ctx.manifestPath);
-  const manifest = JSON.parse(readFileSync(ctx.manifestPath, "utf8"));
+  const raw = readFileSync(ctx.manifestPath);
+  const manifest = JSON.parse(raw.toString("utf8"));
   assert.equal(manifest.version, 1, "Unsupported player manifest");
   assert.equal(manifest.id, ctx.id, "Unexpected player ID");
   assert.deepEqual(manifest.working, working, "Unexpected working paths");
-  assert.deepEqual(hashes(ctx.dir), manifest.hashes, "Working player files changed");
+  const revision = createHash("sha256").update(raw).digest("hex");
   return { manifest, revision };
 }
 
@@ -83,7 +83,22 @@ function checkRevision(ctx, revision) {
     assert.ok(!requirePlain(ctx.dir), "Player ID already exists");
     return;
   }
-  assert.equal(readManifest(ctx).revision, revision, "Player manifest changed since opening");
+  const current = readManifest(ctx);
+  assert.equal(current.revision, revision, "Player manifest changed since opening");
+  const workingDir = requirePlain(join(ctx.dir, "working"));
+  assert.ok(!workingDir || workingDir.isDirectory(), "Expected a working directory");
+  const present = new Set([manifestName]);
+  for (const [ext, path] of Object.entries(working)) {
+    const file = join(ctx.dir, path);
+    const stat = requirePlain(file);
+    if (!stat) continue;
+    assert.ok(
+      stat.isFile() && stat.size > 0 && sha(file) === current.manifest.hashes?.[ext],
+      "Working player files changed: " + path,
+    );
+    present.add(path);
+  }
+  return { hasWorkingDir: Boolean(workingDir), present };
 }
 
 export async function save(player, { lang = "en" } = {}) {
@@ -120,14 +135,16 @@ export async function save(player, { lang = "en" } = {}) {
     const stagedManifest = join(next, manifestName);
     writeFileSync(stagedManifest, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
     const revision = sha(stagedManifest);
-    checkRevision(ctx, draft.revision);
-    if (!draft.revision) {
+    const current = checkRevision(ctx, draft.revision);
+    if (!current) {
       renameSync(next, ctx.dir);
     } else {
       const files = [...Object.values(working), manifestName];
       const previous = join(staging, "previous");
       mkdirSync(join(previous, "working"), { recursive: true });
-      for (const file of files) copyFileSync(join(ctx.dir, file), join(previous, file));
+      for (const file of current.present) copyFileSync(join(ctx.dir, file), join(previous, file));
+      const workingDir = join(ctx.dir, "working");
+      if (!current.hasWorkingDir) mkdirSync(workingDir);
       const replaced = [];
       try {
         for (const file of files) {
@@ -136,7 +153,12 @@ export async function save(player, { lang = "en" } = {}) {
         }
       } catch (error) {
         try {
-          for (const file of replaced.reverse()) renameSync(join(previous, file), join(ctx.dir, file));
+          for (const file of replaced.reverse()) {
+            const destination = join(ctx.dir, file);
+            if (current.present.has(file)) renameSync(join(previous, file), destination);
+            else rmSync(destination);
+          }
+          if (!current.hasWorkingDir) rmdirSync(workingDir);
         } catch (restoreError) {
           preserveStaging = true;
           throw new AggregateError([error, restoreError], "Could not restore player project from " + previous);

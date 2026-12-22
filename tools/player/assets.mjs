@@ -15,11 +15,15 @@ const imageLimit = 16 * 1024 * 1024;
 
 function names(table) {
   const path = new URL(`../../docs/game-data/${table}.tsv`, import.meta.url);
-  const rows = readFileSync(path, "utf8").trimEnd().split(/\r?\n/).slice(1);
-  return new Map(rows.map((row) => {
-    const [id, key, en, zh] = row.split("\t", 4);
-    return [Number(id), { key, en, zh }];
-  }));
+  try {
+    const rows = readFileSync(path, "utf8").trimEnd().split(/\r?\n/).slice(1);
+    return new Map(rows.map((row) => {
+      const [id, key, en, zh] = row.split("\t", 4);
+      return [Number(id), { key, en, zh }];
+    }));
+  } catch {
+    return new Map();
+  }
 }
 
 const vanilla = { Item: names("items"), Buff: names("buffs") };
@@ -229,6 +233,7 @@ function rawImage(bytes) {
 export async function playerAssets(summary, { contentDir, projectDir, lang = "en" } = {}) {
   const zh = lang === "zh";
   const warnings = new Set();
+  const missingIcons = new Set();
   const icons = new Map();
   const mods = new Map();
   let reader;
@@ -283,11 +288,11 @@ export async function playerAssets(summary, { contentDir, projectDir, lang = "en
     } else {
       const name = vanilla[kind].get(entry.id);
       const kindLabel = zh ? (kind === "Item" ? "\u7269\u54c1" : "\u72b6\u6001") : kind;
-      label = name?.[lang] || name?.en || name?.key || `${kindLabel} #${entry.id}`;
+      label = name?.[lang] || name?.en || name?.key || entry.name || `${kindLabel} #${entry.id}`;
       const key = `${kind}_${entry.id}`;
       image = await icon(key, () => Number.isSafeInteger(entry.id) ? vanillaIcon(key) : Promise.resolve(null));
     }
-    if (!image) warnings.add(zh ? `\u56fe\u6807\u4e0d\u53ef\u7528\uff1a${label}\u3002` : `Icon unavailable for ${label}.`);
+    if (!image && (contentDir || entry.mod)) missingIcons.add(label);
     const result = { ...entry, label, icon: image };
     if (kind === "Item" && entry.prefix > 0) {
       result.prefixLabel = prefixes[entry.prefix]?.[zh ? 1 : 0]
@@ -304,6 +309,12 @@ export async function playerAssets(summary, { contentDir, projectDir, lang = "en
     }
     const buffs = [];
     for (const entry of summary.buffs ?? []) buffs.push(await enrich(entry, "Buff"));
+    if (missingIcons.size && ![...icons.values()].some(Boolean)) {
+      warnings.add("Item and buff artwork is unavailable.");
+    } else {
+      for (const label of missingIcons)
+        warnings.add(zh ? `\u56fe\u6807\u4e0d\u53ef\u7528\uff1a${label}\u3002` : `Icon unavailable for ${label}.`);
+    }
     return { items, buffs, warnings: [...warnings] };
   } finally {
     await reader?.close();

@@ -139,6 +139,5 @@ test("missing or ambiguous icons preserve labels and cannot read outside the pro
   assert.equal(result.items.inventory[0].prefixLabel, "Prefix #110");
   assert.equal(result.buffs[0].icon, null);
   assert.deepEqual(result.items.research, []);
-  for (const name of ["Iron Pickaxe", "ProjectMod/Works", "Unknown/External", "ProjectMod/Scripted"])
-    assert.ok(result.warnings.some((warning) => warning.includes(name)));
+  assert.deepEqual(result.warnings, ["Item and buff artwork is unavailable."]);
 });

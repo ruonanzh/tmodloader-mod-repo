@@ -37,11 +37,17 @@ test("the real loader creates and edits a player preset", {
     buffs: [{ id: 2, time: 900 }],
   }, options);
   const first = await save(player);
+  const expectedPage = join(projectDir, ".preview", "player-starter.modpage.html");
   const manifest = JSON.parse(await readFile(first.manifestPath, "utf8"));
   assert.deepEqual(manifest.summary, first.summary);
   assert.equal(manifest.player.skinColor, undefined);
-  assert.equal(first.pagePath, undefined);
-  assert.match(first.warnings.join("\n"), /preview.*Terraria/i);
+  assert.equal(first.pagePath, expectedPage);
+  const firstHtml = await readFile(first.pagePath, "utf8");
+  assert.match(firstHtml, /<html[^>]+lang="en"/);
+  assert.match(firstHtml, /Starter/);
+  assert.match(firstHtml, /120\s*\/\s*140/);
+  assert.ok(firstHtml.includes(manifest.summary.skinColor));
+  assert.doesNotMatch(firstHtml, /data:image\/png;base64,/);
   const vanillaSidecar = readTwld(await readFile(first.tplrPath));
   assert.deepEqual(vanillaSidecar.usedMods, []);
   assert.doesNotMatch(JSON.stringify(vanillaSidecar), /LabPlayer/);
@@ -65,16 +71,6 @@ test("the real loader creates and edits a player preset", {
   const gameDir = process.env.TERRA_TEST_PLAYER_GAME_DIR ?? join(dirname(tmlDir), "Terraria");
   const state = paths(root, "set", { gameDir, tmlDir }, { steamRoots: [], save: root });
   assert.ok(state.ok, state.text);
-  const cli = execFileSync(process.execPath, [
-    join(import.meta.dirname, "../tools/player/render.mjs"),
-    "--player", first.manifestPath, "--lang", "en",
-  ], { cwd: root, encoding: "utf8" });
-  const expectedPage = join(projectDir, ".preview", "player-starter.modpage.html");
-  assert.match(cli, /\[Player Mod Page\]\(your_mods\/project\/\.preview\/player-starter\.modpage\.html\)/);
-  const firstHtml = await readFile(expectedPage, "utf8");
-  assert.match(firstHtml, /<html[^>]+lang="en"/);
-  assert.ok(firstHtml.includes(manifest.summary.skinColor));
-
   reopened.life = 130;
   const second = await save(reopened, { lang: "zh" });
   assert.equal((await open(second.manifestPath, { tmlDir })).life, 130);
@@ -98,6 +94,29 @@ test("the real loader creates and edits a player preset", {
     [second.manifestPath, second.plrPath, second.tplrPath].map((file) => readFile(file)),
   ), beforeFailure);
 
+  await rm(dirname(second.plrPath), { recursive: true });
+  assert.equal((await open(second.manifestPath)).life, 130);
+  const cli = execFileSync(process.execPath, [
+    join(import.meta.dirname, "../tools/player/render.mjs"),
+    "--player", second.manifestPath, "--lang", "en",
+  ], { cwd: root, encoding: "utf8" });
+  assert.match(cli, /\[Player Mod Page\]\(your_mods\/project\/\.preview\/player-starter\.modpage\.html\)/);
+  const manifestOnlyHtml = await readFile(expectedPage, "utf8");
+  assert.match(manifestOnlyHtml, /<html[^>]+lang="en"/);
+  assert.match(manifestOnlyHtml, /130\s*\/\s*140/);
+
+  reopened.maxLife = 140;
+  reopened.life = 135;
+  const restored = await save(reopened, { lang: "zh" });
+  assert.equal((await open(restored.manifestPath)).life, 135);
+  assert.equal(restored.summary.life, 135);
+  assert.equal(restored.plrPath, second.plrPath);
+  assert.equal(restored.tplrPath, second.tplrPath);
+  assert.ok((await readFile(restored.plrPath)).length > 0);
+  assert.deepEqual(readTwld(await readFile(restored.tplrPath)).usedMods, []);
+  const restoredHtml = await readFile(restored.pagePath, "utf8");
+  assert.match(restoredHtml, /135\s*\/\s*140/);
+
   const fixture = "LabPlayerFixture";
   const sourceDir = join(projectDir, "src", fixture);
   await cp(join(import.meta.dirname, "fixtures", fixture), sourceDir, { recursive: true });
@@ -114,7 +133,7 @@ test("the real loader creates and edits a player preset", {
   const saved = await save(custom);
   assert.equal(saved.pagePath, join(projectDir, ".preview", "player-modded.modpage.html"));
   assert.match(await readFile(saved.pagePath, "utf8"), /FixtureItem/);
-  assert.equal(await readFile(second.pagePath, "utf8"), editedHtml);
+  assert.equal(await readFile(restored.pagePath, "utf8"), restoredHtml);
   const modSidecar = readTwld(await readFile(saved.tplrPath));
   assert.deepEqual(modSidecar.usedMods, [fixture]);
   assert.doesNotMatch(JSON.stringify(modSidecar), /\bLabPlayer\b/);

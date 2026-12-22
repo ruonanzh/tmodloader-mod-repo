@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { markdownPath } from "../../.pi/lib/asset-worker.ts";
 import { readPaths, vanillaContentDir } from "../../.pi/lib/game-paths.ts";
 import { requirePlain } from "../../.pi/lib/mod-artifacts.ts";
 import { readSavedPlayer } from "./edit.mjs";
+
+function previewContentDir(workspace) {
+  try {
+    const { gameDir, gameAssembly } = readPaths(workspace);
+    if (!gameDir || !gameAssembly) return;
+    const contentDir = vanillaContentDir(gameDir, gameAssembly);
+    if (statSync(join(contentDir, "Images"), { throwIfNoEntry: false })?.isDirectory()) return contentDir;
+  } catch {
+    // Installation settings and game artwork are optional for a saved preview.
+  }
+}
 
 export async function renderPlayer(manifestPath, { lang = "en", expectedRevision } = {}) {
   assert.ok(lang === "en" || lang === "zh", "Expected preview language en or zh");
@@ -28,17 +39,20 @@ export async function renderPlayer(manifestPath, { lang = "en", expectedRevision
     assert.ok(!page || page.isFile(), "Expected a player preview file");
   }
   checkDestination();
-  const { gameDir, gameAssembly } = readPaths(ctx.workspace);
-  assert.ok(gameDir && gameAssembly, "Configure the Terraria installation in this workspace to render a player preview.");
-  const contentDir = vanillaContentDir(gameDir, gameAssembly);
-  const [{ portrait }, { playerAssets }, { playerPage }] = await Promise.all([
-    import("./portrait.mjs"), import("./assets.mjs"), import("./page.mjs"),
+  const contentDir = previewContentDir(ctx.workspace);
+  const [portraits, assets, { playerPage }] = await Promise.all([
+    contentDir && import("./portrait.mjs")
+      .then(({ portrait }) => portrait(summary, { contentDir }))
+      .catch(() => ({})),
+    import("./assets.mjs")
+      .then(({ playerAssets }) => playerAssets(summary, { contentDir, projectDir: ctx.root, lang }))
+      .catch(() => ({ warnings: ["Item and buff artwork is unavailable."] })),
+    import("./page.mjs"),
   ]);
-  const [{ base, equipped, warnings: portraitWarnings }, { items, buffs, warnings: assetWarnings }] = await Promise.all([
-    portrait(summary, { contentDir }),
-    playerAssets(summary, { contentDir, projectDir: ctx.root, lang }),
-  ]);
-  const warnings = [...new Set([...portraitWarnings, ...assetWarnings])];
+  const { base, equipped, warnings: portraitWarnings = [] } = portraits ?? {};
+  const { items, buffs, warnings: assetWarnings } = assets;
+  const appearanceWarnings = base || equipped ? portraitWarnings : ["Portrait artwork is unavailable."];
+  const warnings = [...new Set([...appearanceWarnings, ...assetWarnings])];
   const html = playerPage({ summary, base, equipped, warnings, items, buffs, lang });
 
   assert.equal(readSavedPlayer(manifestPath).revision, revision, "Player changed while rendering the preview");

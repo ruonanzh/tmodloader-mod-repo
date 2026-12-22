@@ -173,14 +173,38 @@ test(
 );
 
 test(
-  "portrait reports a missing required player texture",
+  "portrait keeps the equipped frame when a missing texture affects only the base",
   runtime,
   async (t) => {
     const options = contentFixture(t);
     rmSync(join(options.contentDir, "Images", "Player_Hair_1.xnb"));
-    await assert.rejects(portrait(summary, options), /Player_Hair_1/);
+    const result = await portrait({ ...summary, armor: [{ slot: 10, id: 89, stack: 1 }] }, options);
+    assert.equal(result.base, undefined);
+    assert.ok(result.equipped?.length);
+    assert.ok(result.warnings.some((warning) => warning.includes("Player_Hair_1")));
   },
 );
+
+test(
+  "portrait keeps the base frame when the equipped hair texture is corrupt",
+  runtime,
+  async (t) => {
+    const options = contentFixture(t);
+    writeFileSync(join(options.contentDir, "Images", "Player_HairAlt_1.xnb"), "not an XNB");
+    const result = await portrait({ ...summary, armor: [{ slot: 10, id: 238, stack: 1 }] }, options);
+    assert.ok(result.base?.length);
+    assert.equal(result.equipped, undefined);
+    assert.ok(result.warnings.some((warning) => warning.includes("Player_HairAlt_1")));
+  },
+);
+
+test("portrait skips frames without any visible pixels", runtime, async (t) => {
+  const options = contentFixture(t);
+  writeFileSync(join(options.contentDir, "Images", "Player_Hair_1.xnb"), xnb(40, 56, []));
+  const { base, equipped } = await portrait(summary, options);
+  assert.equal(base, undefined);
+  assert.equal(equipped, undefined);
+});
 
 test(
   "portrait warns about omitted accessories and dyes",

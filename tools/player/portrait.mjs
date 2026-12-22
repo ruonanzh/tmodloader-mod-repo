@@ -39,7 +39,7 @@ export async function portrait(summary, { contentDir }) {
     warnings.add("Dyes are omitted from the portrait.");
   }
 
-  const reader = openTextureReader();
+  let reader;
   const textures = new Map();
 
   async function load(name) {
@@ -48,17 +48,17 @@ export async function portrait(summary, { contentDir }) {
     }
     const path = resolve(contentDir, "Images", name + ".xnb");
     try {
-      if (!(await stat(path)).isFile())
-        throw Error("Expected a texture file: " + path);
+      if (!(await stat(path)).isFile()) throw Error("Expected a texture file.");
+      reader ??= Promise.resolve().then(openTextureReader);
+      const { clipped, ...texture } = await (await reader).read(path, name);
+      if (clipped)
+        warnings.add("Some colors could not be fully restored in " + name + ".");
+      return texture;
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      warnings.add("Missing portrait texture: " + name + ".");
+      const message = error.code === "ENOENT" ? "Missing portrait texture" : "Unavailable portrait texture";
+      warnings.add(message + ": " + name + ".");
       return null;
     }
-    const { clipped, ...texture } = await reader.read(path, name);
-    if (clipped)
-      warnings.add("Some colors could not be fully restored in " + name + ".");
-    return texture;
   }
 
   function read(name) {
@@ -66,14 +66,22 @@ export async function portrait(summary, { contentDir }) {
     return textures.get(name);
   }
 
-  try {
-    const base = encodePng(await renderBody(summary, bare, read));
-    const equipped =
-      gear.head || gear.body || gear.legs
-        ? encodePng(await renderBody(summary, gear, read))
-        : Buffer.from(base);
-    return { base, equipped, warnings: [...warnings] };
-  } finally {
-    await reader.close();
+  async function frame(loadout) {
+    try {
+      const image = await renderBody(summary, loadout, read);
+      if (image.rgba.some((value, index) => index % 4 === 3 && value)) return encodePng(image);
+    } catch (error) {
+      if (!error.message.startsWith("MISSING_PORTRAIT_TEXTURE:")) throw error;
+    }
   }
+
+  const hasGear = gear.head || gear.body || gear.legs;
+  let base, equipped;
+  try {
+    [base, equipped] = await Promise.all([frame(bare), hasGear ? frame(gear) : undefined]);
+  } finally {
+    await Promise.allSettled(textures.values());
+    await (await reader?.catch(() => undefined))?.close();
+  }
+  return { base, equipped: hasGear ? equipped : base && Buffer.from(base), warnings: [...warnings] };
 }

@@ -1,6 +1,9 @@
 const chinese = new Map([
   ["Player preset", "\u89d2\u8272\u9884\u8bbe"],
+  ["Last verified snapshot", "\u6700\u8fd1\u4e00\u6b21\u9a8c\u8bc1\u7684\u5feb\u7167"],
   ["Appearance", "\u5916\u89c2"],
+  ["Portrait artwork is unavailable.", "\u7acb\u7ed8\u6682\u4e0d\u53ef\u7528\u3002"],
+  ["Item and buff artwork is unavailable.", "\u7269\u54c1\u548c\u72b6\u6001\u56fe\u6807\u6682\u4e0d\u53ef\u7528\u3002"],
   ["Base appearance", "\u57fa\u7840\u5916\u89c2"],
   ["Equipped appearance", "\u88c5\u5907\u5916\u89c2"],
   ["Hair", "\u5934\u53d1"],
@@ -24,6 +27,7 @@ const chinese = new Map([
   ["Miscellaneous equipment is omitted from the portrait.", "\u7acb\u7ed8\u672a\u663e\u793a\u5176\u4ed6\u88c5\u5907\u3002"],
   ["Dyes are omitted from the portrait.", "\u7acb\u7ed8\u672a\u663e\u793a\u67d3\u6599\u6548\u679c\u3002"],
   ["Missing portrait texture", "\u7f3a\u5c11\u7acb\u7ed8\u8d34\u56fe"],
+  ["Unavailable portrait texture", "\u7acb\u7ed8\u8d34\u56fe\u4e0d\u53ef\u7528"],
   ["Some colors could not be fully restored in", "\u90e8\u5206\u989c\u8272\u65e0\u6cd5\u5b8c\u5168\u8fd8\u539f"],
   ["Skipped portrait item", "\u7acb\u7ed8\u672a\u663e\u793a\u6b64\u7269\u54c1"],
   ["Equipment", "\u88c5\u5907"],
@@ -41,11 +45,13 @@ const chinese = new Map([
   ["Grappling hook", "\u6293\u94a9"],
   ["Inventory", "\u7269\u54c1\u680f"],
   ["Hotbar", "\u5feb\u6377\u680f"],
+  ["Backpack", "\u80cc\u5305"],
   ["Coins", "\u94b1\u5e01"],
   ["Ammo", "\u5f39\u836f"],
   ["Slot contents", "\u69fd\u4f4d\u7269\u54c1"],
   ["Slot", "\u69fd\u4f4d"],
   ["Empty", "\u7a7a"],
+  ["No saved items", "\u6ca1\u6709\u5df2\u4fdd\u5b58\u7684\u7269\u54c1"],
   ["Favorite", "\u5df2\u6536\u85cf"],
   ["Prefix", "\u4fee\u9970\u8bed"],
   ["Buffs", "\u589e\u76ca\u4e0e\u51cf\u76ca"],
@@ -101,13 +107,17 @@ function escape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => htmlEntities[char]);
 }
 
+function hasImage(buffer) {
+  return Buffer.isBuffer(buffer) && buffer.length > 0;
+}
+
 function image(buffer, attributes) {
-  if (!Buffer.isBuffer(buffer) || !buffer.length) return "";
+  if (!hasImage(buffer)) return "";
   return `<img src="data:image/png;base64,${buffer.toString("base64")}" ${attributes}>`;
 }
 
 function entryLabel(entry) {
-  return entry.label ?? (entry.mod ? [entry.mod, entry.name].filter(Boolean).join("/") : `#${entry.id}`);
+  return entry.label ?? (entry.mod ? [entry.mod, entry.name].filter(Boolean).join("/") : entry.name ?? `#${entry.id}`);
 }
 
 function origin(entry) {
@@ -128,12 +138,13 @@ function details(item, translate) {
   return favorite + quantity;
 }
 
-function icon(entry) {
-  return image(entry.icon, 'alt="" aria-hidden="true"') ||
-    '<span class="no-icon" aria-hidden="true"></span>';
+function entryIcon(entry) {
+  const art = image(entry.icon, 'alt="" aria-hidden="true"');
+  return art ? `<span class="entry-icon">${art}</span>` : "";
 }
 
 function meter(label, value, max, kind) {
+  if (!Number.isFinite(value) || !Number.isFinite(max)) return "";
   return `<div class="vital ${kind}">
     <div><label for="player-${kind}">${label}</label><strong>${escape(value)} / ${escape(max)}</strong></div>
     <meter id="player-${kind}" min="0" max="${escape(max)}" value="${escape(value)}"></meter>
@@ -141,7 +152,7 @@ function meter(label, value, max, kind) {
 }
 
 function warningLabel(warning, translate) {
-  for (const prefix of ["Missing portrait texture", "Some colors could not be fully restored in"]) {
+  for (const prefix of ["Missing portrait texture", "Unavailable portrait texture", "Some colors could not be fully restored in"]) {
     if (warning.startsWith(prefix)) return translate(prefix) + warning.slice(prefix.length);
   }
   const skipped = /^Skipped (?:head|body|legs) (?:armor|vanity) item (.+) \((?:modded|unknown item ID)\)\.$/.exec(warning);
@@ -153,6 +164,7 @@ function warningLabel(warning, translate) {
 
 function appearance(summary, base, equipped, translate) {
   const frames = [[base, "Base appearance"], [equipped, "Equipped appearance"]]
+    .filter(([png]) => hasImage(png))
     .map(([png, key]) => {
       const label = translate(key);
       return `<figure><div class="portrait-stage">
@@ -165,31 +177,32 @@ function appearance(summary, base, equipped, translate) {
       const color = summary[field];
       return `<div class="swatch"><dt><span style="--swatch:${color}" aria-hidden="true"></span>${translate(label)}</dt><dd>${color}</dd></div>`;
     }).join("");
-  return `<section class="card appearance">
+  return `<section class="card appearance${frames ? "" : " colors-only"}">
     <h2>${translate("Appearance")}</h2>
-    <div class="portraits">${frames}</div>
+    ${frames ? `<div class="portraits">${frames}</div>` : ""}
     <dl class="swatches">${swatches}</dl>
   </section>`;
 }
 
 function status(summary, buffs, translate) {
   const stats = [
-    ["Difficulty", translate(difficulty[summary.difficulty] ?? String(summary.difficulty))],
+    ["Difficulty", difficulty[summary.difficulty] ? translate(difficulty[summary.difficulty]) : summary.difficulty],
     ["Angler quests", summary.anglerQuestsFinished],
     ["Hairstyle", summary.hair],
     ["Style", summary.skinVariant],
-  ].map(([label, value]) => `<div><dt>${translate(label)}</dt><dd>${escape(value)}</dd></div>`).join("");
+  ].filter(([, value]) => value !== undefined)
+    .map(([label, value]) => `<div><dt>${translate(label)}</dt><dd>${escape(value)}</dd></div>`).join("");
   const buffRows = buffs.map((buff) => {
     const seconds = Math.floor(buff.time / 60);
     const duration = buff.time > 0 && seconds === 0
       ? translate("<1s")
       : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    return `<li><span class="entry-icon">${icon(buff)}</span><span>${escape(entryLabel(buff))}${origin(buff)}</span><span class="duration">${escape(duration)}</span></li>`;
+    return `<li>${entryIcon(buff)}<span>${escape(entryLabel(buff))}${origin(buff)}</span><span class="duration">${escape(duration)}</span></li>`;
   }).join("");
   return `<section class="card status">
     ${meter(translate("Life"), summary.life, summary.maxLife, "life")}
     ${meter(translate("Mana"), summary.mana, summary.maxMana, "mana")}
-    <dl class="stats">${stats}</dl>
+    ${stats ? `<dl class="stats">${stats}</dl>` : ""}
     <h2>${translate("Buffs")}</h2>
     ${buffRows ? `<ul class="buffs">${buffRows}</ul>` : `<p class="muted">${translate("No saved buffs")}</p>`}
   </section>`;
@@ -207,7 +220,7 @@ function equipment(items, translate) {
 
   function cell(item) {
     if (!item) return `<td><span class="gear-empty" aria-label="${translate("Empty")}">\u2014</span></td>`;
-    return `<td><div class="gear-content"><span class="entry-icon">${icon(item)}</span><span>${escape(itemLabel(item, translate))}${origin(item)}${details(item, translate)}</span></div></td>`;
+    return `<td><div class="gear-content">${entryIcon(item)}<span>${escape(itemLabel(item, translate))}${origin(item)}${details(item, translate)}</span></div></td>`;
   }
 
   const bodyRows = Array.from({ length: 10 }, (_, i) => {
@@ -237,13 +250,24 @@ function equipment(items, translate) {
 
 function itemList(entries, translate, showIcons = false) {
   const rows = [...entries].sort((a, b) => a.slot - b.slot).map((item) => {
-    const preview = showIcons ? `<span class="entry-icon">${icon(item)}</span>` : "";
+    const preview = showIcons ? entryIcon(item) : "";
     return `<li><span class="slot-number">${escape(item.slot + 1)}</span>${preview}<span class="item-name">${escape(itemLabel(item, translate))}${origin(item)}</span>${details(item, translate)}</li>`;
   }).join("");
   return `<ol class="item-list" aria-label="${translate("Slot contents")}">${rows}</ol>`;
 }
 
-function inventory(entries, translate) {
+function inventory(entries, translate, showTiles) {
+  if (!showTiles) {
+    const groups = [["Hotbar", 0, 10], ["Backpack", 10, 50], ["Coins", 50, 54], ["Ammo", 54, 58]];
+    const lists = groups.map(([name, start, end]) => {
+      const group = entries.filter(({ slot }) => slot >= start && slot < end);
+      return group.length ? `<div><h3>${translate(name)}</h3>${itemList(group, translate)}</div>` : "";
+    }).join("");
+    return `<section class="card inventory inventory-list">
+      <h2>${translate("Inventory")}</h2>
+      ${lists || `<p class="muted">${translate("No saved items")}</p>`}
+    </section>`;
+  }
   const contents = bySlot(entries);
 
   function slot(i) {
@@ -252,7 +276,8 @@ function inventory(entries, translate) {
     const favorite = item?.favorited ? ` <span class="pin" aria-hidden="true">\u2736</span>` : "";
     const count = item?.stack > 1 ? String(item.stack) : "";
     const stack = count ? ` <span class="stack" style="--digits:${count.length}">${escape(count)}</span>` : "";
-    return `<li class="tile${item ? " filled" : ""}" data-inventory-slot="${i + 1}" title="${escape(label)}">${item ? icon(item) : ""}${favorite}${stack}</li>`;
+    const art = item ? image(item.icon, 'alt="" aria-hidden="true"') || '<span class="no-icon" aria-hidden="true"></span>' : "";
+    return `<li class="tile${item ? " filled" : ""}" data-inventory-slot="${i + 1}" title="${escape(label)}">${art}${favorite}${stack}</li>`;
   }
 
   function group(name, start, count, kind) {
@@ -278,7 +303,7 @@ function extras(summary, items, translate) {
     `<li>${escape(translate(label))}</li>`,
   ).join("");
   const research = items.research.map((item) =>
-    `<li><span class="entry-icon">${icon(item)}</span><span class="item-name">${escape(entryLabel(item))}${origin(item)}</span><span class="quantity">\u00d7${escape(item.count)}</span></li>`,
+    `<li>${entryIcon(item)}<span class="item-name">${escape(entryLabel(item))}${origin(item)}</span><span class="quantity">\u00d7${escape(item.count)}</span></li>`,
   ).join("");
   const mods = (summary.usedMods ?? []).map((label) => `<li>${escape(label)}</li>`).join("");
   const modData = (summary.modData ?? []).map(({ mod, name, data }) =>
@@ -303,6 +328,7 @@ export function playerPage({ summary, base, equipped, warnings = [], items = {},
   const name = escape(summary.name);
   const title = translate("Player preset");
   const notes = [...new Set(warnings.map((warning) => warningLabel(warning, translate)))];
+  const showTiles = hasImage(base) || hasImage(equipped) || entries.inventory.some((entry) => hasImage(entry.icon));
   return `<!doctype html>
 <html lang="${language}">
 <head>
@@ -313,14 +339,14 @@ export function playerPage({ summary, base, equipped, warnings = [], items = {},
 </head>
 <body>
 <main class="player-page" lang="${language}">
-  <header class="profile"><p>${title}</p><h1>${name}</h1></header>
+  <header class="profile"><p class="profile-type">${title}</p><h1>${name}</h1><p class="snapshot">${translate("Last verified snapshot")}</p></header>
   <div class="overview">
     ${appearance(summary, base, equipped, translate)}
     ${status(summary, buffs, translate)}
   </div>
   ${notes.length ? `<aside class="notes"><h2>${translate("Preview notes")}</h2><ul>${notes.map((note) => `<li>${escape(note)}</li>`).join("")}</ul></aside>` : ""}
   <div class="loadout">
-    ${inventory(entries.inventory, translate)}
+    ${inventory(entries.inventory, translate, showTiles)}
     ${equipment(entries, translate)}
   </div>
   ${extras(summary, entries, translate)}
@@ -379,12 +405,17 @@ const styles = `
   background: linear-gradient(107deg, #253852, #1b283f 58%, #153b43);
   padding: 14px var(--pad) 16px;
 }
-.player-page .profile p {
+.player-page .profile-type {
   color: var(--dim-accent);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
+}
+.player-page .profile .snapshot {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .player-page h1 {
   margin: 4px 0 0;
@@ -407,6 +438,9 @@ const styles = `
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.player-page .portraits:has(figure:only-child) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .player-page .portraits figure {
   min-width: 0;
@@ -482,6 +516,21 @@ const styles = `
   color: var(--muted);
   font: 9px/1.4 ui-monospace, monospace;
 }
+.player-page .colors-only .swatches {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+  margin-top: 0;
+}
+.player-page .colors-only .swatch {
+  padding: 5px;
+  font-size: 12px;
+}
+.player-page .colors-only .swatch dt span {
+  height: 20px;
+}
+.player-page .colors-only .swatch dd {
+  font-size: 11px;
+}
 .player-page .vital {
   --bar: #e97786;
   margin-bottom: 10px;
@@ -552,11 +601,14 @@ const styles = `
 }
 .player-page :is(.buffs, .research) li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
   padding-block: 3px;
   font-size: 13px;
+}
+.player-page :is(.buffs, .research) li:has(.entry-icon) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .player-page .entry-icon {
   display: grid;
@@ -658,6 +710,9 @@ const styles = `
   padding: 5px 0;
   border-top: 1px solid var(--line);
   font-size: 12px;
+}
+.player-page .inventory-list > div + div {
+  margin-top: 14px;
 }
 .player-page .item-list .slot-number {
   flex: none;

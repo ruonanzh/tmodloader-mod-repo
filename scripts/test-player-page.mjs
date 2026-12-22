@@ -46,6 +46,39 @@ test("the standalone page embeds portraits and shows saved appearance and stats"
   assert.doesNotMatch(html, /<script\b|<link\b|https?:\/\//i);
 });
 
+test("the text preview shows colors and grouped slots without empty art frames", () => {
+  const html = render({
+    base: null,
+    equipped: null,
+    items: {
+      inventory: [
+        { slot: 0, id: 8, label: "Torch", stack: 12, favorited: true },
+        { slot: 57, id: 40, label: "Wooden Arrow", stack: 99 },
+      ],
+      armor: [{ slot: 0, id: 88, label: "Mining Helmet", stack: 1 }],
+    },
+    buffs: [{ slot: 0, id: 2, label: "Regeneration", time: 3900 }],
+  });
+  assert.match(html, /Last verified snapshot/);
+  assert.match(html, /#7300DC/);
+  assert.match(html, /283 \/ 405/);
+  assert.match(html, /<h3>Hotbar<\/h3>[\s\S]*Torch/);
+  assert.match(html, /<h3>Ammo<\/h3>[\s\S]*>58<\/span>[\s\S]*Wooden Arrow/);
+  assert.match(html, /Mining Helmet/);
+  assert.match(html, /Regeneration/);
+  assert.match(html, /1:05/);
+  assert.match(html, /Favorite/);
+  assert.match(html, /\u00d799/);
+  assert.doesNotMatch(html, /<figure>|<img src=|data-inventory-slot=|class="no-icon"|class="entry-icon"/);
+});
+
+test("the appearance section keeps a single available portrait", () => {
+  const html = render({ equipped: null });
+  assert.match(html, /<figcaption>Base appearance<\/figcaption>/);
+  assert.doesNotMatch(html, /Equipped appearance/);
+  assert.equal((html.match(/src="data:image\/png;base64,/g) ?? []).length, 1);
+});
+
 test("inventory keeps all 58 slots and lists filled slots with localized content", () => {
   const html = render({
     items: {
