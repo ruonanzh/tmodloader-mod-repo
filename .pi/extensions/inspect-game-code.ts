@@ -34,7 +34,7 @@ export default function register(pi: ExtensionAPI) {
       "Find tModLoader source lines, types and member implementations",
     promptGuidelines: [
       "Before using inspect_game_code to investigate game mechanics, trace execution or compare implementations, read the game-inspector skill. Use codemode when available to filter and summarize results.",
-      "Use inspect_game_code search for literal text. Use type or body with the exact type name. For example, inspect Terraria.Player with member UpdateEquips. Use inspect_game_api for IL or static references.",
+      "Use inspect_game_code for cross-file source searches or when a current dump is available. A missing or stale dump triggers a full rebuild. Prefer inspect_game_api decompile for a known type or method.",
       "Use inspect_game_code status to check coverage. On PARTIAL, report missing assemblies or failed types. Use inspect_game_api for affected types. Keep decompiled code local.",
       "In CodeMode, inspect_game_code returns an object. Read rows for search or text for source. Use page in CodeMode and # Page: JSON in direct calls. Follow next_offset. Stop when next_offset is null.",
     ],

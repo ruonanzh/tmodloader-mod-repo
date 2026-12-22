@@ -1,6 +1,10 @@
 # tModLoader
 
 Use the player's language. Consult the relevant [skills](.pi/skills/) and [knowledge index](docs/INDEX.md).
+
+- [mod-creator](.pi/skills/mod-creator/SKILL.md) covers mod development and game research.
+- [game-inspector](.pi/skills/game-inspector/SKILL.md) covers game code and API inspection.
+
 Read the original game and Workshop files without changing them. Keep decompiled code local.
 Use [setup-workspace](.pi/skills/setup-workspace/SKILL.md) to check inspection and build prerequisites separately.
 Answer questions without creating a project.

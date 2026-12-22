@@ -33,7 +33,7 @@ export default function register(pi: ExtensionAPI) {
       "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
       "For inspect_game_api search and members, check get, set, init and accessor visibility before assigning a property. Accessors alone do not establish the property's overall visibility.",
       "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
-      "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Verify implementations with inspect_game_code.",
+      "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Use decompile to verify a known type or method without rebuilding the source dump.",
       "In CodeMode, inspect_game_api returns an object. Use rows and page or pages. For direct calls, read # Page: JSON. Follow the exact next_offset. For multi-assembly search or strings, if an assembly returns no rows and its offset stays unchanged, continue with its exact dll and reported next_offset. Stop at null. Report missing coverage on PARTIAL.",
     ],
     outputSchema: inspectorOutputSchema as TSchema,

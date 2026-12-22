@@ -449,3 +449,26 @@ live(
     }
   },
 );
+
+for (const [type, name] of [
+  ["Terraria.ModLoader.ModItem", "ModItem"],
+  ["Terraria.Player.HurtInfo", "HurtInfo"],
+])
+  live("search type names preserve " + type, async () => {
+    const result = await inspect({ action: "search", target: type });
+    assert.ok(result.content[0].text.split("\n").includes("TYPE  " + type));
+    const row = result.structuredContent.rows.find(
+      (r) => r.kind === "type" && r.type === type,
+    );
+    assert.equal(row?.name, name);
+  });
+
+live("search member names still identify the method", async () => {
+  const type = "Terraria.ModLoader.ModItem";
+  const target = type + ".ModifyTooltips";
+  const result = await inspect({ action: "search", target });
+  const [row] = result.structuredContent.rows;
+  assert.equal(row.kind, "method");
+  assert.equal(row.type, type);
+  assert.equal(row.name, "ModifyTooltips");
+});

@@ -99,8 +99,8 @@ For a Void Bag question, distinguish closing the storage window from toggling th
    - For hooks, examples and in-game checks, read the matching row in the [tModLoader task map](../../../reference/tmodloader-wiki/INDEX.md).
    - For textures, use `find_game_asset`. For mod-created content, read the bound source.
    - If the build differs or the tables leave a question open, check the installed game with the tools below.
-3. Check signatures with `inspect_game_api`. For a known member, use `action=references` to find callers and accesses.
-4. Use `inspect_game_code` to search source text or read the relevant caller when behavior remains unclear. Record the build and relevant paths.
+3. Prefer `inspect_game_api` for targeted questions. Check signatures and property accessors. Use `references` or `callees` to trace relationships. Use `decompile` to read a known type or method.
+4. Use `inspect_game_code` for cross-file searches or when a current source dump is already available. Stop when the evidence answers the player's question. Record the build and relevant paths.
 
 Use vanilla textures as references. Check the tModLoader drawing code before choosing a frame layout.
 
