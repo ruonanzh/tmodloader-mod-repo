@@ -25,10 +25,10 @@
   function brushBounds(tile, size, world) {
     const left = tile.x - Math.floor(size / 2);
     const top = tile.y - Math.floor(size / 2);
-    const x = Math.max(1, left);
-    const y = Math.max(1, top);
-    const width = Math.min(world.width - 1, left + size) - x;
-    const height = Math.min(world.height - 1, top + size) - y;
+    const x = Math.max(0, left);
+    const y = Math.max(0, top);
+    const width = Math.min(world.width, left + size) - x;
+    const height = Math.min(world.height, top + size) - y;
     return width > 0 && height > 0 ? { x, y, width, height } : null;
   }
 

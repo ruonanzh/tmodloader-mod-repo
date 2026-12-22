@@ -1266,10 +1266,9 @@ var WorldTilesIO = class {
     const flags = tiles.flags[i];
     const hasBlock = tiles.hasBlock(i);
     const important = world.importants[tiles.blockId[i]];
-    const blockFlags = TileFlag.ACTUATOR | TileFlag.ACTUATED | TileFlag.SLOPE_MASK | TileFlag.INVISIBLE_BLOCK | TileFlag.FULL_BRIGHT_BLOCK;
     const wallFlags = TileFlag.INVISIBLE_WALL | TileFlag.FULL_BRIGHT_WALL;
     const liquid = tiles.liquidType[i];
-    if (flags >= 1 << 14 || tiles.getSlope(i) > 5 || hasBlock && tiles.blockId[i] >= world.importants.length || !hasBlock && (tiles.blockId[i] || tiles.blockColor[i] || flags & blockFlags) || (!hasBlock || !important) && (tiles.frameX[i] || tiles.frameY[i]) || !tiles.wallId[i] && (tiles.wallColor[i] || flags & wallFlags) || (tiles.liquidAmount[i] ? liquid < 1 || liquid > 4 : liquid !== 0) || world.version < 269 && (liquid === 4 || flags & (wallFlags | TileFlag.INVISIBLE_BLOCK | TileFlag.FULL_BRIGHT_BLOCK))) {
+    if (flags >= 1 << 14 || tiles.getSlope(i) > 5 || hasBlock && tiles.blockId[i] >= world.importants.length || !hasBlock && (tiles.blockId[i] || tiles.blockColor[i]) || (!hasBlock || !important) && (tiles.frameX[i] || tiles.frameY[i]) || !tiles.wallId[i] && tiles.wallColor[i] || (tiles.liquidAmount[i] ? liquid < 1 || liquid > 4 : liquid !== 0) || world.version < 269 && (liquid === 4 || flags & (wallFlags | TileFlag.INVISIBLE_BLOCK | TileFlag.FULL_BRIGHT_BLOCK))) {
       throw new RangeError(`Unsupported tile edit at ${x},${y}`);
     }
   }

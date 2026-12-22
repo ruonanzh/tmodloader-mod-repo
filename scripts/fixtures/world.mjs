@@ -25,7 +25,7 @@ function air(count) {
   return buffer;
 }
 
-export function fixtureWorld() {
+export function fixtureWorld({ waterCell = Buffer.from([12, 1, 96]) } = {}) {
   // Version 279 with empty optional lists and default flags.
   const headerFields = Buffer.alloc(413);
   headerFields.writeInt32LE(worldId, 24);
@@ -38,11 +38,10 @@ export function fixtureWorld() {
   const header = Buffer.concat([text(name), text(seed), headerFields]);
 
   const dirt = Buffer.from([2, 0]);
-  const waterWithWall = Buffer.from([12, 1, 96]);
   const torch = Buffer.from([2, 4, 18, 0, 0, 0]);
   const stone = Buffer.from([2, 1]);
   const tiles = Buffer.concat([
-    dirt, waterWithWall, torch, air(height - 3),
+    dirt, waterCell, torch, air(height - 3),
     ...Array(width - 2).fill(air(height)),
     air(height - 1), stone,
   ]);

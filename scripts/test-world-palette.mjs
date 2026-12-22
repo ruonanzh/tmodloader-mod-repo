@@ -32,13 +32,14 @@ test("search accepts a name, key or exact numeric ID", () => {
   assert.equal(materialName(catalog.liquid[1], "zh-TW"), "\u5ca9\u6f3f");
 });
 
-test("unchanged enabled state leaves existing buttons alone and newly rendered swatches inherit it", (t) => {
+test("swatches retain their enabled state and the brush reads pending size and liquid amount", (t) => {
   let writes = 0;
   function element() {
     return {
       value: "tile", children: [], dataset: {}, style: { setProperty() {} },
       set disabled(value) { this.isDisabled = value; writes++; },
-      setAttribute() {}, addEventListener() {},
+      setAttribute() {}, events: new Map(),
+      addEventListener(type, callback) { this.events.set(type, callback); },
       closest: () => ({ classList: { toggle() {} } }),
       append(...children) { this.children.push(...children); },
       replaceChildren(fragment) { this.children = fragment.children; },
@@ -78,4 +79,26 @@ test("unchanged enabled state leaves existing buttons alone and newly rendered s
   const disabledWrites = writes;
   palette.setEnabled(false);
   assert.equal(writes, disabledWrites);
+
+  const brushSize = getElementById("brush-size");
+  brushSize.min = "1";
+  brushSize.max = "";
+  brushSize.value = "32";
+  brushSize.valueAsNumber = 32;
+  assert.equal(palette.getSettings().size, 32);
+  brushSize.events.get("change")();
+  assert.equal(palette.getSettings().size, 32);
+
+  const amount = getElementById("liquid-amount");
+  amount.min = "1";
+  amount.max = "255";
+  amount.value = "97";
+  amount.valueAsNumber = 97;
+  assert.equal(palette.getSettings().amount, 97);
+  amount.value = "300";
+  amount.valueAsNumber = 300;
+  assert.equal(palette.getSettings().amount, 255);
+  assert.equal(amount.value, "300");
+  amount.events.get("change")();
+  assert.equal(palette.getSettings().amount, 255);
 });

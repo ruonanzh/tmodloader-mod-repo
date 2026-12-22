@@ -112,3 +112,20 @@ test("a late external change during the saved map reload still requires explicit
   assert.equal(await controller.save([operation]), false);
   assert.deepEqual(controller.getState(), { status: "stale", code: "WORLD_CHANGED" });
 });
+
+test("a native apply failure leaves the current world open and allows retrying", async () => {
+  let reloads = 0;
+  const { controller, messages } = fixture((request, controller) => {
+    controller.receive({
+      type: request.type === "editor:save" ? "editor:saved" : "editor:error",
+      requestId: request.requestId,
+      code: "WORLD_EDIT_FAILED",
+    });
+  }, () => { reloads++; });
+  assert.equal(await controller.save([operation]), false);
+  assert.deepEqual(controller.getState(), { status: "error", code: "WORLD_EDIT_FAILED" });
+  assert.equal(await controller.guard(), true);
+  assert.equal(await controller.save([operation]), false);
+  assert.equal(messages.length, 4);
+  assert.equal(reloads, 0);
+});

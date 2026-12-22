@@ -180,21 +180,70 @@ test("the editor command accepts a spaced project path and validates the staged 
   writeFileSync(staged, JSON.stringify(data));
   await assert.rejects(invoke(), /Missing tModLoader installation/i);
   assert.equal(existsSync(staged), false);
+  writeFileSync(staged, JSON.stringify({ ...data, operations: Array(257).fill(operations[0]) }));
+  await assert.rejects(invoke(), /Missing tModLoader installation/i);
+  assert.equal(existsSync(staged), false);
+  writeFileSync(staged, JSON.stringify(data) + " ".repeat(128 * 1024));
+  await assert.rejects(invoke(), /Missing tModLoader installation/i);
+  assert.equal(existsSync(staged), false);
   assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).lastEditorChangeId, undefined);
   assert.deepEqual(readFileSync(join(relocated, "world", "working", "world.wld")), files.wld);
 });
 
-test("editor saves check liquid against the final combined result", async t => {
-  const { input } = await fixture(t);
+test("stage tile and liquid changes together and leave the working pair intact if native verification fails", async t => {
+  const { input, get, files } = await fixture(t);
+  const manifest = get("project.world.json");
+  const { readWld } = await import("../tools/world/codec.mjs");
   const liquid = { ...operations[0], layer: "liquid", id: 1 };
-  await assert.rejects(saveWorldEdits({ ...input, operations: [liquid, ...operations] }, () => {
-    assert.fail("Native verification should not run");
-  }), /liquid requires an open cell/i);
-  const { edit } = await saveWorldEdits({ ...input, operations: [liquid, ...operations, { ...liquid, id: null }] }, run);
-  assert.deepEqual(edit, { tiles: 1, walls: 0, liquids: 0 });
+  const request = { ...input, operations: [liquid, ...operations] };
+  async function verify({ working }) {
+    const wld = await readWld(readFileSync(join(working, "world.wld")));
+    assert.deepEqual(wld.worldTiles.tiles.getTile(120, 80), { blockId: 1, liquidType: 1, liquidAmount: 255 });
+  }
+  await assert.rejects(saveWorldEdits(request, async staged => {
+    await verify(staged);
+    throw Error("reload failed");
+  }), /reload failed/);
+  for (const ext of ["wld", "twld"]) assert.deepEqual(get("working/world." + ext), files[ext]);
+  assert.deepEqual(get("project.world.json"), manifest);
+  const { edit } = await saveWorldEdits(request, async staged => {
+    await verify(staged);
+    return run();
+  });
+  assert.deepEqual(edit, { tiles: 1, walls: 0, liquids: 1 });
 });
 
-test("editor saves reject edits at a hidden mod tile, supporting cells and tile entity locations", async t => {
+test("edit vanilla layers at world edges and framed tiles without clearing the other layers", async t => {
+  const { input } = await fixture(t);
+  const area = { x: 0, y: 2, width: 1, height: 2 };
+  const { readWld } = await import("../tools/world/codec.mjs");
+  const { edit } = await saveWorldEdits({ ...input, operations: [
+    { ...area, layer: "wall", id: 1 },
+    { ...area, layer: "liquid", id: 2, amount: 80 },
+    { ...area, y: 3, height: 1, layer: "tile", id: 4 },
+  ] }, async ({ working }) => {
+    const wld = await readWld(readFileSync(join(working, "world.wld")));
+    assert.deepEqual(wld.worldTiles.tiles.getTile(0, 2), { blockId: 4, frameX: 18, wallId: 1, liquidType: 2, liquidAmount: 80 });
+    assert.deepEqual(wld.worldTiles.tiles.getTile(0, 3), { blockId: 4, wallId: 1, liquidType: 2, liquidAmount: 80 });
+    return run();
+  });
+  assert.deepEqual(edit, { tiles: 1, walls: 2, liquids: 2 });
+});
+
+test("save more than 256 rectangles and a cumulative area above one million cells", async t => {
+  const { input } = await fixture(t);
+  const { readWld } = await import("../tools/world/codec.mjs");
+  const area = { x: 100, y: 80, width: 64, height: 64, layer: "wall" };
+  const request = { ...input, operations: Array.from({ length: 257 }, (_, i) => ({ ...area, id: (i % 2) + 1 })) };
+  const { edit } = await saveWorldEdits(request, async ({ working }) => {
+    const wld = await readWld(readFileSync(join(working, "world.wld")));
+    assert.deepEqual(wld.worldTiles.tiles.getTile(163, 143), { wallId: 1 });
+    return run();
+  });
+  assert.deepEqual(edit, { tiles: 0, walls: 4096, liquids: 0 });
+});
+
+test("edit the vanilla layer at mod tile, wall and entity locations and preserve the sidecar bytes", async t => {
   const tag = (type, name, payload) => Buffer.concat([
     Buffer.from([type, 0, name.length]), Buffer.from(name, "ascii"), payload,
   ]);
@@ -219,11 +268,23 @@ test("editor saves reject edits at a hidden mod tile, supporting cells and tile 
       list("wallMap", Buffer.from("02000576616c7565015e00", "hex")),
     ),
     list("tileEntities", Buffer.from("0200015800c802000159005000", "hex")),
-  ));
-  const { input } = await fixture(t, sidecar);
-  const unexpected = () => assert.fail("Native verification should not run");
-  await assert.rejects(saveWorldEdits(input, unexpected), /Protected world cell \(120, 80\)/i);
-  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], y: 81 }] }, unexpected), /Protected foreground at \(120, 81\)/i);
-  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], x: 125 }] }, unexpected), /Protected world cell \(125, 80\)/i);
-  await assert.rejects(saveWorldEdits({ ...input, operations: [{ ...operations[0], x: 200 }] }, unexpected), /Protected world cell \(200, 80\)/i);
+  ), { level: 1 });
+  const { input, get } = await fixture(t, sidecar);
+  const { readWld } = await import("../tools/world/codec.mjs");
+  const { edit } = await saveWorldEdits({ ...input, operations: [
+    { ...operations[0], height: 2 },
+    { ...operations[0], x: 125, layer: "wall" },
+    { ...operations[0], x: 200 },
+  ] }, async ({ working }) => {
+    const wld = await readWld(readFileSync(join(working, "world.wld")));
+    const { tiles } = wld.worldTiles;
+    assert.equal(tiles.getTile(120, 80).blockId, 1);
+    assert.equal(tiles.getTile(120, 81).blockId, 1);
+    assert.equal(tiles.getTile(125, 80).wallId, 1);
+    assert.equal(tiles.getTile(200, 80).blockId, 1);
+    assert.deepEqual(readFileSync(join(working, "world.twld")), sidecar);
+    return run();
+  });
+  assert.deepEqual(edit, { tiles: 3, walls: 1, liquids: 0 });
+  assert.deepEqual(get("working/world.twld"), sidecar);
 });

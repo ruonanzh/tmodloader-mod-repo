@@ -149,7 +149,13 @@ Inspection leaves both save pairs intact. Use a matching runtime capture to veri
 
 Use **Brush** to paint a stroke, **Fill area** to drag a rectangle or fill the current selection, and **Eraser** to clear the active layer. Choose a block, wall, or liquid layer in the tool panel. Search the material swatches by English or Chinese name, internal key, or exact numeric ID. **Pick material** samples the active layer and switches to Brush. With the map focused, press Ctrl or Command + Z to undo, and Ctrl or Command + Shift + Z or Y to redo. Use the arrow keys to pan, + and − to zoom, Home to center on spawn, F to fit the map, and Esc to clear a selection.
 
+Each operation changes the selected layer in the vanilla `.wld`, including at world edges. Foreground edits change the tile and its associated frame and block flags. Wall edits change the wall and its associated paint and coatings. Liquid edits change the liquid type and amount, including in cells with a foreground tile. Wire flags stay intact. The palette includes framed vanilla tile IDs. Painting a new framed tile writes one tile cell with the default frame offsets. A complete multi-cell object requires its matching frames and any chest, sign, or tile entity records. Use the script API to edit those records together.
+
+The editor carries the existing `.twld` sidecar into validation byte for byte. Mod tiles and walls in the sidecar can cover vanilla changes at the same coordinates when the game loads the pair. Use the script API to edit sidecar data.
+
 In a writable editor, choose **Save** to apply the preview to the working world. Wait for tModLoader verification and the map reload. The editor stages the operations in `changes-<changeId>.json` beside the manifest and uses the manifest revision to prevent overwriting a newer world. It confirms the save by reading the matching `lastEditorChangeId` from the updated manifest.
+
+If tModLoader rejects the staged pair, the working files stay intact and the draft remains open for adjustment or undo.
 
 If the preview has pending edits, **Send to Agent** saves the world before sending the message. If the world changes on disk, the editor keeps the current preview visible and blocks Save and Send to Agent. Use the reload action to discard the preview and open the current world. You can also undo the preview edits or close the editor tab to discard them.
 

@@ -51,7 +51,7 @@
 
   function boundedNumber(input, fallback) {
     return Number.isFinite(input.valueAsNumber)
-      ? Math.max(Number(input.min), Math.min(Number(input.max), Math.trunc(input.valueAsNumber)))
+      ? Math.max(Number(input.min), Math.min(input.max ? Number(input.max) : Number.MAX_SAFE_INTEGER, Math.trunc(input.valueAsNumber)))
       : fallback;
   }
 
@@ -78,7 +78,12 @@
 
     function getSettings() {
       const layer = layerInput.value;
-      return { layer, id: chosen[layer] ?? null, size, amount };
+      return {
+        layer,
+        id: chosen[layer] ?? null,
+        size: boundedNumber(sizeInput, size),
+        amount: boundedNumber(amountInput, amount),
+      };
     }
 
     function buttonText(button, label) {
@@ -220,6 +225,8 @@
       renderMode();
       onChange(getSettings());
     });
+    sizeInput.addEventListener("input", () => onChange(getSettings()));
+    amountInput.addEventListener("input", () => onChange(getSettings()));
     sizeInput.addEventListener("change", () => {
       size = boundedNumber(sizeInput, size);
       sizeInput.value = String(size);

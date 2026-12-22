@@ -92,10 +92,6 @@ const editCopy = {
   "en-US": {
     local: "Draft changes in this tab.",
     failed: "Could not complete the edit.",
-    protected: "This edit touches a protected tile or its support.",
-    liquidConflict: "Liquid can only fill open tiles.",
-    edge: "The edge of the world is protected.",
-    oversized: "This area is too large to edit at once.",
     empty: "This tile has no material on the selected layer.",
     unsupported: "This material is unavailable for painting.",
     changed: "The world changed on disk. Refresh the map to continue.",
@@ -109,10 +105,6 @@ const editCopy = {
   "zh-CN": {
     local: "\u8349\u7a3f\u4ec5\u4fdd\u7559\u5728\u5f53\u524d\u6807\u7b7e\u9875。",
     failed: "\u65e0\u6cd5\u5b8c\u6210\u6b64\u7f16\u8f91。",
-    protected: "\u6b64\u7f16\u8f91\u6d89\u53ca\u53d7\u4fdd\u62a4\u7684\u56fe\u683c\u6216\u5176\u652f\u6491\u65b9\u5757。",
-    liquidConflict: "\u6db2\u4f53\u53ea\u80fd\u586b\u5165\u7a7a\u56fe\u683c。",
-    edge: "\u4e16\u754c\u8fb9\u7f18\u53d7\u4fdd\u62a4。",
-    oversized: "\u6b64\u533a\u57df\u8fc7\u5927，\u65e0\u6cd5\u4e00\u6b21\u7f16\u8f91。",
     empty: "\u5f53\u524d\u56fe\u683c\u5728\u6240\u9009\u56fe\u5c42\u4e0a\u6ca1\u6709\u6750\u6599。",
     unsupported: "\u65e0\u6cd5\u4f7f\u7528\u6b64\u6750\u6599\u7ed8\u5236。",
     changed: "\u78c1\u76d8\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u8bf7\u5237\u65b0\u5730\u56fe\u540e\u7ee7\u7eed。",
@@ -126,10 +118,6 @@ const editCopy = {
   "zh-TW": {
     local: "\u8349\u7a3f\u50c5\u4fdd\u7559\u5728\u76ee\u524d\u7684\u5206\u9801。",
     failed: "\u7121\u6cd5\u5b8c\u6210\u9019\u9805\u7de8\u8f2f。",
-    protected: "\u9019\u9805\u7de8\u8f2f\u6d89\u53ca\u53d7\u4fdd\u8b77\u7684\u5716\u683c\u6216\u5176\u652f\u6490\u78da\u584a。",
-    liquidConflict: "\u6db2\u9ad4\u53ea\u80fd\u586b\u5165\u7a7a\u5716\u683c。",
-    edge: "\u4e16\u754c\u908a\u7de3\u53d7\u4fdd\u8b77。",
-    oversized: "\u9019\u500b\u5340\u57df\u904e\u5927，\u7121\u6cd5\u4e00\u6b21\u7de8\u8f2f。",
     empty: "\u76ee\u524d\u5716\u683c\u5728\u6240\u9078\u5716\u5c64\u4e0a\u6c92\u6709\u6750\u6599。",
     unsupported: "\u7121\u6cd5\u4f7f\u7528\u9019\u9805\u6750\u6599\u7e6a\u88fd。",
     changed: "\u78c1\u789f\u4e0a\u7684\u4e16\u754c\u5df2\u66f4\u65b0。\u8acb\u91cd\u65b0\u6574\u7406\u5730\u5716\u5f8c\u7e7c\u7e8c。",
@@ -879,21 +867,13 @@ function postEdit(action, operation) {
   decoder.postMessage({ type: "edit", id, action, operation });
 }
 
-function editErrorNotice(error) {
-  if (/^Protected (world cell|foreground)/.test(error)) return "protected";
-  if (error.startsWith("Liquid requires an open cell")) return "liquidConflict";
-  if (error === "Edit rectangle outside editable world bounds") return "edge";
-  if (error.startsWith("Edit area exceeds")) return "oversized";
-  return "failed";
-}
-
 function receiveEdit(data) {
   if (draftRequest?.id === data.id) {
     settleDraft(data.operations);
     return;
   }
   if (!editRequests.delete(data.id) || !artwork) return;
-  if (typeof data.error === "string") editNotice = editErrorNotice(data.error);
+  if (typeof data.error === "string") editNotice = "failed";
   const drawing = artwork.getContext("2d");
   const patches = data.patches ?? (data.patch ? [data.patch] : []);
   if (patches.length) saveNotice = undefined;
@@ -933,10 +913,6 @@ function containsTile(bounds, tile) {
 function paintBrush(tile) {
   const bounds = brushBounds(tile, stroke.size, view.world);
   if (bounds) postEdit("paint", { ...stroke.material, ...bounds });
-  else if (editNotice !== "edge") {
-    editNotice = "edge";
-    updateControls();
-  }
 }
 
 function extendStroke(point) {

@@ -8,9 +8,10 @@ assert.deepEqual(editLine({ x: 1, y: 1 }, { x: 5, y: 3 }), [
 ]);
 assert.deepEqual(editLine({ x: 1, y: 1 }, { x: 1, y: 1 }), []);
 assert.deepEqual(editLine({ x: 2, y: 3 }, { x: 2, y: 1 }), [{ x: 2, y: 2 }, { x: 2, y: 1 }]);
-assert.deepEqual(brushBounds({ x: 0, y: 4 }, 3, { width: 5, height: 5 }), { x: 1, y: 3, width: 1, height: 1 });
-assert.deepEqual(brushBounds({ x: 3, y: 4 }, 2, { width: 5, height: 5 }), { x: 2, y: 3, width: 2, height: 1 });
-assert.equal(brushBounds({ x: 0, y: 4 }, 1, { width: 5, height: 5 }), null);
+assert.deepEqual(brushBounds({ x: 0, y: 4 }, 3, { width: 5, height: 5 }), { x: 0, y: 3, width: 2, height: 2 });
+assert.deepEqual(brushBounds({ x: 3, y: 4 }, 2, { width: 5, height: 5 }), { x: 2, y: 3, width: 2, height: 2 });
+assert.deepEqual(brushBounds({ x: 0, y: 4 }, 1, { width: 5, height: 5 }), { x: 0, y: 4, width: 1, height: 1 });
+assert.deepEqual(brushBounds({ x: 0, y: 0 }, 200, { width: 5, height: 5 }), { x: 0, y: 0, width: 5, height: 5 });
 assert.equal(editsAllowReload(false, 1, false), false);
 assert.equal(editsAllowReload(true, 0, false), false);
 assert.equal(editsAllowReload(false, 0, true), false);

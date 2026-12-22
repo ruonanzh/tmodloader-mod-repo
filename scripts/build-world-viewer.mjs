@@ -34,22 +34,14 @@ const gameDataLabels = {
       const [id, ...indexes] = ["id", ...labelFields.get(basename(path))].map((field) => fields.indexOf(field));
       if (id < 0 || indexes.includes(-1)) throw new Error(`Missing label fields in ${path}`);
       const labels = [];
-      const isTileTable = basename(path) === "tiles.tsv";
-      const solid = fields.indexOf("solid");
-      const frameImportant = fields.indexOf("frameImportant");
-      if (isTileTable && (solid < 0 || frameImportant < 0)) throw new Error(`Missing tile flags in ${path}`);
-      const ordinaryCandidates = [];
       for (const line of lines) {
         const cells = line.split("\t");
         const names = indexes.map((index) => cells[index] || null);
         const materialId = Number(cells[id]);
         labels[materialId] = names.length === 1 ? names[0] : names;
-        if (isTileTable && cells[solid] === "true" && cells[frameImportant] === "false") {
-          ordinaryCandidates.push(materialId);
-        }
       }
       return {
-        contents: `export default ${JSON.stringify(labels)}; export const ordinaryCandidates = ${JSON.stringify(ordinaryCandidates)};`,
+        contents: `export default ${JSON.stringify(labels)};`,
         loader: "js",
       };
     });

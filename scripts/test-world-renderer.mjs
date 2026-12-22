@@ -11,6 +11,8 @@ const name = "Synthetic world";
 const seed = "test-seed";
 const spawn = { x: 2062, y: 171 };
 const namedChest = "\u7269\u8d44";
+const catalogIds = (filename) => readFileSync(new URL(`../docs/game-data/${filename}.tsv`, import.meta.url), "utf8")
+  .trimEnd().split(/\r?\n/).slice(1).map((row) => Number(row.split("\t", 1)[0]));
 
 const chestMarkers = [
   { x: 2, y: 0, width: 2, height: 2, tileType: 21, style: 2 },
@@ -206,7 +208,8 @@ test("offline worker sends exact metadata and row-major RGBA tiles", { timeout: 
   const { pixels, chests, materials, ...metadata } = await renderInWorker(makeWorld(), signal);
   assert.deepEqual(metadata, { width, height, spawn, name, seed });
   assert.ok(materials.tile.some(([id, en]) => id === 0 && en === "Dirt Block"));
-  assert.equal(materials.wall.length, 346);
+  assert.deepEqual(materials.tile.map(([id]) => id), catalogIds("tiles"));
+  assert.deepEqual(materials.wall.map(([id]) => id), catalogIds("walls"));
   assert.deepEqual(materials.liquid.map(([id]) => id), [1, 2, 3, 4]);
   assert.equal(pixels.byteLength, width * height * 4);
   const rgba = new Uint8Array(pixels);
@@ -333,5 +336,22 @@ test("offline worker transfers edit patches and keeps inspection and draft synch
     const offset = (3 * width + 2) * 4;
     assert.deepEqual(new Uint8Array(undone.patch.pixels).slice(0, 4), new Uint8Array(pixels).slice(offset, offset + 4));
     assert.equal((await worker.edit("redo")).dirty, true);
+  });
+});
+
+test("offline worker edits every layer at world corners and returns raw tile types to the eyedropper", { timeout: 10000 }, async ({ signal }) => {
+  await withWorker(signal, async (worker) => {
+    await worker.load(makeWorld());
+    for (const [x, y, id] of [[0, 0, 53], [width - 1, 0, 4], [0, height - 1, 21], [width - 1, height - 1, 3]]) {
+      const corner = { x, y, width: 1, height: 1 };
+      for (const material of [{ layer: "tile", id }, { layer: "wall", id: 1 }, { layer: "liquid", id: 4, amount: 97 }]) {
+        assert.equal((await worker.edit("paint", { ...corner, ...material })).error, undefined);
+      }
+      const { tile } = await worker.inspect(1, x, y);
+      assert.deepEqual([tile.type, tile.wall, tile.liquidType, tile.liquid], [id, 1, 4, 97]);
+      assert.equal((await worker.edit("paint", { ...corner, layer: "tile", id: null })).error, undefined);
+      const { tile: erased } = await worker.inspect(2, x, y);
+      assert.deepEqual([erased.type, erased.wall, erased.liquidType, erased.liquid], [null, 1, 4, 97]);
+    }
   });
 });

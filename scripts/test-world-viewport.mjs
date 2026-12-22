@@ -254,24 +254,13 @@ test("rejected operations keep an earlier draft guarded", () => {
     editRequests.add(1);
     receiveEdit({ id: 1, canUndo: true, canRedo: false, dirty: true });
     editRequests.add(2);
-    receiveEdit({ id: 2, error: "Protected world cell" });
+    receiveEdit({ id: 2, error: "Unsupported tile type" });
   `, context);
   assert.equal(elements.get("reload").disabled, true);
   assert.equal(runInContext("canUndo", context), true);
   const editStatus = elements.get("edit-status");
-  assert.equal(editStatus.textContent, "This edit touches a protected tile or its support. Draft changes in this tab.");
+  assert.equal(editStatus.textContent, "Could not complete the edit. Draft changes in this tab.");
   assert.equal(editStatus.title, editStatus.textContent);
-  for (const [error, message] of [
-    ["Protected foreground at (12, 15)", "This edit touches a protected tile or its support."],
-    ["Liquid requires an open cell (12, 15)", "Liquid can only fill open tiles."],
-    ["Edit rectangle outside editable world bounds", "The edge of the world is protected."],
-    ["Edit area exceeds 1000000 cells", "This area is too large to edit at once."],
-    ["Unrecognized worker failure", "Could not complete the edit."],
-  ]) {
-    context.workerError = error;
-    runInContext("editRequests.add(4); receiveEdit({ id: 4, error: workerError });", context);
-    assert.equal(editStatus.textContent, message + " Draft changes in this tab.");
-  }
   runInContext("diskChanged = true; updateControls()", context);
   assert.match(elements.get("external-change").textContent, /world changed on disk.*discards your unsaved edits/);
   runInContext(`
@@ -375,7 +364,7 @@ test("a selection send waits for the worker draft and save, deduplicates clicks,
     return success;
   };
   runInContext(`
-    writable = canApply = initialized = dirty = true;
+    writable = canApply = initialized = dirty = canUndo = true;
     worldPath = "world.json";
     selection = { x: 10, y: 12, width: 3, height: 4 };
     view = openView({ width: 100, height: 100, spawn: { x: 20, y: 20 } }, 320, 550);
@@ -395,6 +384,10 @@ test("a selection send waits for the worker draft and save, deduplicates clicks,
     runInContext("receiveEdit(reply)", context);
     await sending;
     assert.equal(sent.length, expected);
+    if (!success) {
+      assert.equal(runInContext("dirty && canUndo", context), true);
+      assert.equal(elements.get("save-world").disabled, false);
+    }
   }
   assert.equal(saves, 2);
   assert.equal(sent[0].draft, "Inspect this area");
@@ -421,4 +414,29 @@ test("a new accepted edit or an external change clears the previous save status"
   `, context);
   assert.equal(elements.get("save-status").hidden, true);
   assert.equal(elements.get("external-change").hidden, false);
+});
+
+test("the eyedropper selects tile zero and framed tiles and retains the sampled liquid amount", () => {
+  const { context, elements } = editorContext();
+  const posted = [];
+  const picked = [];
+  context.capture = (message) => posted.push(message);
+  context.onMaterial = (...args) => { picked.push(args); return true; };
+  runInContext(`
+    view = openView({ width: 400, height: 300, spawn: { x: 0, y: 0 } }, 320, 550);
+    decoder = { postMessage: capture };
+  `, context);
+  const map = elements.get("map");
+  const event = { button: 0, pointerId: 1, pointerType: "mouse", clientX: 160, clientY: 275 };
+  for (const [layer, type] of [["tile", 0], ["tile", 21], ["liquid", 21]]) {
+    context.settings = { layer, id: 1, size: 1, amount: 255 };
+    runInContext('setMode("picker")', context);
+    map.events.get("pointerdown")(event);
+    const request = posted.at(-1);
+    assert.deepEqual([request.x, request.y], [0, 0]);
+    context.inspected = { ...request, tile: { active: true, type, wall: 1, liquidType: 4, liquid: 97 } };
+    runInContext("receiveInspection(inspected)", context);
+    assert.equal(runInContext("mode", context), "brush");
+  }
+  assert.deepEqual(picked, [["tile", 0, undefined], ["tile", 21, undefined], ["liquid", 4, 97]]);
 });

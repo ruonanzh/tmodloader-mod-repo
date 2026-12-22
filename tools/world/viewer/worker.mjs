@@ -1,7 +1,7 @@
 import { FileReader } from "../../../vendor/terraria-world-file/index.mjs";
 import LAYERS from "../../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../../vendor/tedit-web/rendering/worldRenderer.js";
-import { createDraft, protectedCells } from "./draft.mjs";
+import { createDraft } from "./draft.mjs";
 import { materials, rules } from "./materials.mjs";
 import { indexChests, inspectTile } from "./query.mjs";
 
@@ -41,7 +41,7 @@ self.addEventListener("message", async ({ data }) => {
     world = null;
     if (!(data?.bytes instanceof ArrayBuffer)) throw new Error("Expected world file bytes");
     const reader = await new FileReader().loadBuffer(data.bytes);
-    const { header, worldTiles: { tiles }, chests: { chests }, signs, tileEntities } = reader.parse();
+    const { header, worldTiles: { tiles }, chests: { chests } } = reader.parse();
     const { width, height } = tiles;
     const spawn = { x: header.spawnTileX, y: header.spawnTileY };
     if (spawn.x < 0 || spawn.x >= width || spawn.y < 0 || spawn.y >= height) {
@@ -53,8 +53,7 @@ self.addEventListener("message", async ({ data }) => {
     const pixels = renderRect({ header, tiles }, visible, { x: 0, y: 0, width, height });
     const { markers, chestAt } = indexChests(tiles, chests);
 
-    const protectedAt = protectedCells(tiles, { chests, signs: signs?.signs, entities: tileEntities?.entities });
-    world = { header, tiles, chestAt, edit: createDraft(tiles, rules, protectedAt) };
+    world = { header, tiles, chestAt, edit: createDraft(tiles, rules) };
     self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels, chests: markers, materials }, [pixels]);
   } catch (error) {
     self.postMessage({ ...query, error: error instanceof Error ? error.message : String(error) });

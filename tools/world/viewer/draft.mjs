@@ -1,217 +1,222 @@
 import { TileFlag as flag } from "./tile-flags.mjs";
 
-const maxArea = 1_000_000;
-const maxRectangles = 256;
-const fields = ["blockId", "frameX", "frameY", "blockColor", "wallId", "wallColor", "liquidAmount", "liquidType", "flags"];
-const blockMask = flag.IS_BLOCK_ACTIVE | flag.SLOPE_MASK | flag.INVISIBLE_BLOCK | flag.FULL_BRIGHT_BLOCK;
+const pageSize = 1024;
+const blockMask = flag.IS_BLOCK_ACTIVE | flag.SLOPE_MASK | flag.ACTUATOR | flag.ACTUATED |
+  flag.INVISIBLE_BLOCK | flag.FULL_BRIGHT_BLOCK;
 const wallMask = flag.INVISIBLE_WALL | flag.FULL_BRIGHT_WALL;
 
-export function protectedCells(tiles, { chests = [], signs = [], entities = [] }) {
-  const protectedAt = new Set();
-  function add({ position: { x, y } }, width, height) {
-    for (let dx = 0; dx < width && x + dx < tiles.width; dx++) {
-      for (let dy = 0; dy < height && y + dy < tiles.height; dy++) {
-        if (x + dx >= 0 && y + dy >= 0) protectedAt.add(tiles.index(x + dx, y + dy));
-      }
-    }
-  }
-  for (const chest of chests) {
-    const { x, y } = chest.position;
-    add(chest, tiles.blockId[tiles.index(x, y)] === 88 ? 3 : 2, 2);
-  }
-  for (const sign of signs) add(sign, 2, 2);
-  for (const entity of entities) add(entity, 1, 1);
-  return protectedAt;
-}
-
-function rectangles(cells, height) {
-  const sorted = Array.from(cells).sort((a, b) => a - b);
+// Input arrives in column-major order. Retain runs for the previous column
+// so a dense fill produces a single rectangle without storing every cell.
+function rectangleBuilder(height) {
   const result = [];
-  const runs = new Map();
-  for (let offset = 0; offset < sorted.length;) {
-    const start = sorted[offset++];
+  let previous = new Map();
+  let current = new Map();
+  let column = -1;
+  let start = -1;
+  let end = -1;
+
+  function flush() {
+    if (start === -1) return;
     const x = Math.floor(start / height);
     const y = start % height;
-    let count = 1;
-    while (y + count < height && sorted[offset] === start + count) {
-      count++;
-      offset++;
+    const count = end - start + 1;
+    if (x !== column) {
+      if (x !== column + 1) current.clear();
+      [previous, current] = [current, previous];
+      current.clear();
+      column = x;
     }
     const key = y * height + count;
-    const previous = runs.get(key);
-    if (previous?.x + previous?.width === x) previous.width++;
-    else {
-      const rect = { x, y, width: 1, height: count };
-      result.push(rect);
-      runs.set(key, rect);
-    }
+    const rect = previous.get(key);
+    if (rect) rect.width++;
+    else result.push({ x, y, width: 1, height: count });
+    current.set(key, rect ?? result.at(-1));
   }
-  return result;
-}
 
-// Keep snapshots for large rectangles in bounded typed-array pages. The sparse index
-// grows with edited cells and does not allocate storage for untouched world regions.
-function snapshotStore(stride, pageSize = 4096) {
-  const pages = [];
-  const positions = new Map();
-  function address(cell) {
-    const slot = positions.get(cell);
-    return [pages[Math.floor(slot / pageSize)], (slot % pageSize) * stride];
-  }
   return {
-    has: (cell) => positions.has(cell),
-    keys: () => positions.keys(),
-    get size() { return positions.size; },
-    get(cell, part = 0) {
-      const [page, offset] = address(cell);
-      const start = offset + part * fields.length;
-      return page.subarray(start, start + fields.length);
-    },
-    set(cell, before, after) {
-      if (!positions.has(cell)) {
-        const slot = positions.size;
-        if (slot % pageSize === 0) pages.push(new Uint16Array(pageSize * stride));
-        positions.set(cell, slot);
+    add(index) {
+      if (start === -1 || index !== end + 1 || index % height === 0) {
+        flush();
+        start = index;
       }
-      const [page, offset] = address(cell);
-      page.set(before, offset);
-      if (after) page.set(after, offset + fields.length);
+      end = index;
     },
-    clear() {
-      positions.clear();
-      pages.length = 0;
+    finish() {
+      flush();
+      return result;
     },
   };
 }
 
-export function createDraft(tiles, rules, protectedAt = new Set(), { deferLiquidCheck = false, modTiles } = {}) {
+function material(layer, arrays, i) {
+  if (layer === "tile") return arrays[4][i] & flag.IS_BLOCK_ACTIVE ? arrays[0][i] : -1;
+  if (layer === "wall") return arrays[0][i];
+  return arrays[0][i] | (arrays[1][i] << 8);
+}
+
+function writeFlags(flags, i, mask, value) {
+  flags[i] = (flags[i] & ~mask) | (value & mask);
+}
+
+function paintCell(layer, arrays, i, original, offset, target) {
+  if (layer === "tile") {
+    const same = target === material(layer, original, offset);
+    arrays[0][i] = target < 0 ? 0 : target;
+    arrays[1][i] = same ? original[1][offset] : 0;
+    arrays[2][i] = same ? original[2][offset] : 0;
+    arrays[3][i] = target < 0 ? 0 : original[3][offset];
+    writeFlags(arrays[4], i, blockMask, target < 0 ? 0 : original[4][offset] | flag.IS_BLOCK_ACTIVE);
+  } else if (layer === "wall") {
+    arrays[0][i] = target;
+    arrays[1][i] = target ? original[1][offset] : 0;
+    writeFlags(arrays[2], i, wallMask, target ? original[2][offset] : 0);
+  } else {
+    arrays[0][i] = target & 255;
+    arrays[1][i] = target >> 8;
+  }
+}
+
+function restoreCell(layer, arrays, i, snapshot, offset) {
+  const mask = layer === "tile" ? blockMask : layer === "wall" ? wallMask : 0;
+  const fields = arrays.length - (mask ? 1 : 0);
+  for (let field = 0; field < fields; field++) arrays[field][i] = snapshot[field][offset];
+  if (mask) writeFlags(arrays[fields], i, mask, snapshot[fields][offset]);
+}
+
+function capture(arrays, start) {
+  return arrays.map((array) => array.slice(start, start + pageSize));
+}
+
+function sortedPages(snapshots) {
+  return Array.from(snapshots.keys()).sort((a, b) => a - b);
+}
+
+function targetMaterial(tiles, rules, operation) {
+  const { x, y, width, height, layer, id, amount } = operation ?? {};
+  if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 ||
+      width <= 0 || height <= 0 || width > tiles.width - x || height > tiles.height - y) {
+    throw new RangeError("Edit rectangle outside world bounds");
+  }
+  const valid = layer === "tile" || layer === "wall" || layer === "liquid";
+  const known = Number.isInteger(id) && (layer === "tile" ? rules.tiles.has(id) :
+    layer === "wall" ? id > 0 && rules.walls.has(id) : id >= 1 && id <= 4);
+  if (!valid || (id !== null && !known)) throw new RangeError("Invalid edit layer or material ID");
+  if (amount !== undefined && !(layer === "liquid" && id !== null && Number.isInteger(amount) && amount >= 1 && amount <= 255)) {
+    throw new RangeError("Invalid liquid amount");
+  }
+  if (layer === "tile") return id ?? -1;
+  if (layer === "wall") return id ?? 0;
+  return id === null ? 0 : (id << 8) | (amount ?? 255);
+}
+
+export function createDraft(tiles, rules) {
+  const layers = {
+    tile: [tiles.blockId, tiles.frameX, tiles.frameY, tiles.blockColor, tiles.flags],
+    wall: [tiles.wallId, tiles.wallColor, tiles.flags],
+    liquid: [tiles.liquidAmount, tiles.liquidType],
+  };
+  const counts = { tiles: 0, walls: 0, liquids: 0 };
   const undo = [];
   const redo = [];
-  const original = snapshotStore(fields.length);
-  const changed = new Set();
+  const original = new Map();
   let stroke = null;
 
-  const arrays = fields.map((field) => tiles[field]);
-  const read = (i) => arrays.map((array) => array[i] & 0xffff);
-  const tileId = (state) => state[8] & flag.IS_BLOCK_ACTIVE ? state[0] : null;
-  const baseId = (i) => original.has(i) ? tileId(original.get(i)) :
-    (tiles.flags[i] & flag.IS_BLOCK_ACTIVE ? tiles.blockId[i] : null);
-  const complex = (id) => id !== null && !rules.ordinaryTiles.has(id);
-
-  function checkLiquid(before, after, x, y) {
-    if (tileId(after) !== null && after[6] !== 0 &&
-        (tileId(before) === null || after[6] !== before[6] || after[7] !== before[7])) {
-      throw new Error(`Liquid requires an open cell (${x}, ${y})`);
-    }
+  function track(layer, base, before, after) {
+    counts[layer + "s"] += (after !== base) - (before !== base);
   }
 
-  function write(i, state) {
-    arrays.forEach((array, n) => { array[i] = state[n]; });
-    const base = original.get(i);
-    if (tileId(state) === tileId(base) && state[4] === base[4] &&
-        state[6] === base[6] && state[7] === base[7]) changed.delete(i);
-    else changed.add(i);
-  }
-
-  function checkOperation(operation) {
-    const { x, y, width, height, layer, id, amount } = operation ?? {};
-    if (![x, y, width, height].every(Number.isSafeInteger) || x <= 0 || y <= 0 ||
-        width <= 0 || height <= 0 || width >= tiles.width - x || height >= tiles.height - y) {
-      throw new RangeError("Edit rectangle outside editable world bounds");
+  // Each layer is copied once per touched page. The initial snapshot can
+  // belong to both the baseline and the first stroke that touches the page.
+  function snapshot(group, layer, start) {
+    if (!group.has(start)) group.set(start, {});
+    if (!original.has(start)) original.set(start, {});
+    const page = group.get(start);
+    const base = original.get(start);
+    if (!page[layer]) {
+      page[layer] = capture(layers[layer], start);
+      base[layer] ??= page[layer];
     }
-    if (width * height > maxArea) throw new RangeError("Edit area exceeds 1000000 cells");
-    const valid = {
-      tile: rules.ordinaryTiles.has(id) && !rules.fallingTiles.has(id),
-      wall: rules.walls.has(id),
-      liquid: Number.isInteger(id) && id >= 1 && id <= 4,
-    };
-    if (!Object.hasOwn(valid, layer) || (id !== null && !valid[layer])) {
-      throw new RangeError("Invalid edit layer or material ID");
-    }
-    if (amount !== undefined && !(layer === "liquid" && id !== null && Number.isInteger(amount) && amount >= 1 && amount <= 255)) {
-      throw new RangeError("Invalid liquid amount");
-    }
+    return base[layer];
   }
 
   function paint(operation) {
-    checkOperation(operation);
-    const { x, y, width, height, layer, id, amount = 255 } = operation;
-    const updates = snapshotStore(fields.length * 2, Math.min(width * height, 4096));
-    for (let dx = x; dx < x + width; dx++) {
-      for (let dy = y; dy < y + height; dy++) {
-        const i = tiles.index(dx, dy);
-        const before = read(i);
-        const base = original.has(i) ? original.get(i) : before;
-        if (protectedAt.has(i) || complex(tileId(base)) || (base[4] !== 0 && !rules.walls.has(base[4]))) {
-          throw new Error(`Protected world cell (${dx}, ${dy})`);
+    const target = targetMaterial(tiles, rules, operation);
+    const { x, y, width, height, layer } = operation;
+    const arrays = layers[layer];
+    const group = stroke ?? new Map();
+    const rects = rectangleBuilder(tiles.height);
+    let pageStart = -1;
+    let base;
+    let changed = false;
+    for (let column = x; column < x + width; column++) {
+      const first = tiles.index(column, y);
+      for (let i = first; i < first + height; i++) {
+        const before = material(layer, arrays, i);
+        if (before === target) continue;
+        const offset = i % pageSize;
+        if (i - offset !== pageStart) {
+          pageStart = i - offset;
+          base = snapshot(group, layer, pageStart);
         }
-        const after = before.slice();
-        if (layer === "tile" && tileId(before) !== id) {
-          const above = baseId(i - 1);
-          const below = baseId(i + 1);
-          const left = baseId(i - tiles.height);
-          const right = baseId(i + tiles.height);
-          if (base[8] & (flag.ACTUATOR | flag.ACTUATED) || complex(above) || rules.fallingTiles.has(above) ||
-              rules.anchorTop?.has(below) || rules.anchorRight?.has(left) || rules.anchorLeft?.has(right) ||
-              modTiles?.has(i - 1) || modTiles?.has(i + 1) || modTiles?.has(i - tiles.height) ||
-              modTiles?.has(i + tiles.height)) {
-            throw new Error(`Protected foreground at (${dx}, ${dy})`);
-          }
-          after[0] = id ?? 0;
-          after[1] = id === tileId(base) ? base[1] : 0;
-          after[2] = id === tileId(base) ? base[2] : 0;
-          after[3] = id === null ? 0 : base[3];
-          after[8] = (before[8] & ~blockMask) |
-            (id === null ? 0 : (base[8] & blockMask) | flag.IS_BLOCK_ACTIVE);
-        } else if (layer === "wall" && before[4] !== (id ?? 0)) {
-          after[4] = id ?? 0;
-          after[5] = id === null ? 0 : base[5];
-          after[8] = (before[8] & ~wallMask) | (id === null ? 0 : base[8] & wallMask);
-        } else if (layer === "liquid") {
-          after[6] = id === null ? 0 : amount;
-          after[7] = id ?? 0;
-        }
-        if (!deferLiquidCheck) checkLiquid(base, after, dx, dy);
-        if (after.some((value, field) => value !== before[field])) updates.set(i, before, after);
+        track(layer, material(layer, base, offset), before, target);
+        paintCell(layer, arrays, i, base, offset, target);
+        rects.add(i);
+        changed = true;
       }
     }
-    for (const i of updates.keys()) {
-      const before = updates.get(i);
-      const after = updates.get(i, 1);
-      if (!original.has(i)) original.set(i, before);
-      if (stroke) stroke.set(i, stroke.has(i) ? stroke.get(i) : before, after);
-      write(i, after);
-    }
-    if (deferLiquidCheck) return [];
-    if (updates.size) {
+    if (changed) {
       redo.length = 0;
-      if (!stroke) undo.push(updates);
+      if (!stroke) undo.push(group);
     }
-    return rectangles(updates.keys(), tiles.height);
+    return rects.finish();
+  }
+
+  function restore(group, swap = false) {
+    const rects = rectangleBuilder(tiles.height);
+    for (const start of sortedPages(group)) {
+      const snapshots = Object.entries(group.get(start));
+      const base = original.get(start);
+      const count = snapshots[0][1][0].length;
+      if (swap) group.set(start, Object.fromEntries(snapshots.map(([layer]) => [layer, capture(layers[layer], start)])));
+      for (let offset = 0; offset < count; offset++) {
+        const i = start + offset;
+        let changed = false;
+        for (const [layer, saved] of snapshots) {
+          const arrays = layers[layer];
+          const before = material(layer, arrays, i);
+          const after = material(layer, saved, offset);
+          if (before === after) continue;
+          track(layer, material(layer, base[layer], offset), before, after);
+          restoreCell(layer, arrays, i, saved, offset);
+          changed = true;
+        }
+        if (changed) rects.add(i);
+      }
+    }
+    return rects.finish();
   }
 
   function draftOperations() {
-    const materials = new Map();
-    let area = 0;
-    function add(i, layer, id, amount) {
-      const key = `${layer}:${id}:${amount}`;
-      if (!materials.has(key)) materials.set(key, { layer, id, amount, indices: [] });
-      materials.get(key).indices.push(i);
-      if (++area > maxArea) throw new RangeError("Edit area exceeds 1000000 cells");
-    }
-    for (const i of changed) {
-      const before = original.get(i);
-      const after = read(i);
-      const id = tileId(after);
-      if (tileId(before) !== id) add(i, "tile", id);
-      if (before[4] !== after[4]) add(i, "wall", after[4] || null);
-      if (before[6] !== after[6] || before[7] !== after[7]) add(i, "liquid", after[7] || null, after[6] || undefined);
-    }
     const operations = [];
-    for (const { layer, id, amount, indices } of materials.values()) {
-      for (const rect of rectangles(indices, tiles.height)) {
-        operations.push({ layer, id, ...rect, ...(amount === undefined ? {} : { amount }) });
-        if (operations.length > maxRectangles) throw new RangeError("Expected at most 256 edit rectangles");
+    const pages = sortedPages(original);
+    for (const [layer, arrays] of Object.entries(layers)) {
+      if (!counts[layer + "s"]) continue;
+      const materials = new Map();
+      for (const start of pages) {
+        const base = original.get(start)[layer];
+        if (!base) continue;
+        for (let offset = 0; offset < base[0].length; offset++) {
+          const i = start + offset;
+          const after = material(layer, arrays, i);
+          if (after === material(layer, base, offset)) continue;
+          if (!materials.has(after)) materials.set(after, rectangleBuilder(tiles.height));
+          materials.get(after).add(i);
+        }
+      }
+      for (const [key, builder] of materials) {
+        const id = layer === "tile" ? (key < 0 ? null : key) : layer === "wall" ? key || null : key >> 8 || null;
+        const liquid = layer === "liquid" && id !== null ? { amount: key & 255 } : {};
+        for (const rect of builder.finish()) operations.push({ layer, id, ...rect, ...liquid });
       }
     }
     return operations;
@@ -228,7 +233,7 @@ export function createDraft(tiles, rules, protectedAt = new Set(), { deferLiquid
     switch (action) {
       case "begin":
         end();
-        stroke = snapshotStore(fields.length * 2, 256);
+        stroke = new Map();
         break;
       case "paint":
         rects = paint(operation);
@@ -243,9 +248,7 @@ export function createDraft(tiles, rules, protectedAt = new Set(), { deferLiquid
         const target = action === "undo" ? redo : undo;
         const group = source.pop();
         if (group) {
-          const part = action === "undo" ? 0 : 1;
-          for (const i of group.keys()) write(i, group.get(i, part));
-          rects = rectangles(group.keys(), tiles.height);
+          rects = restore(group, true);
           target.push(group);
         }
         break;
@@ -253,29 +256,23 @@ export function createDraft(tiles, rules, protectedAt = new Set(), { deferLiquid
       case "draft":
         operations = draftOperations();
         break;
-      case "stats": {
-        const counts = { tiles: 0, walls: 0, liquids: 0 };
-        for (const i of changed) {
-          const before = original.get(i);
-          const after = read(i);
-          checkLiquid(before, after, Math.floor(i / tiles.height), i % tiles.height);
-          if (tileId(before) !== tileId(after)) counts.tiles++;
-          if (before[4] !== after[4]) counts.walls++;
-          if (before[6] !== after[6] || before[7] !== after[7]) counts.liquids++;
-        }
-        return { counts };
-      }
-      case "reset": {
-        rects = rectangles(changed, tiles.height);
-        for (const i of changed) write(i, original.get(i));
+      case "stats":
+        return { counts: { ...counts } };
+      case "reset":
+        rects = restore(original);
         original.clear();
         undo.length = redo.length = 0;
         stroke = null;
         break;
-      }
       default:
         throw new Error("Unknown world edit action");
     }
-    return { rects, operations, canUndo: undo.length > 0 || Boolean(stroke?.size), canRedo: redo.length > 0, dirty: changed.size > 0 };
+    return {
+      rects,
+      operations,
+      canUndo: undo.length > 0 || Boolean(stroke?.size),
+      canRedo: redo.length > 0,
+      dirty: counts.tiles > 0 || counts.walls > 0 || counts.liquids > 0,
+    };
   };
 }

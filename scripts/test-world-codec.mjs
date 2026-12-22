@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readTwld, readWld, writeTwld, writeWld } from "../tools/world/codec.mjs";
+import { TileFlag } from "../tools/world/viewer/tile-flags.mjs";
+import { fixtureWorld } from "./fixtures/world.mjs";
 
 const fixtureDirectory = process.env.WORLD_CODEC_FIXTURES;
 const asBuffer = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -126,6 +128,27 @@ test("WLD preserves format metadata and splits edited tiles out of original runs
   const malformed = Buffer.from(bytes);
   malformed.writeInt16LE(height, format.length + header.length + 2);
   await assert.rejects(readWld(malformed), /tile run length/i);
+});
+
+test("WLD layer edits preserve encodable flags on an absent block or wall", async () => {
+  // Water over a wall with a foreground slope stored even though the cell has no block.
+  const raw = await readWld(fixtureWorld({ waterCell: Buffer.from([13, 32, 1, 96]) }));
+  const { tiles } = raw.worldTiles;
+  const index = tiles.index(0, 1);
+  assert.equal(tiles.getSlope(index), 2);
+  tiles.wallId[index] = 215;
+  const edited = (await readWld(writeWld(raw))).worldTiles.tiles;
+  assert.equal(edited.getSlope(index), 2);
+  assert.deepEqual(edited.getTile(0, 1), { wallId: 215, liquidType: 1, liquidAmount: 96 });
+
+  // Water without a wall, with an invisible wall coating flag in the saved record.
+  const coated = await readWld(fixtureWorld({ waterCell: Buffer.from([9, 1, 1, 4, 96]) }));
+  const coatedTiles = coated.worldTiles.tiles;
+  assert.equal(coatedTiles.flags[index], TileFlag.INVISIBLE_WALL);
+  coatedTiles.liquidAmount[index] = 128;
+  const editedCoating = (await readWld(writeWld(coated))).worldTiles.tiles;
+  assert.equal(editedCoating.flags[index], TileFlag.INVISIBLE_WALL);
+  assert.deepEqual(editedCoating.getTile(0, 1), { liquidType: 1, liquidAmount: 128 });
 });
 
 for (const fixture of ["lake", "mod", "titan"]) {

@@ -46,10 +46,7 @@ async function apply(args: string) {
     await saveWorldEdits({ manifestPath, changeId });
     return;
   }
-  assert.ok(
-    stat?.isFile() && stat.size <= 128 * 1024,
-    "Invalid world edit request file",
-  );
+  assert.ok(stat?.isFile(), "Invalid world edit request file");
   const text = readFileSync(file, "utf8");
   const request = JSON.parse(text);
   assert.ok(
@@ -59,7 +56,6 @@ async function apply(args: string) {
       /^[0-9a-f]{32}$/.test(request.baseRevision) &&
       Array.isArray(request.operations) &&
       request.operations.length > 0 &&
-      request.operations.length <= 256 &&
       request.operations.every(hasOperationShape),
     "Invalid world edit request",
   );

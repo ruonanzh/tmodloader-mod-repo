@@ -7,9 +7,8 @@ import { readPaths } from "../../.pi/lib/game-paths.ts";
 import { worldPaths } from "./paths.ts";
 import { requirePlain, sha, verified } from "../../.pi/lib/mod-artifacts.ts";
 import { readTmod } from "../../.pi/lib/tml-build.ts";
-import { makeEditRules } from "./edit-rules.mjs";
 import { createViewCache, maxWorldBytes, moveViewCache } from "./view-cache.mjs";
-import { createDraft, protectedCells } from "./viewer/draft.mjs";
+import { createDraft } from "./viewer/draft.mjs";
 
 const pair = ["wld", "twld"];
 const maxSaveBytes = 512 * 1024 ** 2;
@@ -85,9 +84,15 @@ async function readSave(path, signal) {
   }
 }
 
-export async function readWorkingWorld({ manifest, working, file, revision }, signal) {
+async function readWorkingPair({ manifest, working }, signal) {
   const [wldBytes, twldBytes] = await Promise.all(pair.map(ext => readSave(join(working, "world." + ext), signal)));
   checkHashes(manifest, { wld: digest(wldBytes), twld: digest(twldBytes) });
+  return { wldBytes, twldBytes };
+}
+
+export async function readWorkingWorld(context, signal) {
+  const { manifest, file, revision } = context;
+  const { wldBytes, twldBytes } = await readWorkingPair(context, signal);
   const { readWld, readTwld } = await import("./codec.mjs");
   const wld = await readWld(wldBytes);
   const twld = await readTwld(twldBytes);
@@ -96,92 +101,47 @@ export async function readWorkingWorld({ manifest, working, file, revision }, si
   return { wld, twld };
 }
 
-async function stageWorld(raw, next, manifest, target, signal) {
-  checkIdentity(raw.wld, manifest);
-  const { writeWld, readTwld, writeTwld } = await import("./codec.mjs");
-  signal?.throwIfAborted();
-  const wld = await writeWld(raw.wld);
-  let twld = writeTwld(raw.twld);
+async function encodeSidecar(raw, target) {
+  const { readTwld, writeTwld } = await import("./codec.mjs");
+  let twld = writeTwld(raw);
   const sidecar = readTwld(twld);
-  assert.deepEqual(sidecar, raw.twld, "Some .twld changes could not be saved");
+  assert.deepEqual(sidecar, raw, "Some .twld changes could not be saved");
   const usedMods = sidecar["0header"]?.usedMods;
   let boundMods;
   if (target && Array.isArray(usedMods) && usedMods.length === 0) {
     // The decoded list retains its element type.
-    boundMods = raw.twld["0header"].usedMods;
+    boundMods = raw["0header"].usedMods;
     usedMods.push(target.name);
     twld = writeTwld(sidecar);
     assert.deepEqual(readTwld(twld), sidecar, "World mod list could not be saved");
   }
+  return { twld, boundMods };
+}
+
+async function stageWorld(world, twld, next, signal) {
+  const { writeWld } = await import("./codec.mjs");
+  signal?.throwIfAborted();
+  const wld = await writeWld(world);
   mkdirSync(next);
   await writeFile(join(next, "world.wld"), wld, { flag: "wx", signal });
   await writeFile(join(next, "world.twld"), twld, { flag: "wx", signal });
-  return { hashes: { wld: digest(wld), twld: digest(twld) }, boundMods };
+  return { wld: digest(wld), twld: digest(twld) };
 }
 
 function loadEditRules() {
-  const [tiles, walls] = ["tiles", "walls"].map(name =>
-    readFileSync(new URL("../../docs/game-data/" + name + ".tsv", import.meta.url), "utf8")
-      .trimEnd().split(/\r?\n/).slice(1).map(line => line.split("\t")),
-  );
-  const ordinary = tiles.filter(([, , , , solid, framed]) => solid === "true" && framed === "false")
-    .map(([id]) => Number(id));
-  return makeEditRules(ordinary, new Set(walls.map(([id]) => Number(id))));
-}
-
-function protectOverlay(tiles, sidecar, protectedAt) {
-  const modTiles = new Set();
-  if (!sidecar) return modTiles;
-  assert.ok(!Object.hasOwn(sidecar, "data"), "The map editor cannot apply edits to legacy mod tile data");
-  // tModLoader TileIO serializes these streams in column-major tile order.
-  for (const [data, entries, foreground] of [
-    [sidecar.tileData, sidecar.tileMap, true],
-    [sidecar.wallData, sidecar.wallMap, false],
-  ]) {
-    if (data === undefined && !entries?.length) continue;
-    assert.ok(data instanceof Uint8Array && Array.isArray(entries), "Invalid mod tile or wall data");
-    const sizes = new Map(entries.map(entry => [entry.value & 0xffff, foreground && entry.framed ? 5 : 1]));
-    if (sizes.size === 0 && data.byteLength === 2 * tiles.count) {
-      assert.ok(!data.some(Boolean), "Missing mod tile or wall records");
-      continue;
-    }
-    const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    let offset = 0;
-    for (let index = 0; index < tiles.count; index++) {
-      const id = bytes.getUint16(offset, true);
-      offset += 2;
-      if (id === 0) continue;
-      const size = sizes.get(id);
-      assert.ok(size, "Unknown mod tile or wall record");
-      offset += size;
-      protectedAt.add(index);
-      if (foreground) modTiles.add(index);
-    }
-    assert.equal(offset, bytes.byteLength, "Invalid mod tile or wall data length");
-  }
-  return modTiles;
-}
-
-function applyRectangles({ wld, twld }, operations) {
-  assert.ok(Array.isArray(operations) && operations.length > 0 && operations.length <= 256, "Expected 1 to 256 edit rectangles");
-  const tiles = wld.worldTiles.tiles;
-  const protectedAt = protectedCells(tiles, {
-    chests: [
-      ...wld.chests.chests,
-      ...(twld.chests ?? []).map(({ x, y }) => ({ position: { x, y } })),
-    ],
-    signs: wld.signs.signs,
-    entities: [
-      ...wld.tileEntities.entities,
-      ...(twld.tileEntities ?? []).map(({ X: x, Y: y }) => ({ position: { x, y } })),
-    ],
+  const [tiles, walls] = ["tiles", "walls"].map(name => {
+    const tsv = readFileSync(new URL("../../docs/game-data/" + name + ".tsv", import.meta.url), "utf8");
+    return new Set(tsv.trimEnd().split(/\r?\n/).slice(1).map(line => Number(line.split("\t", 1)[0])));
   });
-  const modTiles = protectOverlay(tiles, twld.tiles, protectedAt);
-  const draft = createDraft(tiles, loadEditRules(), protectedAt, { deferLiquidCheck: true, modTiles });
-  let area = 0;
+  return { tiles, walls };
+}
+
+function applyRectangles(tiles, operations, signal) {
+  assert.ok(Array.isArray(operations) && operations.length > 0, "Expected edit rectangles");
+  const draft = createDraft(tiles, loadEditRules());
+  draft("begin");
   for (const operation of operations) {
-    area += operation?.width * operation?.height;
-    assert.ok(area <= 1_000_000, "Edit area exceeds 1000000 cells");
+    signal?.throwIfAborted();
     draft("paint", operation);
   }
   return draft("stats").counts;
@@ -211,10 +171,25 @@ export async function saveWorldEdits(input, run) {
     const target = await dependency(context, input);
     const native = join(stage, "native");
     mkdirSync(native);
-    const raw = input.raw ?? await readWorkingWorld(context, input.signal);
-    const edit = input.raw ? undefined : applyRectangles(raw, input.operations);
+    let wld;
+    let twld;
+    let boundMods;
+    let edit;
+    if (input.raw) {
+      wld = input.raw.wld;
+      checkIdentity(wld, manifest);
+      ({ twld, boundMods } = await encodeSidecar(input.raw.twld, target));
+    } else {
+      const { wldBytes, twldBytes } = await readWorkingPair(context, input.signal);
+      const { readWld } = await import("./codec.mjs");
+      wld = await readWld(wldBytes);
+      twld = twldBytes;
+      checkIdentity(wld, manifest);
+      assert.equal(sha(file), revision, "World manifest revision changed while opening");
+      edit = applyRectangles(wld.worldTiles.tiles, input.operations, input.signal);
+    }
     const next = join(stage, "working");
-    const { hashes, boundMods } = await stageWorld(raw, next, manifest, target, input.signal);
+    const hashes = await stageWorld(wld, twld, next, input.signal);
     const execute = run ?? (await import("./edit-native.ts")).validateWorldPair;
     const { verification, timings } = await execute({
       stage: native, working: next, target, tmlDir, signal: input.signal,
@@ -247,7 +222,7 @@ export async function saveWorldEdits(input, run) {
       moves.push([from, to]);
     }
     if (boundMods) {
-      assert.ok(boundMods === raw.twld["0header"]?.usedMods && boundMods.length === 0,
+      assert.ok(boundMods === input.raw.twld["0header"]?.usedMods && boundMods.length === 0,
         "World mod list changed during save");
       boundMods.push(target.name);
     }
