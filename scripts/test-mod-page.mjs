@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renderArtCard } from "../tools/art-card/render.mjs";
+import { renderArtCard } from "../tools/art-card/render.ts";
 import { encodePng } from "../.pi/lib/art-png.ts";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
