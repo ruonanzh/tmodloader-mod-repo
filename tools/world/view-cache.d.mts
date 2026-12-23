@@ -10,4 +10,6 @@ export function createViewCache(worldDir: string): Promise<{
   sha256: string;
   bytes: number;
   parts: number;
+  twldSha256?: string;
+  mods?: { version: number; sha256: string; bytes: number; parts: number };
 }>;

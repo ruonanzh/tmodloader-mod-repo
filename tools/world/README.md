@@ -116,14 +116,18 @@ Select each confirmed candidate by ID. Each one has its own saves, map cache and
 
 ## View the selected world
 
-In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cached copy of the working `.wld`. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
+In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cache of the working world. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
-The map displays vanilla `.wld` data. To inspect modded data in the `.twld` sidecar, open the pair in a script. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
+The editor shows mod tiles and walls as colors. Inspect a cell for full names.
+Inspect a container to see its mod items by slot. At a display or custom entity's
+top-left cell, check the displayed item or simple saved fields. These are saved
+values. To check gameplay, load the world with its mod enabled.
+The drawing tools still edit vanilla layers. Use a script for mod content. The manifest and both save pairs remain intact while viewing. Game installation is a separate task.
 
 Selection prepares the map cache for `.wld` files up to 64 MiB. Larger worlds
-remain playable without a preview. The cache is a snapshot of the working
-`.wld`. If the working save changed outside the app, or the cache is missing
-or damaged, run this command with the actual manifest path and open the
+remain playable without a preview. The cache reflects the working `.wld` and `.twld`.
+If the files changed outside the app or the cache is missing, damaged or
+from a version that only cached vanilla data, run this command with the actual manifest path and open the
 manifest again. The command rebuilds the cache in place and preserves
 unrelated files in `view/`.
 
@@ -269,9 +273,32 @@ behavior without that mod enabled.
 
 Chest items, entities and mod-specific data can span the two files. Keep
 multi-tile objects and associated records consistent when editing them.
-The sidecar writer preserves decoded NBT types. Keep existing compounds and
-lists when changing their values. Adding named tags or replacing decoded
-containers requires type information the script API currently cannot supply.
+The sidecar writer preserves decoded NBT types. Edit existing values directly.
+Use `tag` to attach types to a new compound or to new fields on an existing one.
+It returns the same object. For a script in the project's `.preview/` directory:
+
+```js
+import { tag } from "../../../tools/world/twld.mjs";
+
+const item = tag({ slot: 2, mod: "MyMod", name: "StarBlade" }, { slot: "short" });
+const entity = tag({
+  mod: "MyMod", name: "BatteryEntity", X: 120, Y: 50,
+  data: { energy: 500, enabled: true }
+}, { X: "short", Y: "short" });
+```
+
+Whole numbers default to Int32, fractions to Double and BigInt to Long.
+Booleans use byte values 1 and 0. Use explicit hints such as `{ rate: "float" }`
+to match the mod's C# storage types. Lists use the first element's type.
+An empty list defaults to compounds. Use `{ history: ["int"] }` to start an
+empty integer list. Use `tag` on each compound you append to an existing list.
+
+Keep the vanilla container or display at its origin. Mod inventory records use
+lowercase `x, y` and zero-based `slot`. Entity records use uppercase `X, Y`.
+For an existing position, update that record and preserve unrelated slots.
+A vanilla display keeps its vanilla entity in `.wld`. Its `.twld` record uses
+`mod: "Terraria"` with the entity class name, and `data.item` identifies the
+mod item. Remove the matching overlay when clearing the displayed item.
 
 `save(world)` takes the object returned by `open`. It stages the edited pair,
 checks that tModLoader can load it, then publishes both working files and

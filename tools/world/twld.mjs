@@ -55,6 +55,70 @@ function checkTag(type, emptyList = false) {
   if (type < (emptyList ? 0 : 1) || type >= widths.length) throw new RangeError(`Unknown TWLD NBT tag ${type}`);
 }
 
+const typeNames = ["", "byte", "short", "int", "long", "float", "double", "byteArray", "string", "list", "compound", "intArray", "longArray"];
+
+function tagType(value, hint, previous) {
+  if (Array.isArray(hint)) return 9;
+  if (hint !== undefined) {
+    const type = typeNames.indexOf(hint);
+    if (type < 1) throw new TypeError(`Unknown TWLD NBT type: ${hint}`);
+    return type;
+  }
+  if (previous) return previous;
+  if (typeof value === "boolean") return 1;
+  if (typeof value === "number") return Number.isInteger(value) ? 3 : 6;
+  if (typeof value === "bigint") return 4;
+  if (typeof value === "string") return 8;
+  if (value instanceof Uint8Array) return 7;
+  if (value instanceof Int32Array) return 11;
+  if (value instanceof BigInt64Array) return 12;
+  if (Array.isArray(value)) return 9;
+  if (value && Object.getPrototypeOf(value) === Object.prototype) return 10;
+  throw new TypeError("Expected a TWLD NBT value");
+}
+
+// Attach wire types in place. Keep the same JS representation as readTwld for save verification.
+export function tag(value, types = {}) {
+  let nodes = 0;
+  function prepare(entry, type, hint, depth) {
+    countNode(++nodes, depth);
+    if (type === 10) {
+      if (!entry || Object.getPrototypeOf(entry) !== Object.prototype) throw new TypeError("Expected a TWLD NBT compound");
+      const fields = compounds.get(entry) ?? new Map();
+      for (const name of Object.keys(entry)) {
+        const field = fields.get(name);
+        const spec = hint && Object.hasOwn(hint, name) ? hint[name] : undefined;
+        const id = tagType(entry[name], spec, field?.type);
+        entry[name] = prepare(entry[name], id, Array.isArray(spec) ? spec[0] : undefined, depth + 1);
+        if (field?.type !== id) fields.set(name, { type: id });
+      }
+      compounds.set(entry, fields);
+    } else if (type === 9) {
+      if (!Array.isArray(entry)) throw new TypeError("Expected a TWLD NBT list");
+      const old = lists.get(entry);
+      if (old && !entry.length && hint === undefined) return entry;
+      const elementType = tagType(entry.length ? entry[0] : {}, hint, old?.elementType);
+      for (let i = 0; i < entry.length; i++) {
+        entry[i] = prepare(entry[i], elementType, undefined, depth + 1);
+      }
+      if (old?.elementType !== elementType) lists.set(entry, { elementType, rawNaNs: new Map() });
+    } else if (type === 7 && Buffer.isBuffer(entry)) {
+      return new Uint8Array(entry.buffer, entry.byteOffset, entry.byteLength);
+    } else if (type === 1 && typeof entry === "boolean") {
+      return Number(entry);
+    } else if (type === 1 && Number.isInteger(entry) && entry >= 128 && entry <= 255) {
+      return entry - 256; // tML bytes are unsigned, the decoder exposes signed bytes.
+    } else if (type === 4 && Number.isSafeInteger(entry)) {
+      return BigInt(entry);
+    } else if (type === 5 && Number.isFinite(entry) && Number.isFinite(Math.fround(entry))) {
+      return Math.fround(entry);
+    }
+    return entry;
+  }
+
+  return prepare(value, 10, types, 0);
+}
+
 export function readTwld(input) {
   const source = unpackGzip(input);
   const { bytes } = source;
@@ -271,31 +335,37 @@ export function writeTwld(data) {
   return Buffer.concat([root.header, compressed.subarray(10)]);
 }
 
-// tML TileIO stores columns of little-endian save IDs inside the big-endian NBT file.
-export function readModLayer(tiles, layer, width, height) {
-  const cells = new Map();
+// TileIO uses column-major little-endian IDs. Visit occupied cells without
+// allocating coordinate strings or JS objects when building the map.
+export function visitModLayer(tiles, layer, visit, expected) {
   const bytes = tiles?.[layer + "Data"];
-  if (!bytes?.length || !tiles[layer + "Map"]?.length) return cells;
+  if (!bytes?.length || !tiles[layer + "Map"]?.length) return;
   const names = new Map(tiles[layer + "Map"].map(e => [e.value & 65535, e]));
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 0;
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      const id = data.getUint16(offset, true);
-      offset += 2;
-      if (!id) continue;
-      const entry = names.get(id);
-      if (!entry) throw new Error(`Unknown ${layer} save ID ${id}`);
-      const cell = { name: entry.mod + "/" + entry.name, color: data.getUint8(offset++) };
-      if (entry.framed) {
-        cell.frameX = data.getInt16(offset, true);
-        cell.frameY = data.getInt16(offset + 2, true);
-        offset += 4;
-      }
-      cells.set(`${x},${y}`, cell);
-    }
+  let index = 0;
+  for (; offset < bytes.length; index++) {
+    const id = data.getUint16(offset, true);
+    offset += 2;
+    if (!id) continue;
+    const entry = names.get(id);
+    if (!entry) throw new Error(`Unknown ${layer} save ID ${id}`);
+    const color = data.getUint8(offset++);
+    if (entry.framed) {
+      visit(index, entry, color, data.getInt16(offset, true), data.getInt16(offset + 2, true));
+      offset += 4;
+    } else visit(index, entry, color);
   }
-  if (offset !== bytes.length) throw new Error(`Unexpected ${layer} stream length`);
+  if (expected !== undefined && index !== expected) throw new Error(`Unexpected ${layer} stream length`);
+}
+
+export function readModLayer(tiles, layer, width, height) {
+  const cells = new Map();
+  visitModLayer(tiles, layer, (index, entry, color, frameX, frameY) => {
+    const cell = { name: entry.mod + "/" + entry.name, color };
+    if (entry.framed) Object.assign(cell, { frameX, frameY });
+    cells.set(`${Math.floor(index / height)},${index % height}`, cell);
+  }, width * height);
   return cells;
 }
 

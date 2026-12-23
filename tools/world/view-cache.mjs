@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { constants, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { readTwld, visitModLayer } from "./twld.mjs";
 import { worldPaths } from "./paths.ts";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -10,10 +11,10 @@ import { project, requirePlain } from "../../.pi/lib/mod-artifacts.ts";
 const gzipBytes = promisify(gzip);
 const gunzipBytes = promisify(gunzip);
 export const maxWorldBytes = 64 * 1024 ** 2;
-const maxCompressedBytes = maxWorldBytes + 64 * 1024;
+const maxModBytes = 128 * 1024 ** 2;
 const partCharacters = 3 * 1024 ** 2;
 const partBytes = partCharacters * 3 / 4;
-const maxParts = Math.ceil(maxCompressedBytes / partBytes);
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const usage = "Usage: node tools/world/view-cache.mjs your_mods/<project>/worlds/<candidate-id>/project.world.json";
 
 function directoryExists(path) {
@@ -84,7 +85,37 @@ async function readCacheFile(path, limit) {
   }
 }
 
-async function reuseCache(directory, bytes, sha256) {
+// The header stores display fields and a page index. Only occupied pages
+// follow, each with 1024 pairs of 16-bit tile and wall IDs.
+export function encodeMods({ tiles, chests = [], tileEntities = [] }) {
+  const item = i => i && { mod: i.mod, name: i.name, id: i.id, slot: i.slot, stack: i.stack, prefix: i.prefix };
+  const inventories = chests.map(({ x, y, items }) => ({ x, y, items: items.map(item) }));
+  const entities = tileEntities.map(({ X, Y, mod, name, data }) => {
+    const state = Object.fromEntries(Object.entries(data ?? {}).filter(([, v]) =>
+      ["string", "number", "bigint", "boolean"].includes(typeof v)));
+    return { X, Y, mod, name, state, item: item(data?.item) };
+  });
+  const pages = new Map();
+  const names = {};
+  for (const layer of ["tile", "wall"]) {
+    visitModLayer(tiles, layer, (index, entry) => {
+      const number = index >>> 10;
+      if (!pages.has(number)) pages.set(number, new Uint32Array(1024));
+      const id = entry.value & 65535;
+      const key = layer === "wall" ? id << 16 : id;
+      names[key] ??= entry.mod + "/" + entry.name;
+      pages.get(number)[index & 1023] |= key;
+    });
+  }
+  if (!pages.size && !inventories.length && !entities.length) return;
+  const info = { pages: [...pages.keys()], names, chests: inventories, entities };
+  const header = Buffer.from(JSON.stringify(info, (_, v) => typeof v === "bigint" ? String(v) : v) + "\n");
+  // Align the first page so the worker can read it without copying.
+  const padding = Buffer.alloc((-header.length) & 3);
+  return Buffer.concat([header, padding, ...Array.from(pages.values(), page => Buffer.from(page.buffer))]);
+}
+
+async function reuseCache(directory, bytes, sha256, twldSha256) {
   if (!directoryExists(directory)) return;
   const encodedMeta = await readCacheFile(join(directory, "meta.json"), 1024);
   if (!encodedMeta) return;
@@ -95,12 +126,17 @@ async function reuseCache(directory, bytes, sha256) {
     return;
   }
   if (meta?.version !== 1 || meta.sha256 !== sha256 || meta.bytes !== bytes.length ||
-    !Number.isSafeInteger(meta.parts) || meta.parts < 1 || meta.parts > maxParts) {
-    return;
-  }
+      meta.twldSha256 !== twldSha256 || !await validParts(directory, meta, 0, maxWorldBytes)) return;
+  if (meta.mods && (meta.mods.version !== 1 || !await validParts(directory, meta.mods, meta.parts, maxModBytes))) return;
+  return meta;
+}
+
+async function validParts(directory, meta, start, limit) {
+  if (!Number.isSafeInteger(meta.bytes) || meta.bytes < 1 || meta.bytes > limit ||
+      !Number.isSafeInteger(meta.parts) || meta.parts < 1 || meta.parts > Math.ceil((limit + 65536) / partBytes)) return false;
   const chunks = [];
   for (let i = 0; i < meta.parts; i++) {
-    const encoded = await readCacheFile(join(directory, `${i}.txt`), partCharacters);
+    const encoded = await readCacheFile(join(directory, `${start + i}.txt`), partCharacters);
     if (!encoded) return;
     const text = encoded.toString("utf8");
     const chunk = Buffer.from(text, "base64");
@@ -108,49 +144,65 @@ async function reuseCache(directory, bytes, sha256) {
     chunks.push(chunk);
   }
   const compressed = Buffer.concat(chunks);
-  if (compressed.length > maxCompressedBytes) return;
   try {
-    if ((await gunzipBytes(compressed, { maxOutputLength: bytes.length })).equals(bytes)) return meta;
+    const decoded = await gunzipBytes(compressed, { maxOutputLength: meta.bytes });
+    return decoded.length === meta.bytes && digest(decoded) === meta.sha256;
   } catch (cause) {
     if (!["Z_DATA_ERROR", "Z_BUF_ERROR", "ERR_BUFFER_TOO_LARGE"].includes(cause.code)) throw cause;
   }
 }
 
-/** Prepare a text-bridge cache of the working .wld without modifying either save. */
+async function writeParts(next, start, bytes, sha256 = digest(bytes)) {
+  const compressed = await gzipBytes(bytes);
+  const parts = Math.ceil(compressed.length / partBytes);
+  for (let i = 0; i < parts; i++) {
+    const data = compressed.subarray(i * partBytes, (i + 1) * partBytes).toString("base64");
+    await writeFile(join(next, `${start + i}.txt`), data, { flag: "wx" });
+  }
+  return { sha256, bytes: bytes.length, parts };
+}
+
+/** Prepare a text-bridge cache without modifying either save. */
 export async function createViewCache(worldDir) {
   requireDirectory(worldDir);
   const working = join(worldDir, "working");
   const save = join(working, "world.wld");
+  const sidecar = join(working, "world.twld");
   const directory = join(worldDir, "view");
   for (let attempt = 0; attempt < 2; attempt++) {
     requireDirectory(working);
-    const before = requirePlain(save);
+    const twld = requirePlain(sidecar);
+    const files = [[save, requirePlain(save)], [sidecar, twld]];
     function current() {
       requireDirectory(working);
-      const after = requirePlain(save);
-      return before && after && before.dev === after.dev && before.ino === after.ino &&
-        before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
+      return files.every(([path, before]) => {
+        const after = requirePlain(path);
+        return before ? after && before.dev === after.dev && before.ino === after.ino &&
+          before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs : !after;
+      });
     }
 
     const bytes = await readBounded(save, maxWorldBytes);
-    const sha256 = createHash("sha256").update(bytes).digest("hex");
-    const cached = await reuseCache(directory, bytes, sha256);
+    const sha256 = digest(bytes);
+    const raw = twld?.size > 0 && twld.size <= maxModBytes ? await readBounded(sidecar, maxModBytes) : undefined;
+    const twldSha256 = raw && digest(raw);
+    const cached = await reuseCache(directory, bytes, sha256, twldSha256);
     if (!current()) continue;
     if (cached) return cached;
 
-    const compressed = await gzipBytes(bytes);
-    if (compressed.length > maxCompressedBytes) throw Error("VIEW_CACHE_SIZE: World cache exceeds its size limit.");
-    const parts = Math.ceil(compressed.length / partBytes);
-    const meta = { version: 1, sha256, bytes: bytes.length, parts };
+    let mods;
+    if (raw) {
+      // A missing or unsupported sidecar must not prevent a vanilla preview.
+      try { mods = encodeMods(readTwld(raw)); } catch { /* fall back to the .wld */ }
+    }
     const stage = await mkdtemp(join(worldDir, ".view-"));
     const next = join(stage, "next");
     let cleanup = true;
     try {
       mkdirSync(next);
-      for (let i = 0; i < parts; i++) {
-        const data = compressed.subarray(i * partBytes, (i + 1) * partBytes).toString("base64");
-        await writeFile(join(next, `${i}.txt`), data, { flag: "wx" });
-      }
+      const meta = { version: 1, ...await writeParts(next, 0, bytes, sha256) };
+      if (twldSha256) meta.twldSha256 = twldSha256;
+      if (mods && mods.length <= maxModBytes) meta.mods = { version: 1, ...await writeParts(next, meta.parts, mods) };
       await writeFile(join(next, "meta.json"), JSON.stringify(meta) + "\n", { flag: "wx" });
       if (!current()) continue;
       const moves = [];
@@ -164,13 +216,13 @@ export async function createViewCache(worldDir) {
         for (const [from, to] of moves.reverse()) renameSync(to, from);
         cleanup = true;
         if (!moves.length && ["EEXIST", "ENOTEMPTY", "EPERM"].includes(cause.code) &&
-          await reuseCache(directory, bytes, sha256)) continue;
+          await reuseCache(directory, bytes, sha256, twldSha256)) continue;
         throw cause;
       }
+      if (current()) return meta;
     } finally {
       if (cleanup) await rm(stage, { recursive: true, force: true });
     }
-    if (current()) return meta;
   }
   throw Error("FILE_CHANGED: File changed while reading " + save);
 }

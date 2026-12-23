@@ -1,5 +1,6 @@
 const copy = {
   "en-US": {
+    modScope: "Mod preview", modDetail: "Mod blocks and walls use preview colors. The palette edits vanilla layers.", entity: "Entity", display: "Display",
     title: "Terraria world map", map: "World map", toolbar: "Map controls", zoom: "Zoom",
     zoomIn: "Zoom in", zoomOut: "Zoom out", spawn: "Center on spawn", fit: "Fit world", reload: "Refresh map",
     coordinates: "Tile coordinates", spawnLabel: "Spawn", scope: ".twld excluded",
@@ -12,6 +13,7 @@ const copy = {
     cacheInvalid: "Ask the agent to regenerate the map preview, then refresh.",
   },
   "zh-CN": {
+    modScope: "\u6a21\u7ec4\u9884\u89c8", modDetail: "\u6a21\u7ec4\u65b9\u5757\u548c\u5899\u4f7f\u7528\u9884\u89c8\u8272\u3002\u7d20\u6750\u9762\u677f\u53ef\u7f16\u8f91\u539f\u7248\u56fe\u5c42\u3002", entity: "\u5b9e\u4f53", display: "\u5c55\u793a\u7269\u54c1",
     title: "\u6cf0\u62c9\u745e\u4e9a\u4e16\u754c\u5730\u56fe", map: "\u4e16\u754c\u5730\u56fe", toolbar: "\u5730\u56fe\u63a7\u4ef6", zoom: "\u7f29\u653e",
     zoomIn: "\u653e\u5927", zoomOut: "\u7f29\u5c0f", spawn: "\u56de\u5230\u51fa\u751f\u70b9", fit: "\u67e5\u770b\u5168\u56fe", reload: "\u5237\u65b0\u5730\u56fe",
     coordinates: "\u56fe\u683c\u5750\u6807", spawnLabel: "\u51fa\u751f\u70b9", scope: "\u4e0d\u542b .twld \u5185\u5bb9",
@@ -23,6 +25,7 @@ const copy = {
     cacheMissing: "\u8bf7\u8ba9\u52a9\u624b\u51c6\u5907\u5730\u56fe\u9884\u89c8。", cacheInvalid: "\u8bf7\u8ba9\u52a9\u624b\u91cd\u65b0\u751f\u6210\u5730\u56fe\u9884\u89c8，\u518d\u5237\u65b0\u5730\u56fe。",
   },
   "zh-TW": {
+    modScope: "\u6a21\u7d44\u9810\u89bd", modDetail: "\u6a21\u7d44\u65b9\u584a\u548c\u7246\u4f7f\u7528\u9810\u89bd\u8272\u3002\u7d20\u6750\u9762\u677f\u53ef\u7de8\u8f2f\u539f\u7248\u5716\u5c64\u3002", entity: "\u5be6\u9ad4", display: "\u5c55\u793a\u7269\u54c1",
     title: "\u6cf0\u62c9\u745e\u4e9e\u4e16\u754c\u5730\u5716", map: "\u4e16\u754c\u5730\u5716", toolbar: "\u5730\u5716\u63a7\u5236\u9805", zoom: "\u7e2e\u653e",
     zoomIn: "\u653e\u5927", zoomOut: "\u7e2e\u5c0f", spawn: "\u56de\u5230\u51fa\u751f\u9ede", fit: "\u67e5\u770b\u5168\u5716", reload: "\u91cd\u65b0\u6574\u7406\u5730\u5716",
     coordinates: "\u5716\u683c\u5ea7\u6a19", spawnLabel: "\u51fa\u751f\u9ede", scope: "\u4e0d\u542b .twld \u5167\u5bb9",
@@ -173,6 +176,7 @@ let hoverResult;
 let hoverRequest;
 let inspector;
 let chests = [];
+let modPreview = false;
 let mode = "pan";
 let selection;
 let selecting;
@@ -241,6 +245,11 @@ function renderStatus() {
   $("state-detail").hidden = !status.detail;
 }
 
+function updateScope() {
+  $("scope-note").textContent = modPreview ? strings.modScope : strings.scope;
+  $("scope-note").title = modPreview ? strings.modDetail : strings.scopeDetail;
+}
+
 function applyPreferences(message) {
   if (message.theme === "light" || message.theme === "dark") document.body.dataset.theme = message.theme;
   if (typeof message.fontFamily === "string" && message.fontFamily) document.body.style.setProperty("--app-font", message.fontFamily);
@@ -257,8 +266,7 @@ function applyPreferences(message) {
   $("map-help").textContent = strings.help;
   $("coordinates").title = strings.coordinates;
   $("spawn-label").textContent = strings.spawnLabel;
-  $("scope-note").textContent = strings.scope;
-  $("scope-note").title = strings.scopeDetail;
+  updateScope();
   for (const element of document.querySelectorAll("[data-copy]")) element.textContent = strings[element.dataset.copy];
   for (const element of document.querySelectorAll("[data-label]")) element.setAttribute("aria-label", strings[element.dataset.label]);
   agentDraft.placeholder = strings.describe;
@@ -296,7 +304,7 @@ function read(path, encoding, signal) {
   });
 }
 
-function decodeMap(bytes, signal) {
+function decodeMap({ bytes, mods }, signal) {
   return new Promise((resolve, reject) => {
     if (!(bytes instanceof ArrayBuffer) || typeof globalThis.WORLD_WORKER_SOURCE !== "string") {
       reject(codedError("DECODE_FAILED"));
@@ -349,7 +357,7 @@ function decodeMap(bytes, signal) {
       };
       worker.onerror = () => onFailure("");
       worker.onmessageerror = () => onFailure("");
-      worker.postMessage({ bytes }, [bytes]);
+      worker.postMessage({ bytes, mods }, mods ? [bytes, mods] : [bytes]);
     } catch {
       onFailure("");
     } finally {
@@ -383,10 +391,11 @@ async function loadMap(savedFile) {
     }
     if (manifest?.version !== 1 || manifest.working?.wld !== "working/world.wld") throw codedError("MANIFEST_INVALID");
 
-    const bytes = await globalThis.readWorldBytes((path, encoding) => read(path, encoding, signal), worldDirectory());
+    const preview = await globalThis.readWorldPreview((path, encoding) => read(path, encoding, signal),
+      worldDirectory(), manifest.workingHashes ?? manifest.hashes);
     signal.throwIfAborted();
     setState("decoding");
-    const map = await decodeMap(bytes, signal);
+    const map = await decodeMap(preview, signal);
     if (!validMap(map)) throw codedError("DECODE_FAILED");
     const current = await read(undefined, undefined, signal);
     if (current.revision !== file.revision) throw codedError("WORLD_CHANGED");
@@ -399,6 +408,8 @@ async function loadMap(savedFile) {
     palette.setMaterials(map.materials ?? {});
     setMode("pan");
     chests = Array.isArray(map.chests) ? map.chests : [];
+    modPreview = Boolean(preview.mods);
+    updateScope();
     const { width, height } = canvas.getBoundingClientRect();
     const name = (typeof map.name === "string" && map.name.trim()) || (typeof manifest.name === "string" && manifest.name.trim());
     view = openView({ width: map.width, height: map.height, spawn: map.spawn, name }, Math.max(1, width), Math.max(1, height));
@@ -510,13 +521,24 @@ function terrainLabel(names, id) {
   return (language === "en-US" ? names?.[0] : names?.[1] || names?.[0]) || `#${id}`;
 }
 
+function itemLabel(item) {
+  return (language === "en-US" ? item.nameEn : item.nameZh || item.nameEn) || `#${item.id}`;
+}
+
 function tileFields(tile) {
   const liquid = ["none", "water", "lava", "honey", "shimmer"][tile.liquidType];
-  return [
-    [strings.block, tile.active ? terrainLabel(tile.tileName, tile.type) : strings.none],
-    [strings.wall, tile.wall ? terrainLabel(tile.wallName, tile.wall) : strings.none],
+  const fields = [
+    [strings.block, tile.modTile ?? (tile.active ? terrainLabel(tile.tileName, tile.type) : strings.none)],
+    [strings.wall, tile.modWall ?? (tile.wall ? terrainLabel(tile.wallName, tile.wall) : strings.none)],
     [strings.liquid, tile.liquid ? strings[liquid] ?? `#${tile.liquidType}` : strings.none],
   ];
+  if (tile.entity) {
+    const { name, item, state } = tile.entity;
+    fields.push([strings.entity, name]);
+    if (item) fields.push([strings.display, `${itemLabel(item)} ×${item.quantity}`]);
+    fields.push(...Object.entries(state));
+  }
+  return fields;
 }
 
 function renderHover() {
@@ -554,7 +576,8 @@ function receiveInspection(data) {
     const tile = data.tile;
     const id = layer === "tile" ? (tile?.active ? tile.type : null)
       : layer === "wall" ? tile?.wall || null : tile?.liquid ? tile.liquidType : null;
-    if (id == null) editNotice = data.error ? "failed" : "empty";
+    if ((layer === "tile" && tile?.modTile) || (layer === "wall" && tile?.modWall)) editNotice = "unsupported";
+    else if (id == null) editNotice = data.error ? "failed" : "empty";
     else if (!palette.select(layer, id, layer === "liquid" ? tile.liquid : undefined)) editNotice = "unsupported";
     else {
       editNotice = undefined;
@@ -613,7 +636,7 @@ function renderInspector() {
       const row = document.createElement("li");
       const name = document.createElement("span");
       const quantity = document.createElement("span");
-      name.textContent = (language === "en-US" ? item.nameEn : item.nameZh || item.nameEn) || `#${item.id}`;
+      name.textContent = itemLabel(item);
       quantity.textContent = `×${item.quantity}`;
       row.append(name, quantity);
       items.append(row);

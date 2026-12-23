@@ -181,9 +181,9 @@ async function withWorker(signal, useWorker) {
   signal.addEventListener("abort", terminateOnAbort, { once: true });
   try {
     return await useWorker({
-      load(input) {
+      load(input, mods) {
         const bytes = Uint8Array.from(input).buffer;
-        const reply = request({ bytes }, [bytes]);
+        const reply = request({ bytes, mods }, [bytes]);
         assert.equal(bytes.byteLength, 0);
         return reply;
       },
@@ -354,4 +354,51 @@ test("offline worker edits every layer at world corners and returns raw tile typ
       assert.deepEqual([erased.type, erased.wall, erased.liquidType, erased.liquid], [null, 1, 4, 97]);
     }
   });
+});
+
+test("mod overlays survive redraws, merge inventory slots, and expose displays and state", { timeout: 15000 }, async ({ signal }) => {
+  const { encodeMods } = await import("../tools/world/view-cache.mjs");
+  const { readTwld, writeModLayer } = await import("../tools/world/twld.mjs");
+  const { gzipSync } = await import("node:zlib");
+  const raw = readTwld(gzipSync(Buffer.from("0a00000a000574696c65730000", "hex")));
+  const tile = { name: "Castle/Altar", frameX: 0, frameY: 0 };
+  writeModLayer(raw.tiles, "tile", new Map([["10,6", tile], ["11,6", {...tile, frameX: 18}]]), width, height);
+  writeModLayer(raw.tiles, "wall", new Map([["11,6", { name: "Castle/Marble" }], ["12,6", { name: "Castle/Marble" }]]), width, height);
+  const item = { mod: "Castle", name: "Sword" };
+  raw.chests = [{x: 2, y: 0, items: [{...item, slot: 7}, {...item, slot: 9, stack: 4}]}];
+  raw.tileEntities = [
+    { X: 10, Y: 6, mod: "Castle", name: "AltarEntity", data: { energy: 500, owner: "Duke", logs: [1, 2] } },
+    { X: 30, Y: 11, mod: "Terraria", name: "TEWeaponsRack", data: { item } },
+    { X: 45, Y: 11, mod: "Terraria", name: "TEFoodPlatter", data: { item: { mod: "Castle", name: "Duck" } } },
+  ];
+  const mods = Uint8Array.from(encodeMods(raw)).buffer;
+  assert.ok(mods.byteLength < 32 * 1024, "sparse mod preview should contain only occupied pages");
+  await withWorker(signal, async worker => {
+    const {pixels} = await worker.load(makeWorld({ withChests: true }), mods);
+    const colors = new Uint32Array(pixels);
+    const row = 6 * width;
+    assert.equal(colors[row + 10], colors[row + 11]);
+    assert.notEqual(colors[row + 11], colors[row + 12]);
+    assert.notEqual(colors[row + 12], colors[row + 13]);
+    const altar = await worker.inspect(1, 10, 6);
+    assert.equal(altar.tile.modTile, "Castle/Altar");
+    assert.deepEqual(altar.tile.entity, {name:"Castle/AltarEntity", state:{energy:500,owner:"Duke"}});
+    assert.equal((await worker.inspect(2, 11, 6)).tile.modWall, "Castle/Marble");
+    const chest = (await worker.inspect(3, 3, 1)).chest;
+    assert.deepEqual(chest.items.map(i => [i.slot,i.id,i.quantity]), [[0,1,1],[7,"Castle/Sword",1],[9,"Castle/Sword",4],[39,99999,4]]);
+    assert.equal((await worker.inspect(4, 30, 11)).tile.entity.item.id, "Castle/Sword");
+    assert.equal((await worker.inspect(5, 45, 11)).tile.entity.item.id, "Castle/Duck");
+    const {patch} = await worker.edit("paint", { x:10, y:6, width:1,height:1,layer:"tile",id:1 });
+    assert.equal(new Uint32Array(patch.pixels)[0], colors[row+10]);
+    await worker.load(makeWorld());
+    assert.equal((await worker.inspect(6,10,6)).tile.modTile, undefined);
+  });
+});
+
+test("inventory previews leave the vanilla item slots unchanged", async () => {
+  const { mergeItems } = await import("../tools/world/viewer/mods.mjs");
+  const slots = Object.freeze([{id:1,stack:1},null]);
+  const sword = {mod:"Castle",name:"Sword",slot:0};
+  assert.equal(mergeItems(slots), slots);
+  assert.deepEqual(mergeItems(slots, [sword]), [sword, null]);
 });

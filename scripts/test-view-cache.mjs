@@ -40,6 +40,7 @@ test("the cache round-trips multiple bounded chunks and leaves the saves intact"
   const metadata = await createViewCache(world);
   assert.deepEqual(metadata, {
     version: 1,
+    twldSha256: createHash("sha256").update("sidecar bytes").digest("hex"),
     sha256: createHash("sha256").update(vanilla).digest("hex"),
     bytes: vanilla.length,
     parts: 2,
@@ -164,4 +165,42 @@ test("cache CLI rebuilds only the requested candidate", t => {
   assert.equal(cmd.status, 0, cmd.stderr);
   assert.ok(existsSync(join(dir, "view/meta.json")));
   assert.equal(existsSync(cache), false);
+});
+
+test("the editor cache follows sidecar-only changes and discards stale mod data", async t => {
+  const { readTwld, writeTwld, writeModLayer } = await import("../tools/world/twld.mjs");
+  await import("../editors/world_editor/transfer.js");
+  const { world, vanilla, cwd } = fixture(t);
+  const read = async path => ({ data: readFileSync(join(cwd, path), "utf8") });
+  const file = join(world, "working/world.twld");
+  const { gzipSync } = await import("node:zlib");
+  const empty = gzipSync(Buffer.from("0a00000a000574696c65730000", "hex"));
+  const raw = readTwld(empty);
+  writeModLayer(raw.tiles, "tile", new Map([["1,1", { name: "Castle/Altar" }]]), 2, 2);
+  const first = writeTwld(raw);
+  writeFileSync(file, first);
+  const meta = await createViewCache(world);
+  assert.equal(meta.twldSha256, createHash("sha256").update(first).digest("hex"));
+  const load = () => globalThis.readWorldPreview(read, project + "/world");
+  const preview = await load();
+  assert.deepEqual(Buffer.from(preview.bytes), vanilla);
+  assert.ok(preview.mods.byteLength);
+  writeFileSync(join(world, "view", meta.parts + ".txt"), "bad part");
+  await assert.rejects(load(), {code: "VIEW_CACHE_INVALID"});
+  await createViewCache(world);
+  assert.deepEqual((await load()).mods, preview.mods);
+  writeFileSync(file, empty);
+  const updated = await createViewCache(world);
+  assert.equal(updated.sha256, meta.sha256);
+  assert.notEqual(updated.twldSha256, meta.twldSha256);
+  assert.equal((await load()).mods, undefined);
+});
+
+test("an oversized or malformed sidecar leaves a usable vanilla preview", async t => {
+  const {world} = fixture(t);
+  const file = join(world, "working/world.twld");
+  truncateSync(file, 128 * 1024 ** 2 + 1);
+  assert.equal((await createViewCache(world)).mods, undefined);
+  writeFileSync(file, "not a compressed save");
+  assert.equal((await createViewCache(world)).mods, undefined);
 });

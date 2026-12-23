@@ -3,7 +3,8 @@ import LAYERS from "../../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../../vendor/tedit-web/rendering/worldRenderer.js";
 import { createDraft } from "./draft.mjs";
 import { materials, rules } from "./materials.mjs";
-import { indexChests, inspectTile } from "./query.mjs";
+import { decodeMods } from "./mods.mjs";
+import { indexChests, inspectTile, indexEntities } from "./query.mjs";
 
 const visible = {
   [LAYERS.BACKGROUND]: true,
@@ -16,6 +17,12 @@ const visible = {
 };
 
 let world = null;
+
+function render(rect) {
+  const pixels = renderRect(world, visible, rect);
+  world.mods?.paint(pixels, rect);
+  return pixels;
+}
 
 self.addEventListener("message", async ({ data }) => {
   const inspecting = data?.type === "inspect";
@@ -31,7 +38,7 @@ self.addEventListener("message", async ({ data }) => {
     if (editing) {
       if (!world) throw new Error("Load a world before editing tiles");
       const { rects, ...result } = world.edit(data.action, data.operation);
-      const patches = rects.map((rect) => ({ ...rect, pixels: renderRect(world, visible, rect) }));
+      const patches = rects.map((rect) => ({ ...rect, pixels: render(rect) }));
       const reply = { ...query, ...result };
       if (patches.length === 1) reply.patch = patches[0];
       if (patches.length > 1) reply.patches = patches;
@@ -41,7 +48,7 @@ self.addEventListener("message", async ({ data }) => {
     world = null;
     if (!(data?.bytes instanceof ArrayBuffer)) throw new Error("Expected world file bytes");
     const reader = await new FileReader().loadBuffer(data.bytes);
-    const { header, worldTiles: { tiles }, chests: { chests } } = reader.parse();
+    const { header, worldTiles: { tiles }, chests: { chests }, tileEntities: { entities } } = reader.parse();
     const { width, height } = tiles;
     const spawn = { x: header.spawnTileX, y: header.spawnTileY };
     if (spawn.x < 0 || spawn.x >= width || spawn.y < 0 || spawn.y >= height) {
@@ -50,10 +57,11 @@ self.addEventListener("message", async ({ data }) => {
     if (!Number.isFinite(header.worldSurface) || !Number.isFinite(header.rockLayer)) {
       throw new RangeError("Invalid world layer depth");
     }
-    const pixels = renderRect({ header, tiles }, visible, { x: 0, y: 0, width, height });
-    const { markers, chestAt } = indexChests(tiles, chests);
-
-    world = { header, tiles, chestAt, edit: createDraft(tiles, rules) };
+    const mods = decodeMods(data.mods, tiles);
+    const { markers, chestAt } = indexChests(tiles, chests, mods?.chests);
+    const entityAt = indexEntities(tiles, entities, mods?.entities);
+    world = { header, tiles, chestAt, entityAt, mods, edit: createDraft(tiles, rules) };
+    const pixels = render({ x: 0, y: 0, width, height });
     self.postMessage({ width, height, spawn, name: header.mapName, seed: header.seedText, pixels, chests: markers, materials }, [pixels]);
   } catch (error) {
     self.postMessage({ ...query, error: error instanceof Error ? error.message : String(error) });

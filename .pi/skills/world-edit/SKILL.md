@@ -193,9 +193,19 @@ Choose display items with `deprecated=false` from
 [items.tsv](../../../docs/game-data/items.tsv) or
 [foods.tsv](../../../docs/game-data/foods.tsv).
 
-Mod items and custom entities can require additional
-data in `.twld`. See [tiles](../tile/SKILL.md) for
-custom furniture behavior.
+### Mod items and custom entities
+
+Use full mod and content names. Import `tag` from `../../../tools/world/twld.mjs`
+to create typed records. Edit existing values directly.
+
+For a new inventory entry, use
+`tag({ slot: 0, mod: "MyMod", name: "StarBlade" }, { slot: "short" })`.
+Keep the container or display in `.wld`. Store the mod item in `.twld`
+at the same position. See [storage and displays](../../../tools/world/examples/store-mod-items.mjs).
+
+For a custom [tile entity](../tile/SKILL.md#use-a-custom-tile-in-a-preset-world),
+match the fields and types in its C# save code.
+See [interactive furniture](../../../tools/world/examples/place-interactive-furniture.mjs).
 
 ## Save and verify
 

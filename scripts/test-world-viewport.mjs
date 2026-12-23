@@ -440,3 +440,21 @@ test("the eyedropper selects tile zero and framed tiles and retains the sampled 
   }
   assert.deepEqual(picked, [["tile", 0, undefined], ["tile", 21, undefined], ["liquid", 4, 97]]);
 });
+
+test("mod content uses the existing inspector and localized display labels", () => {
+  const { context } = editorContext();
+  for (const locale of ["en-US", "zh-CN", "zh-TW"]) {
+    context.locale = locale;
+    const fields = runInContext(`
+      language = locale;
+      strings = { ...copy[language], ...interactionCopy[language] };
+      tileFields({
+        modTile: "Castle/Crystal", modWall: "Castle/Wall", liquid: 0,
+        entity: { name: "Castle/Store", state: { energy: 500 }, item: { nameEn: "Castle/Sword", quantity: 1 } }
+      })
+    `, context);
+    for (const [name, value] of fields) assert.ok(name && value != null);
+    assert.deepEqual(Array.from(fields, ([,value]) => String(value)).filter(s => s.includes("Castle/") || s === "500"),
+      ["Castle/Crystal","Castle/Wall","Castle/Store","Castle/Sword ×1","500"]);
+  }
+});

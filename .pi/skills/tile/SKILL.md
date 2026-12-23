@@ -117,6 +117,18 @@ follow [world editing](../world-edit/SKILL.md#place-furniture-and-multi-tile-obj
 For example, the workbench above uses the tile name
 `MyMod/TrailWorkbench` and the placing item `MyMod/TrailWorkbenchItem`.
 
+Use `ModTileEntity` for per-instance state. For example, save and load
+an integer named `energy`.
+
+```csharp
+public int Energy;
+public override void SaveData(TagCompound tag) => tag["energy"] = Energy;
+public override void LoadData(TagCompound tag) => Energy = tag.GetInt("energy");
+```
+
+Set the same field in the [preset record](../world-edit/SKILL.md#mod-items-and-custom-entities).
+Check each instance after reloading the world.
+
 ## Test a tile
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
