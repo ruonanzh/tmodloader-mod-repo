@@ -13,6 +13,7 @@ import { runWorldProcess } from "../lib/world-process.ts";
 
 type RenderedView = Omit<Awaited<ReturnType<typeof viewWorld>>, "png"> & {
   png: string;
+  missing?: string[];
 };
 
 export default function register(pi: ExtensionAPI) {
@@ -20,16 +21,26 @@ export default function register(pi: ExtensionAPI) {
     name: "view_world",
     label: "View world",
     description:
-      "Render the working map of a Terraria world project as a PNG. Omit x and y for the whole world. Supply both tile coordinates for a crop centered at x and y. With center coordinates, set width and height in tiles. The defaults are 600 and 360. The tool adjusts zoom and keeps the crop within world bounds.",
-    promptSnippet: "View a Terraria world map or a tile region",
+      "Render a Terraria world as a PNG without starting the game. Use map mode for terrain and layout. Use texture mode for buildings, furniture, decorations and Mod content with game textures. Texture previews use approximate lighting and static sprites. Supply x and y to center the view.",
+    promptSnippet: "View a world map or an offline game texture preview",
     promptGuidelines: [
-      "Use view_world to inspect a world visually. Supply both x and y to inspect a region at specific tile coordinates.",
+      "Use view_world in map mode to inspect terrain and layout. Use texture mode to inspect the appearance of buildings, furniture and decorations.",
     ],
     parameters: Type.Object({
       world: Type.String({
         description:
           "Path to the selected project.world.json. Relative paths start at the workspace root.",
       }),
+      mode: Type.Optional(
+        Type.Union([Type.Literal("map"), Type.Literal("texture")], {
+          description: "Default map. Without coordinates, map shows the whole world and texture shows the spawn area.",
+        }),
+      ),
+      fullBright: Type.Optional(
+        Type.Boolean({
+          description: "Show textures at full brightness without simulated lighting. Default false.",
+        }),
+      ),
       out: Type.Optional(
         Type.String({
           description:
@@ -45,13 +56,13 @@ export default function register(pi: ExtensionAPI) {
       width: Type.Optional(
         Type.Integer({
           minimum: 1,
-          description: "Crop width in tiles. Default 600.",
+          description: "View width in tiles. Default 600 in map mode and 100 in texture mode.",
         }),
       ),
       height: Type.Optional(
         Type.Integer({
           minimum: 1,
-          description: "Crop height in tiles. Default 360.",
+          description: "View height in tiles. Default 360 in map mode and 60 in texture mode.",
         }),
       ),
     }),
@@ -69,10 +80,18 @@ export default function register(pi: ExtensionAPI) {
         await runWorldProcess(ctx.cwd, { action: "view", args }, signal),
       );
       const { x, y, width, height } = bounds;
+      const texture = args.mode === "texture";
       const lines = [
-        `PASS World map with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
-        worldEditorLink(workspace, manifest),
+        `PASS World ${texture ? "texture preview" : "map"} with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
       ];
+      if (texture) {
+        lines.push(args.fullBright
+          ? "NOTE: Offline preview at full brightness."
+          : "NOTE: Offline preview with approximate lighting and static sprites.");
+        if (bounds.missing?.length)
+          lines.push("NOTE: Some textures are unavailable.\n" + bounds.missing.join("\n"));
+      }
+      lines.push(worldEditorLink(workspace, manifest));
       const output =
         target &&
         publishArtOutput(workspace, target, Buffer.from(png, "base64"));

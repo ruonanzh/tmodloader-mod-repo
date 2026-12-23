@@ -9,20 +9,23 @@ For a new world or a seed search, follow [world generation](../world-generation/
 
 ## View the world
 
-Call `view_world` with the bound project's world manifest to see the whole
-world or a region. To view the whole world, omit both coordinates.
+Use `view_world` to inspect the working world without starting the game.
+
+### Map
+
+View the whole world to find terrain and plan the layout.
 
 ```json
 {
-  "world": "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json"
+  "world": "your_mods/star/worlds/<id>/project.world.json"
 }
 ```
 
-To view a region, pass both center coordinates.
+Inspect a region around a selected location.
 
 ```json
 {
-  "world": "your_mods/star/worlds/3c73a2c1-2b3e-4150-b26c-b91ef4931a96/project.world.json",
+  "world": "your_mods/star/worlds/<id>/project.world.json",
   "x": 2100,
   "y": 250,
   "width": 600,
@@ -31,13 +34,53 @@ To view a region, pass both center coordinates.
 }
 ```
 
-`x` and `y` are the center of the region in tiles. `width` and `height`
-are also in tiles. Each dimension is optional and defaults independently
-to 600 tiles wide or 360 tiles high. The tool chooses the zoom and returns
-an image directly.
+### Texture preview
 
-Supply `out` to save the rendered PNG for later inspection, a Mod Page
-or chat. Omit it for a temporary view.
+Inspect buildings, furniture, decorations and Mod content
+with game textures.
+
+View the spawn area.
+
+```json
+{
+  "world": "your_mods/star/worlds/<id>/project.world.json",
+  "mode": "texture"
+}
+```
+
+Check the appearance of a castle.
+
+```json
+{
+  "world": "your_mods/star/worlds/<id>/project.world.json",
+  "mode": "texture",
+  "x": 2100,
+  "y": 200,
+  "width": 100,
+  "height": 60,
+  "out": "your_mods/star/.preview/castle_v1.png"
+}
+```
+
+Inspect furniture in a dark room at full brightness.
+
+```json
+{
+  "world": "your_mods/star/worlds/<id>/project.world.json",
+  "mode": "texture",
+  "fullBright": true,
+  "x": 2100,
+  "y": 200,
+  "width": 40,
+  "height": 24,
+  "out": "your_mods/star/.preview/bedroom_v1.png"
+}
+```
+
+Use the previews to review the design and adjust it when needed.
+
+Texture previews use static sprites and approximate lighting.
+Describe them as offline previews when sharing them with the player.
 
 ## Open the world
 

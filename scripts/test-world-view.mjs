@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import register from "../.pi/extensions/view-world.ts";
-import { decodePng } from "../.pi/lib/art-png.ts";
+import { decodePng, encodePng } from "../.pi/lib/art-png.ts";
 import { readWld, writeWld } from "../tools/world/codec.mjs";
 import { viewWorld } from "../tools/world/view.ts";
 import { fixtureWorld, height, seed, width } from "./fixtures/world.mjs";
@@ -142,4 +142,104 @@ test("registered world previews preserve errors and never publish a cancelled re
   await assert.rejects(view(width), /out of world bounds/);
   await assert.rejects(view(0, AbortSignal.abort()), { name: "AbortError" });
   assert.deepEqual(readdirSync(join(root, "your_mods/test")), ["world"]);
+});
+
+test("texture defaults to spawn, returns its PNG and reports fallback textures", async t => {
+  const { root } = await setup(t);
+  let tool;
+  register({ registerTool(v) { tool = v; } });
+  const execute = args => tool.execute("texture", { world, mode: "texture", ...args }, undefined, undefined, { cwd: root });
+  const out = "your_mods/test/.preview/spawn.png";
+  const first = await execute({ out });
+  assert.deepEqual(bounds(first.details), { x: 73, y: 291, width: 100, height: 60 });
+  assert.match(first.content[0].text, /approximate lighting/);
+  assert.ok(first.content[0].text.includes(`[Open in World Editor](${world})`));
+  const png = decodePng(readFileSync(join(root, out)));
+  assert.deepEqual([png.width, png.height], [1600, 960]);
+  const second = await execute({ x: 0, y: 0, width: 2, height: 3, fullBright: true, out });
+  assert.match(second.content[0].text, /full brightness/);
+  assert.match(second.content[0].text, /textures are unavailable/);
+  assert.match(second.content[0].text, /OUTPUT_CONFLICT/);
+  assert.deepEqual(readFileSync(join(root, second.details.output)), Buffer.from(second.content[1].data, "base64"));
+  const large = await viewWorld(root, { world, mode: "texture", width: 200 });
+  const scaled = decodePng(large.png);
+  assert.deepEqual([scaled.width, scaled.height], [1600, 480]);
+});
+
+function textureXnb(color) {
+  const name = Buffer.from("Microsoft.Xna.Framework.Content.Texture2DReader");
+  const body = Buffer.concat([Buffer.from([1, name.length]), name, Buffer.alloc(5), Buffer.from([1]), Buffer.alloc(20)]);
+  const px = Buffer.alloc(288 * 270 * 4);
+  px.fill(Buffer.from([...color,255]));
+  for (const [i, value] of [0,288,270,1,px.length].entries()) body.writeInt32LE(value, body.length - 20 + i * 4);
+  const file = Buffer.concat([Buffer.from("XNBw\x05\x00"), Buffer.alloc(4), body, px]);
+  file.writeUInt32LE(file.length,6);
+  return file;
+}
+
+test("texture reads local XNB files, prefers tML overrides and keeps map output unchanged", async t => {
+  const { root } = await setup(t);
+  const gameDir = join(root, "Terraria"), tmlDir = join(root, "tModLoader");
+  const args = { world, x: 0, y: 0, width: 1, height: 1 };
+  const original = await viewWorld(root, args);
+  writeFileSync(join(root, ".gamer-agent.local.json"), JSON.stringify({ gameDir, tmlDir, gameAssembly: join(gameDir, "Terraria.exe") }));
+  for (const [dir, color] of [[gameDir,[21,42,63]], [tmlDir,[200,33,45]]]) {
+    const images = join(dir, "Content", "Images");
+    mkdirSync(images, { recursive: true });
+    writeFileSync(join(images, "Tiles_2.xnb"), textureXnb(color));
+    const preview = await viewWorld(root, { ...args, mode: "texture", fullBright: true });
+    const png = decodePng(preview.png);
+    assert.deepEqual([png.width, png.height], [16, 16]);
+    assert.deepEqual([...png.rgba.subarray(0, 4)], [...color,255]);
+    assert.deepEqual(await viewWorld(root, { ...args, mode: "map" }), original);
+  }
+});
+
+test("mod sheets use stored frames and display items use the overlay at the same coordinates", async t => {
+  const { renderTexture } = await import("../tools/world/texture/render.mjs");
+  const { root } = await setup(t);
+  const project = join(root, "your_mods/test");
+  function sprite(folder, name, width, height, color) {
+    const path = join(project, "src/Workshop", folder);
+    mkdirSync(path, { recursive: true });
+    const rgba = Buffer.alloc(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) rgba.set(color(x, y), (width * y + x) * 4);
+    }
+    writeFileSync(join(path, name + ".png"), encodePng({ width, height, rgba }));
+  }
+  const red = [245, 12, 7, 255], green = [24, 208, 84, 255], blue = [12, 20, 213, 255];
+  sprite("Tiles", "Altar", 34, 16, x => x < 18 ? red : green);
+  sprite("Walls", "Panel", 468, 180, () => blue);
+  sprite("Items", "Sword", 8, 8, () => green);
+  sprite("Items", "Pie", 8, 24, (_, y) => y < 16 ? green : red);
+  const tiles = { width: 8, height: 4, index: (x,y) => x*4+y, getTile: () => ({}) };
+  const wld = { header: {}, worldTiles: { tiles }, tileEntities: { entities: [
+    { type: 4, position: { x: 2, y: 0 } },
+    { type: 6, position: { x: 6, y: 1 } },
+  ] } };
+  const twld = {
+    tiles: {
+      tileMap: [{ value: 1, mod: "Workshop", name: "Altar", framed: 1 }],
+      tileData: Uint8Array.from([1,0,0,18,0,0,0,...Array(62).fill(0)]),
+      wallMap: [{ value: 1, mod: "Workshop", name: "Panel" }],
+      wallData: Uint8Array.from([...Array(8).fill(0),1,0,0,...Array(54).fill(0)]),
+    },
+    tileEntities: [
+      { mod:"Terraria", X:2, Y:0, data:{ item:{ mod:"Workshop",name:"Sword" } } },
+      { mod:"Terraria", X:6, Y:1, data:{ item:{ mod:"Workshop",name:"Pie" } } },
+    ],
+  };
+  const draw = bright => renderTexture(root,project,wld,twld,{ x:0,y:0,width:8,height:4 },1600,bright);
+  const result = draw(true);
+  assert.deepEqual(result.missing, []);
+  const { rgba, width } = decodePng(result.png);
+  const pixel = (x,y) => [...rgba.subarray((x+y*width)*4,(x+y*width)*4+4)];
+  assert.deepEqual(pixel(8,8),green);
+  assert.deepEqual(pixel(24,8),blue);
+  assert.deepEqual(pixel(56,24),green);
+  assert.deepEqual(pixel(104,30),red);
+  assert.notDeepEqual(draw(false).png,result.png);
+  twld.tiles.tileMap[0].name="Missing";
+  assert.deepEqual(draw(true).missing, ["Workshop/Missing"]);
 });

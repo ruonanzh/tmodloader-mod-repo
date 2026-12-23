@@ -1,5 +1,6 @@
 # Sources and licenses
 
+- [tModManager](vendor/tmodmanager/README.md) supplies offline sprite rendering and XNB decoding under the [MIT license](vendor/tmodmanager/LICENSE).
 - Internal AOTA revision 4d2fb22 supplies the editor, feedback contract, PNG codec, testing harness and writing checks. The five skills, tool guidance, Steam discovery, state updates and install transactions adapt its workflows and tests.
 - Internal STS2 revision 6a9e411 informed the inspection tests and PNG link guidance.
 - [C# Game Inspector](https://github.com/ruonanzh/csharp-game-inspector) supplies the inspection tools, the shared skill and the precompiled probe. See the [pinned revision](vendor/csharp-game-inspector/revision.json).

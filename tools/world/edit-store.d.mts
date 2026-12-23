@@ -49,7 +49,7 @@ export function readWorkingWorld(
   signal?: AbortSignal,
 ): Promise<{
   wld: {
-    header: { worldSurface: number; rockLayer: number };
+    header: { worldSurface: number; rockLayer: number; spawnTileX: number; spawnTileY: number };
     worldTiles: { tiles: { width: number; height: number } };
   };
   twld: unknown;

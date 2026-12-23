@@ -19,6 +19,8 @@ const maxImageEdge = 1600;
 
 interface WorldViewArgs {
   world: string;
+  mode?: "map" | "texture";
+  fullBright?: boolean;
   x?: number;
   y?: number;
   width?: number;
@@ -31,9 +33,11 @@ function centeredAxis(center: number, size: number, limit: number) {
 }
 
 export async function viewWorld(root: string, args: WorldViewArgs) {
-  const { x, y, width = 600, height = 360 } = args;
+  const texture = args.mode === "texture";
+  const { width = texture ? 100 : 600, height = texture ? 60 : 360 } = args;
+  let { x, y } = args;
   const whole = x === undefined && y === undefined;
-  if (whole && (args.width !== undefined || args.height !== undefined)) {
+  if (!texture && whole && (args.width !== undefined || args.height !== undefined)) {
     throw new Error("Dimensions require center coordinates");
   }
   if (!whole && (x === undefined || y === undefined || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0)) {
@@ -45,18 +49,28 @@ export async function viewWorld(root: string, args: WorldViewArgs) {
 
   if (typeof args.world !== "string" || !args.world.trim()) throw new Error("Expected a world project manifest path");
   const context = readEditProject(worldPaths(args.world, root).file);
-  const { wld } = await readWorkingWorld(context);
+  const { wld, twld } = await readWorkingWorld(context);
   const { header, worldTiles: { tiles } } = wld;
   if (!Number.isFinite(header.worldSurface) || !Number.isFinite(header.rockLayer)) {
     throw new Error("Invalid world layer depth");
   }
 
+  if (texture && whole) {
+    x = header.spawnTileX;
+    y = header.spawnTileY;
+  }
   const rect = { x: 0, y: 0, width: tiles.width, height: tiles.height };
   if (x !== undefined && y !== undefined) {
     if (x >= tiles.width || y >= tiles.height) throw new Error("Center coordinates are out of world bounds");
     const horizontal = centeredAxis(x, width, tiles.width);
     const vertical = centeredAxis(y, height, tiles.height);
     Object.assign(rect, { x: horizontal.start, y: vertical.start, width: horizontal.length, height: vertical.length });
+  }
+
+  if (texture) {
+    const { renderTexture } = await import("./texture/render.mjs");
+    const image = renderTexture(context.workspace, context.root, wld, twld, rect, maxImageEdge, args.fullBright);
+    return { ...rect, ...image };
   }
 
   const scale = Math.min(whole ? 1 : 2, maxImageEdge / Math.max(rect.width, rect.height));
