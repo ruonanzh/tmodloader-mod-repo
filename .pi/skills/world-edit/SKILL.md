@@ -278,10 +278,14 @@ If the World Editor is already open, tell the player to refresh it.
 
 ### Example: a finished castle
 
+Review the lighting in the finished preview.
+Adjust the light sources if important areas are too dark.
+
 ```json
 {
   "world": "your_mods/star/worlds/<id>/project.world.json",
   "mode": "texture",
+  "fullBright": false,
   "x": 2100,
   "y": 200,
   "out": "your_mods/star/.preview/castle_v1.png"
