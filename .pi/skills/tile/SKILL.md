@@ -129,6 +129,35 @@ public override void LoadData(TagCompound tag) => Energy = tag.GetInt("energy");
 Set the same field in the [preset record](../world-edit/SKILL.md#mod-items-and-custom-entities).
 Check each instance after reloading the world.
 
+## Test placement in a world
+
+For example, attach a BenchCounter entity to each TrailWorkbench. Register the placement hook before `TileObjectData.addTile(Type)`. Remove it in `KillMultiTile`. Add the save and load methods above if the counter stores energy.
+
+C# example.
+
+```csharp
+// In TrailWorkbench.SetStaticDefaults, after CopyFrom
+TileObjectData.newTile.HookPostPlaceMyPlayer =
+    ModContent.GetInstance<BenchCounter>().Generic_HookPostPlaceMyPlayer;
+
+// In TrailWorkbench
+public override void KillMultiTile(int i, int j, int frameX, int frameY)
+    => ModContent.GetInstance<BenchCounter>().Kill(i, j);
+
+// In the same namespace
+public sealed class BenchCounter : ModTileEntity
+{
+    public override bool IsTileValidForEntity(int x, int y)
+    {
+        Tile tile = Main.tile[x, y];
+        return tile.HasTile && tile.TileType == ModContent.TileType<TrailWorkbench>()
+            && tile.TileFrameX == 0 && tile.TileFrameY == 0;
+    }
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/tile/placement.cs) to the request. Place the object at its origin. Check the entity at the top-left cell after reload. For timed behavior, advance the updates through the expected interval.
+
 ## Test a tile
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.

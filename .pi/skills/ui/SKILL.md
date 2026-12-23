@@ -9,6 +9,8 @@ Use a `ModSystem` interface layer for HUD changes. For interactive controls, use
 
 For a question about existing UI, use `inspect_game_api` and `inspect_game_code` to identify the layer, draw method and input owner. For a confirmed change to a mod, follow [mod-creator](../mod-creator/SKILL.md).
 
+For options in the Mod Configuration menu, see [settings](../config/SKILL.md).
+
 ## Add an overlay and shortcut
 
 In a mod that loads on both sides, mark UI-only types with `[Autoload(Side = ModSide.Client)]`. A mod that consists entirely of client behavior can set `side = Client` in `build.txt`. Keep gameplay content in a mod that loads on both sides when a server and its clients need it.

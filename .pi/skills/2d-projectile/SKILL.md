@@ -8,6 +8,8 @@ description: Create poses for pets that follow the player or check frames for ro
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
 
+For pet behavior, see [summons](../summon/SKILL.md).
+
 Trace Projectile.cs and Main.cs to confirm the drawing owner. For a town pet, use [town NPCs](../2d-town-npc/SKILL.md).
 For Projectile_111, obtain the player's approval for poses 0, 4, 6 and 7 before drawing transitions.
 Keep the same facing direction and pixel scale across the page.

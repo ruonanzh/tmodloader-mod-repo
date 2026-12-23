@@ -145,7 +145,14 @@ Test the content you changed. Use the relevant skill and
 Adapt the setup and expected results to the player's request or write your own test.
 
 For gameplay code, test in tModLoader with disposable data. Never copy player saves.
-Put C# tests in the project's `.preview/tests/`. After validation, run all tests
+Headless tests run on a dedicated server. `IEffectTest` runs before a world opens.
+`IWorldTest` runs in a temporary world and again after reload.
+No player joins automatically. Create the state the test needs.
+Check client-only behavior in the game client.
+
+Put C# tests in the project's `.preview/tests/`.
+Match the class name to the file. For example, `armor-set.cs` uses `ArmorSetTest` in `LabEffect`.
+After validation, run all tests
 or select one file from the workspace root.
 
 ```sh

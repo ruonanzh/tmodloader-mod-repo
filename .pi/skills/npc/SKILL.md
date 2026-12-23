@@ -11,6 +11,8 @@ Use [bosses](../boss/SKILL.md) for encounters and [town NPCs](../town-npc/SKILL.
 For a question, look up the relevant behavior and answer without creating a project.
 For implementation, follow [mod-creator](../mod-creator/SKILL.md).
 
+For a custom spawn region, see [biomes](../biome/SKILL.md).
+
 ## Find an existing NPC
 
 Search [npcs.tsv](../../../docs/game-data/npcs.tsv) or [enemies.tsv](../../../docs/game-data/enemies.tsv) by name, key or ID.
@@ -135,6 +137,36 @@ See [multiplayer](../multiplayer/SKILL.md).
 Check normal despawn, death and any parent or child entities the NPC creates.
 If a custom NPC must survive a world reload, verify `NeedSaving()`, `SaveData()` and `LoadData()`.
 Check the despawn effect of `NeedSaving()` before using it.
+
+## Add conditional loot
+
+In a GlobalNPC, register a rule for Zombies. The rule checks Hardmode when the NPC dies. Use Terraria.GameContent.ItemDropRules.
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.GlobalNPC"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"NPCLoader.ModifyNPCLoot(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot)
+{
+    if (npc.type == NPCID.Zombie)
+        npcLoot.Add(ItemDropRule.ByCondition(new Conditions.IsHardmode(), ItemID.Amethyst, 8));
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/npc/conditional-loot.cs) to the request. Check eligibility and the registered chance separately. A single kill cannot establish the drop rate.
 
 ## Test an NPC
 

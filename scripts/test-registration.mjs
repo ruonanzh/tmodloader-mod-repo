@@ -275,3 +275,16 @@ test("gameplay guides link to dedicated, discoverable effect tests", () => {
   for (const file of readdirSync("reference/effect-tests", { recursive: true }))
     if (file.endsWith(".cs")) assert.ok(scripts.has(file.replaceAll("\\", "/")), file);
 });
+
+test("gameplay examples cover state transitions and combined behavior", () => {
+  for (const [guide, example] of Object.entries({
+    player: "state", tile: "placement", biome: "activation",
+    item: "armor-set", projectile: "homing", npc: "conditional-loot",
+    boss: "phase", "town-npc": "shop", world: "event",
+  })) {
+    const file = `reference/effect-tests/${guide}/${example}.cs`;
+    assert.ok(skill(guide).includes(file), file);
+    const code = readFileSync(file, "utf8");
+    assert.match(code, guide === "tile" ? /: IWorldTest/ : /: IEffectTest/);
+  }
+});

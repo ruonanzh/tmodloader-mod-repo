@@ -151,6 +151,36 @@ In that hook, preserve reserved slots whose item has `IsAir` set.
 Use `SetupTravelShop()` for the Traveling Merchant's rotating inventory.
 For a custom base price, set `Item.shopCustomPrice` on the registered shop item. Check the displayed price after happiness adjustments.
 
+## Unlock stock during play
+
+In a GlobalNPC, use a condition on the entry. The Merchant sells Amethyst after King Slime dies.
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.GlobalNPC"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"NPCLoader.ModifyShop(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+public override void ModifyShop(NPCShop shop)
+{
+    if (shop.NpcType == NPCID.Merchant)
+        shop.Add(ItemID.Amethyst, Condition.DownedKingSlime);
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/town-npc/shop.cs) to the request. Fill the same shop before and after the unlock.
+
 ## State and multiplayer
 
 Dialogue and shop buttons run on the local client.

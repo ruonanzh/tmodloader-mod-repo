@@ -80,6 +80,22 @@ Read the vanilla calculation and select a hook that runs at the right point. Kee
 
 Apply continuous bonuses to values rebuilt by the game each update. For one-time actions, choose a hook that runs when the player uses an item, lands a hit or triggers the relevant event. For a change limited to an existing item, filter a `GlobalItem` by type and use the appropriate item hook.
 
+## Test a temporary effect
+
+In a ModPlayer, give a wet player four defense. For riding effects, see [mounts](../mount/SKILL.md). For adjustable values, see [settings](../config/SKILL.md).
+
+C# example.
+
+```csharp
+public override void PostUpdateEquips()
+{
+    if (Player.wet)
+        Player.statDefense += 4;
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/player/state.cs) to the request. Set the condition before the update. Repeat the update and then remove the condition.
+
 ## Save and synchronize custom values
 
 Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that should persist on a character. Use stable keys and a deliberate default for missing keys. Test loading characters saved before the feature existed. Keep temporary equipment flags out of character data. If a value belongs to the world, use `ModSystem` world data hooks.

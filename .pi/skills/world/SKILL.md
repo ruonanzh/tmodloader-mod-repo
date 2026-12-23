@@ -9,6 +9,8 @@ Use `ModSystem` for state shared by everyone in a world.
 Use `ModPlayer` when each character needs independent progress.
 Use [world generation](../world-generation/SKILL.md) for changes to terrain during world creation or the initial Hardmode conversion.
 
+For local regions and scene effects, see [biomes](../biome/SKILL.md).
+
 ## Choose the runtime hook
 
 Use the event that already signals the requested change. For example, use `GlobalNPC.OnKill()` to update world progress when a particular enemy dies.
@@ -30,6 +32,46 @@ The world update hooks run on the server or in single-player.
 Time update hooks can also run on clients.
 If the event affects spawning, gate the spawn changes by the active phase and the supplied spawn context.
 Check start, active and end conditions in the same world, including repeated updates when the conditions remain true.
+
+## Run a temporary event
+
+This example raises the enemy limit on rainy nights. The server or single-player game controls natural spawns. Recompute the event from current conditions.
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.ModSystem"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"SystemLoader.PostUpdateWorld(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+public sealed class RainWatch : ModSystem
+{
+    public bool Active { get; private set; }
+    public override void PostUpdateWorld() => Active = !Main.dayTime && Main.raining;
+    public override void ClearWorld() => Active = false;
+}
+
+public sealed class RainSpawns : GlobalNPC
+{
+    public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
+    {
+        if (ModContent.GetInstance<RainWatch>().Active)
+            maxSpawns += 2;
+    }
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/world/event.cs) to the request. Check the start, an active update and the end. Test natural spawning separately.
 
 ## Persist a world milestone
 

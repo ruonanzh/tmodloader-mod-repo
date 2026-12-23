@@ -11,6 +11,8 @@ If the player asks how a projectile works, search [projectiles.tsv](../../../doc
 
 If an existing projectile already has the behavior the player wants, set `Item.shoot` to its `ProjectileID`. If only one weapon should change the shot, use its item hooks. See [items](../item/SKILL.md).
 
+See [summons](../summon/SKILL.md) for companions and [visual effects](../visual-effects/SKILL.md) for trails.
+
 ## Create a projectile
 
 Set instance defaults in `SetDefaults()`. Set shared properties such as `Main.projFrames[Type]` in `SetStaticDefaults()`. Confirm that the frame count matches the texture. Use the vanilla asset key in `Texture` to reuse game art. See [projectile art](../2d-projectile/SKILL.md) for frame and rotation checks.
@@ -90,6 +92,50 @@ When reusing vanilla behavior, call `Projectile.CloneDefaults(ProjectileID.SomeT
 | `OnKill()` | Run expiration effects. Check whether the result needs a single owner or client-only visuals |
 
 For a projectile that can hit the same NPC again, check penetration and the chosen NPC immunity fields. Use `usesLocalNPCImmunity` with `localNPCHitCooldown` for a cooldown per projectile and NPC. Use `usesIDStaticNPCImmunity` with `idStaticNPCHitCooldown` for a cooldown shared by projectiles of the same type.
+
+## Guide a projectile
+
+In GuideBolt, steer toward the nearest eligible enemy within 320 pixels. Use a custom AI style. This example permits targets behind walls.
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.ModProjectile"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"ProjectileLoader.ProjectileAI(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+public override void AI()
+{
+    NPC nearest = null;
+    float range = 320f;
+    foreach (NPC npc in Main.ActiveNPCs)
+    {
+        if (!npc.CanBeChasedBy(Projectile))
+            continue;
+        float distance = Projectile.Distance(npc.Center);
+        if (distance < range)
+        {
+            nearest = npc;
+            range = distance;
+        }
+    }
+    if (nearest != null && range > 0f)
+        Projectile.velocity = Vector2.Lerp(Projectile.velocity,
+            Projectile.DirectionTo(nearest.Center) * 8f, 0.1f);
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/projectile/homing.cs) to the request. Change the range or turn rate. Include a target the projectile must ignore.
 
 ## Modify an existing projectile
 

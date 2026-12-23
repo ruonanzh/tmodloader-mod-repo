@@ -245,6 +245,8 @@ Choose a damage class that matches the weapon.
 | Magic staff, spell book | `DamageClass.Magic` |
 | Minion staff | `DamageClass.Summon` |
 
+For reforge bonuses, see [prefixes](../prefix/SKILL.md).
+
 ### Melee weapons
 
 For a simple swinging sword, set the damage, attack speed and swing style.
@@ -303,6 +305,8 @@ public override void SetDefaults()
 
 ### Summon weapons
 
+See [summons](../summon/SKILL.md) for pets, minions and sentries. See [mounts](../mount/SKILL.md) for riding items.
+
 A minion summoning weapon typically uses three components.
 
 | Component | Responsibility |
@@ -359,6 +363,36 @@ public sealed class CrystalHelmet : ModItem
 Use `IsArmorSet()` and `UpdateArmorSet()` for a full set bonus.
 
 Follow [equipment art](../2d-equipment/SKILL.md) for worn textures.
+
+## Apply a set bonus
+
+In ScoutHelm, match the other two armor pieces. The helmet supplies the bonus once. Add the visible set bonus text with [localization](../localization/SKILL.md).
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.ModItem"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"ItemLoader.UpdateArmorSet(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+public override bool IsArmorSet(Item head, Item body, Item legs)
+    => body.type == ItemID.CopperChainmail && legs.type == ItemID.CopperGreaves;
+
+public override void UpdateArmorSet(Player player)
+    => player.statDefense += 3;
+```
+
+Adapt the [example test](../../../reference/effect-tests/item/armor-set.cs) to the request. Check the full set, a missing piece and a different piece.
 
 ## Accessories
 

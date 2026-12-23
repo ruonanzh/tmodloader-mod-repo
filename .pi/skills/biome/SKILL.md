@@ -38,4 +38,14 @@ public override bool IsBiomeActive(Player player)
 
 ## Test the change
 
-Adapt the [example test](../../../reference/effect-tests/biome.cs) to the request. Change one condition at a time. Cross the boundary in both directions. Check the requested scene or spawn change.
+After you change the zone flags, update the biome state before you check an effect.
+
+C# example.
+
+```csharp
+LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+bool inside = player.InModBiome(biome);
+```
+
+Adapt the [condition example](../../../reference/effect-tests/biome.cs) or the [entry and exit example](../../../reference/effect-tests/biome/activation.cs) to the request.
+Change one condition at a time. Check the requested scene or spawn change on both sides of the boundary.

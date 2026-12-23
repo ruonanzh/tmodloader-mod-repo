@@ -129,6 +129,10 @@ if (!Main.dedServ)
 }
 ```
 
+Check the loading side before you look up a registered type.
+For example, tModLoader registers `ModDust` only on clients.
+Test independent logic separately. Check drawing, input and visible effects on a client.
+
 ## Test multiplayer behavior
 
 Choose checks that match the requested behavior.

@@ -145,6 +145,37 @@ If the encounter unlocks lasting content, set a per-world flag in `OnKill()` on 
 Use `ModSystem.ClearWorld()`, `SaveWorldData()` and `LoadWorldData()` to reset and persist the flag.
 Synchronize it with `ModSystem.NetSend()` and `NetReceive()`. Request world-data synchronization when the server changes it.
 
+## Change the attack in a later phase
+
+For a periodic charge, add this code after the velocity update in GaleEye.AI. The server or single-player game starts each charge.
+
+Inspection examples for the hook and its callers.
+
+`inspect_game_api`
+
+```json
+{"action":"members","target":"Terraria.ModLoader.ModNPC"}
+```
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"NPCLoader.NPCAI(","context":1,"limit":3}
+```
+
+C# example.
+
+```csharp
+if (authority && NPC.ai[0] == 1f && ++NPC.ai[1] >= 60f)
+{
+    NPC.ai[1] = 0f;
+    NPC.velocity = offset.SafeNormalize(Vector2.UnitX) * 12f;
+    NPC.netUpdate = true;
+}
+```
+
+Adapt the [example test](../../../reference/effect-tests/boss/phase.cs) to the request. Check both sides of the health threshold and the first attack tick.
+
 ## Modify an existing boss
 
 Scope `GlobalNPC` to the intended type and check whether the effect applies to a phase or a separate NPC.
