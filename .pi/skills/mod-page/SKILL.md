@@ -61,6 +61,9 @@ Wait for the player to confirm the proposed design before implementation.
 
 Embed each final preview as an image data URL for new or changed art. Use the animation when available.
 Match the images to the textures the mod uses. Open the page offline and check each image.
+
+For a finished world or building, include a map or texture
+preview from `view_world`.
 Follow [how-to-speak](../how-to-speak/SKILL.md).
 
 ## Page styles

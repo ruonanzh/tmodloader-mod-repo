@@ -97,6 +97,7 @@ export default function register(pi: ExtensionAPI) {
         publishArtOutput(workspace, target, Buffer.from(png, "base64"));
       if (target && output) {
         lines.push(`[World PNG](${markdownPath(output)})`);
+        lines.push("Include this preview in the finished Mod Page.");
         if (output !== portablePath(workspace, target)) {
           lines.push(`NOTE: OUTPUT_CONFLICT. Renamed to ${output}.`);
         }

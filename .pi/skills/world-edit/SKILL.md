@@ -290,3 +290,24 @@ the label into the player's language.
 ```
 
 If the World Editor is already open, tell the player to refresh it.
+
+### Example: a finished castle
+
+```json
+{
+  "world": "your_mods/star/worlds/<id>/project.world.json",
+  "mode": "texture",
+  "x": 2100,
+  "y": 200,
+  "out": "your_mods/star/.preview/castle_v1.png"
+}
+```
+
+Include the finished preview in the [Mod Page](../mod-page/SKILL.md#finished-mod-summary).
+
+```html
+<figure>
+  <img src="data:image/png;base64,..." alt="Castle">
+  <figcaption>Castle entrance — offline texture preview</figcaption>
+</figure>
+```
