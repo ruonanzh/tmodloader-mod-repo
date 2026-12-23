@@ -34,6 +34,9 @@ Item width and height are gameplay dimensions. They can differ from PNG dimensio
 Values are raw runtime fields. Durations such as buffTime use ticks, with 60 ticks per second.
 The pickup flag is ItemID.Sets.IsAPickup. For example, Heart (58) heals on pickup and does not enter the inventory.
 A false pickup flag alone does not guarantee that a player can collect an item.
+The `deprecated` column in items, equipment and foods comes from `ItemID.Sets.Deprecated`.
+The game clears deprecated items during initialization, even if `food` is true.
+For example, use Apple Pie (4011) instead of the deprecated Apple Pie Slice (4010).
 
 ## Reading furniture placement data
 

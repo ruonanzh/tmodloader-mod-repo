@@ -4,15 +4,15 @@
   "tables": {
     "items": {
       "rows": 5455,
-      "sha256": "dfdc77ed5ea82269185bcf2aa39d2e30afcafbf0dd5eb235960aab2afb12c93c"
+      "sha256": "daee456feb56c24d6ff1f9575c400297ca12ca3c4eb0bbc397ee42206e936ed6"
     },
     "equipment": {
       "rows": 1104,
-      "sha256": "ad992161e5b1dbae04cf36e8dcb3e40101b489cee8d66f4663b5085c8c5c68c1"
+      "sha256": "8c5e8d4703ae077a3e4c4871bebd1868668cf311683af3ab78a55eca8a230264"
     },
     "foods": {
       "rows": 84,
-      "sha256": "c2fce7dcecd42a9e337d67e35a2ed6ad9c4578ac42ffa73d24afddc019ce9cc0"
+      "sha256": "59f0d56dd0b9ab80ec38cee88b73e13b85be68986fd2cc3f17c667517d8db1bc"
     },
     "npcs": {
       "rows": 752,

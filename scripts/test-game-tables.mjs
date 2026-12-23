@@ -209,3 +209,15 @@ test("vanilla furniture lists its save record once per tile type", () => {
     assert.deepEqual(records.get(id), { kind: "TileEntity", type, name }));
   assert.ok(!("record" in objects["Terraria/Chairs"]));
 });
+
+test("item tables preserve the runtime deprecation flag independently of food status", () => {
+  const items = new Map(rows("items").map(item => [item.id, item]));
+  for (const item of items.values())
+    assert.match(item.deprecated, /^(true|false)$/, item.key);
+  for (const table of ["foods", "equipment"])
+    for (const item of rows(table))
+      assert.equal(item.deprecated, items.get(item.id).deprecated, item.key);
+  const food = new Map(rows("foods").map(item => [item.key, item]));
+  assert.equal(food.get("ApplePieSlice").deprecated, "true");
+  assert.equal(food.get("ApplePie").deprecated, "false");
+});
