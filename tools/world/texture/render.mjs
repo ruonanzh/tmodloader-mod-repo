@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { drawSprites } from "../../../vendor/tmodmanager/sprites.mjs";
-import { encodePng } from "../../../.pi/lib/art-png.ts";
+import { MAX_IMAGE_PIXELS } from "../../../.pi/lib/art-png.ts";
 import { visitModLayer } from "../twld.mjs";
 import { loadSheets } from "./sheets.mjs";
 import { shade } from "./light.mjs";
@@ -164,9 +164,11 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
   const mods = modCells(tiles, twld, rect, types, names);
   const cellAt = (x, y) => Object.assign(tiles.getTile(x, y), mods.get(tiles.index(x, y)));
   const { sheet, missing } = loadSheets(workspace, project, names, types.glow);
-  const zoom = Math.min(16, maxEdge / Math.max(rect.width, rect.height));
-  const w = Math.max(1, Math.round(rect.width * zoom)),
-    h = Math.max(1, Math.round(rect.height * zoom));
+  const zoom = Math.min(16, maxEdge / Math.max(rect.width, rect.height),
+    Math.sqrt(MAX_IMAGE_PIXELS / (rect.width * rect.height)));
+  // Rounding both edges up can exceed the PNG budget.
+  const w = Math.max(1, Math.round(rect.width * zoom));
+  const h = Math.max(1, Math.min(Math.round(rect.height * zoom), Math.floor(MAX_IMAGE_PIXELS / w)));
   const ctx = new Surface(w, h);
   drawSprites(
     ctx,
@@ -184,5 +186,5 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
   );
   drawDisplays(ctx, rect, zoom, wld, twld, names, sheet);
   if (!fullBright) shade(ctx, rect, zoom, tiles, cellAt, types);
-  return { png: encodePng(ctx), missing: [...missing] };
+  return { image: ctx, missing: [...missing] };
 }

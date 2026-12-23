@@ -4,14 +4,13 @@ import { worldPaths } from "../../tools/world/paths.ts";
 import {
   modFile,
   portablePath,
-  publishArtOutput,
 } from "../lib/art-tool-files.ts";
 import { markdownPath } from "../lib/asset-worker.ts";
 import { worldEditorLink } from "../../tools/world/delivery.ts";
-import type { viewWorld } from "../../tools/world/view.ts";
+import type { worldPreview } from "../../tools/world/view.ts";
 import { runWorldProcess } from "../lib/world-process.ts";
 
-type RenderedView = Omit<Awaited<ReturnType<typeof viewWorld>>, "png"> & {
+type RenderedView = Omit<Awaited<ReturnType<typeof worldPreview>>, "png"> & {
   png: string;
   missing?: string[];
 };
@@ -76,7 +75,7 @@ export default function register(pi: ExtensionAPI) {
         args.out === undefined
           ? undefined
           : modFile(workspace, root, args.out, ".png");
-      const { png, ...bounds }: RenderedView = JSON.parse(
+      const { png, output, saved, chat, ...bounds }: RenderedView = JSON.parse(
         await runWorldProcess(ctx.cwd, { action: "view", args }, signal),
       );
       const { x, y, width, height } = bounds;
@@ -84,6 +83,8 @@ export default function register(pi: ExtensionAPI) {
       const lines = [
         `PASS World ${texture ? "texture preview" : "map"} with top-left tile (${x}, ${y}), ${width} x ${height} tiles.`,
       ];
+      if (saved) lines.push(`Saved PNG: ${saved.width} x ${saved.height} pixels.`);
+      lines.push(`Chat preview: ${chat.width} x ${chat.height} pixels.`);
       if (texture) {
         lines.push(args.fullBright
           ? "NOTE: Offline preview at full brightness."
@@ -92,9 +93,6 @@ export default function register(pi: ExtensionAPI) {
           lines.push("NOTE: Some textures are unavailable.\n" + bounds.missing.join("\n"));
       }
       lines.push(worldEditorLink(workspace, manifest));
-      const output =
-        target &&
-        publishArtOutput(workspace, target, Buffer.from(png, "base64"));
       if (target && output) {
         lines.push(`[World PNG](${markdownPath(output)})`);
         lines.push("Include this preview in the finished Mod Page.");

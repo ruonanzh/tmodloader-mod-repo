@@ -233,13 +233,50 @@ test("mod sheets use stored frames and display items use the overlay at the same
   const draw = bright => renderTexture(root,project,wld,twld,{ x:0,y:0,width:8,height:4 },1600,bright);
   const result = draw(true);
   assert.deepEqual(result.missing, []);
-  const { rgba, width } = decodePng(result.png);
+  const { rgba, width } = result.image;
   const pixel = (x,y) => [...rgba.subarray((x+y*width)*4,(x+y*width)*4+4)];
   assert.deepEqual(pixel(8,8),green);
   assert.deepEqual(pixel(24,8),blue);
   assert.deepEqual(pixel(56,24),green);
   assert.deepEqual(pixel(104,30),red);
-  assert.notDeepEqual(draw(false).png,result.png);
+  assert.notDeepEqual(draw(false).image.rgba, result.image.rgba);
   twld.tiles.tileMap[0].name="Missing";
   assert.deepEqual(draw(true).missing, ["Workshop/Missing"]);
+});
+
+test("one call saves native-resolution texture and sends only the downscaled preview", async t => {
+  const { root } = await setup(t);
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  const args = { world, x: 3292, y: 365, mode: "texture", width: 192, height: 88 };
+  const out = "your_mods/test/.preview/castle.png";
+  const view = options => tool.execute("hd", options, undefined, undefined, { cwd: root });
+  const dimensions = png => [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const chat = result => dimensions(Buffer.from(result.content[1].data, "base64"));
+  const result = await view({ ...args, out });
+  assert.deepEqual(dimensions(readFileSync(join(root, out))), [3072, 1408]);
+  assert.deepEqual(chat(result), [1024, 469]);
+  assert.match(result.content[0].text, /Saved PNG: 3072 x 1408 pixels/);
+  assert.match(result.content[0].text, /Chat preview: 1024 x 469 pixels/);
+  assert.equal(result.content.filter(c => c.type === "image").length, 1);
+  assert.equal(result.details.output, out);
+  assert.deepEqual(chat(await view(args)), [1024, 469]);
+  const map = await view({ world, out: "your_mods/test/.preview/map.png" });
+  assert.deepEqual(dimensions(readFileSync(join(root, map.details.output))), [1600, 457]);
+  assert.deepEqual(chat(map), [1024, 292]);
+  assert.deepEqual(chat(await view({ world })), [1024, 292]);
+  assert.equal(readdirSync(join(root, "your_mods/test/.preview")).length, 2);
+});
+
+test("oversized texture exports respect the pixel budget without changing the requested bounds", async t => {
+  const { root } = await setup(t);
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  const out = "your_mods/test/.preview/large.png";
+  const r = await tool.execute("large", { world, mode:"texture", width:360, height:220, fullBright:true, out }, undefined, undefined, {cwd:root});
+  const b = readFileSync(join(root, out));
+  const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+  assert.ok(w * h <= 16777216 && w * h > 16750000);
+  assert.ok(Math.abs(w / h - 360 / 220) < 0.001);
+  assert.deepEqual([r.details.width, r.details.height], [360, 220]);
 });

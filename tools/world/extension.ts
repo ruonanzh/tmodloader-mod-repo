@@ -91,8 +91,8 @@ try {
     await apply(request.args);
   } else {
     assert.equal(request.action, "view");
-    const { viewWorld } = await import("./view.ts");
-    const { png, ...bounds } = await viewWorld(process.cwd(), request.args);
+    const { worldPreview } = await import("./view.ts");
+    const { png, ...bounds } = await worldPreview(process.cwd(), request.args);
     process.stdout.write(
       JSON.stringify({ ...bounds, png: png.toString("base64") }),
     );

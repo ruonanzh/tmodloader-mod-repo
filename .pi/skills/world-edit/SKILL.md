@@ -286,8 +286,10 @@ Adjust the light sources if important areas are too dark.
   "world": "your_mods/star/worlds/<id>/project.world.json",
   "mode": "texture",
   "fullBright": false,
-  "x": 2100,
-  "y": 200,
+  "x": 3292,
+  "y": 365,
+  "width": 192,
+  "height": 88,
   "out": "your_mods/star/.preview/castle_v1.png"
 }
 ```

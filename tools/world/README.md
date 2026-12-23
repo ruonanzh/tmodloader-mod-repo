@@ -116,6 +116,12 @@ Select each confirmed candidate by ID. Each one has its own saves, map cache and
 
 ## View the selected world
 
+`view_world` sends one chat preview with a maximum edge of 1024 pixels.
+With `out`, the saved PNG retains map resolution or uses 16 pixels per tile in
+texture mode. Texture exports scale down proportionally above 16,777,216 pixels.
+The World PNG link points to the saved file. For example, a 192 by 88 tile crop
+produces a 3072 by 1408 texture PNG and a 1024 by 469 chat preview.
+
 In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cache of the working world. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
 The editor shows mod tiles and walls as colors. Inspect a cell for full names.

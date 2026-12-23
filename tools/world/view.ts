@@ -1,4 +1,5 @@
-import { encodePng } from "../../.pi/lib/art-png.ts";
+import { encodePng, type PngImage } from "../../.pi/lib/art-png.ts";
+import { modFile, publishArtOutput } from "../../.pi/lib/art-tool-files.ts";
 import { worldPaths } from "./paths.ts";
 import LAYERS from "../../vendor/tedit-web/dbs/LAYERS.js";
 import { renderRect } from "../../vendor/tedit-web/rendering/worldRenderer.js";
@@ -16,6 +17,7 @@ const mapLayers = {
 };
 
 const maxImageEdge = 1600;
+const chatEdge = 1024;
 
 interface WorldViewArgs {
   world: string;
@@ -32,7 +34,7 @@ function centeredAxis(center: number, size: number, limit: number) {
   return { start: Math.max(0, Math.min(center - Math.floor(length / 2), limit - length)), length };
 }
 
-export async function viewWorld(root: string, args: WorldViewArgs) {
+async function renderWorld(root: string, args: WorldViewArgs, textureEdge: number) {
   const texture = args.mode === "texture";
   const { width = texture ? 100 : 600, height = texture ? 60 : 360 } = args;
   let { x, y } = args;
@@ -69,7 +71,7 @@ export async function viewWorld(root: string, args: WorldViewArgs) {
 
   if (texture) {
     const { renderTexture } = await import("./texture/render.mjs");
-    const image = renderTexture(context.workspace, context.root, wld, twld, rect, maxImageEdge, args.fullBright);
+    const image = renderTexture(context.workspace, context.root, wld, twld, rect, textureEdge, args.fullBright);
     return { ...rect, ...image };
   }
 
@@ -88,6 +90,56 @@ export async function viewWorld(root: string, args: WorldViewArgs) {
     }
     for (let dx = 0; dx < imageWidth; dx++) rgba[dy * imageWidth + dx] = row[columns[dx]];
   }
-  const png = encodePng({ width: imageWidth, height: imageHeight, rgba: Buffer.from(rgba.buffer) });
-  return { ...rect, png };
+  const image = { width: imageWidth, height: imageHeight, rgba: Buffer.from(rgba.buffer) };
+  return { ...rect, image };
+}
+
+// Direct script users retain the original bounded PNG.
+export async function viewWorld(root: string, args: WorldViewArgs) {
+  const { image, ...bounds } = await renderWorld(root, args, maxImageEdge);
+  return { ...bounds, png: encodePng(image) };
+}
+
+// Average groups of source pixels to retain small details in the thumbnail.
+function thumbnail(image: PngImage): PngImage {
+  const { width: w, height: h, rgba: src } = image;
+  const scale = chatEdge / Math.max(w, h);
+  if (scale >= 1) return image;
+  const width = Math.max(1, Math.round(w * scale));
+  const height = Math.max(1, Math.round(h * scale));
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const top = Math.floor(y * h / height), bottom = Math.floor((y + 1) * h / height);
+    for (let x = 0; x < width; x++) {
+      const left = Math.floor(x * w / width), right = Math.floor((x + 1) * w / width);
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let row = top; row < bottom; row++) {
+        for (let i = (row * w + left) * 4; i < (row * w + right) * 4; i += 4) {
+          r += src[i]; g += src[i + 1]; b += src[i + 2]; a += src[i + 3];
+        }
+      }
+      const count = (right - left) * (bottom - top);
+      const offset = (y * width + x) * 4;
+      rgba[offset] = Math.round(r / count);
+      rgba[offset + 1] = Math.round(g / count);
+      rgba[offset + 2] = Math.round(b / count);
+      rgba[offset + 3] = Math.round(a / count);
+    }
+  }
+  return { width, height, rgba };
+}
+
+// Keep full-size bytes in the isolated render process, outside the chat transport.
+export async function worldPreview(root: string, args: WorldViewArgs & { out?: string }) {
+  const { workspace, root: project } = worldPaths(args.world, root);
+  const target = args.out === undefined ? undefined : modFile(workspace, project, args.out, ".png");
+  const { image, ...bounds } = await renderWorld(root, args, target ? Infinity : maxImageEdge);
+  const preview = thumbnail(image);
+  const png = encodePng(preview);
+  const output = target && publishArtOutput(workspace, target, preview === image ? png : encodePng(image));
+  return {
+    ...bounds, png, output,
+    saved: output ? { width: image.width, height: image.height } : undefined,
+    chat: { width: preview.width, height: preview.height },
+  };
 }
