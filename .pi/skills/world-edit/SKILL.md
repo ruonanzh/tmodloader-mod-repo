@@ -62,21 +62,6 @@ Check the appearance of a castle.
 }
 ```
 
-Inspect furniture in a dark room at full brightness.
-
-```json
-{
-  "world": "your_mods/star/worlds/<id>/project.world.json",
-  "mode": "texture",
-  "fullBright": true,
-  "x": 2100,
-  "y": 200,
-  "width": 40,
-  "height": 24,
-  "out": "your_mods/star/.preview/bedroom_v1.png"
-}
-```
-
 Use the previews to review the design and adjust it when needed.
 
 Texture previews use static sprites and approximate lighting.

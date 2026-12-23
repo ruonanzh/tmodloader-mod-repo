@@ -21,7 +21,9 @@ test("world editing provides a directly usable view_world crop example", () => {
   assert.ok(args.some((example) => Object.keys(example).length === 1 &&
     example.world === "your_mods/star/worlds/<id>/project.world.json"));
   assert.ok(args.some(a => a.mode === "texture" && !("x" in a)));
-  assert.ok(args.some(a => a.mode === "texture" && a.fullBright && a.out));
+  const previews = args.filter(a => a.mode === "texture" && a.out);
+  assert.ok(previews.length > 0);
+  assert.ok(previews.every(a => a.fullBright === undefined));
   const crop = args.find((example) => example.x !== undefined);
   assert.deepEqual(crop, {
     world: "your_mods/star/worlds/<id>/project.world.json",
