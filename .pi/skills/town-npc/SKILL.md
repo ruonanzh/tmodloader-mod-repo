@@ -176,3 +176,11 @@ The test checks town NPC defaults, housing head registration, the move-in predic
 Use a disposable world to check housing and arrival before and after the requirement is met.
 Open the shop in game and check the dialogue, prices, purchase result and close and reopen behavior.
 Test with a second client if the resident offers any shared action.
+
+For a merchant who sells arrows only by day, compare both shop inventories.
+
+```csharp
+bool HasArrows(List<Item> items) => items.Any(i => i?.type == ItemID.WoodenArrow);
+if (!HasArrows(day) || HasArrows(night))
+    throw new Exception("Expected arrows only by day.");
+```

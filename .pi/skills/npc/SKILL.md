@@ -149,3 +149,9 @@ The example checks spawned defaults on a test instance, the spawn-weight hook wi
 Use a disposable world to observe natural spawn frequency, movement, animation, combat, drops and despawn.
 For changes to vanilla NPCs, compare the targeted type and an unrelated type.
 For shared effects, check one spawn or drop and its visibility on two clients.
+
+For an enemy with 120 life in Classic mode, change the life check after initialization.
+
+```csharp
+if (npc.lifeMax != 120) throw new Exception("Expected 120 life.");
+```

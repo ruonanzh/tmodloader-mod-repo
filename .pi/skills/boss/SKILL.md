@@ -166,3 +166,12 @@ Use a disposable world to verify summoning, targeting, encounter timing, movemen
 Check loot and progression after a kill and after an aborted fight.
 If the boss adds a progression flag, save and reopen the world.
 Check phase visibility for two clients and for a player who joins during the fight.
+
+For phase two at one third of 900 life, test 301 life first. Then check the transition at 300.
+
+```csharp
+Main.netMode = NetmodeID.Server;
+npc.life = 300;
+galeEye.AI();
+if (npc.ai[0] != 1f) throw new Exception("Expected phase two.");
+```

@@ -113,12 +113,19 @@ The lifecycle and sync behavior above was checked against tModLoader build `2705
 ## Test a world effect
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-Adapt the [world effect test](../../../reference/effect-tests/world.cs) to check the trigger, limits, lifecycle reset, save data and network payload.
+Adapt the [world effect test](../../../reference/effect-tests/world/state.cs) to check the trigger, limits, lifecycle reset, save data and network payload.
 The test calls hooks before a world opens and passes data through an in-memory tag and stream.
 
 In an isolated world, trigger the event and check the desired effect, an unmet condition and the end or reset behavior.
 Save and reopen that world to check the mod's data. Open another world without the milestone to check that its progress starts at the expected default.
 Compare the fresh and reloaded world snapshots. Check custom mod state separately.
-The [headless world runner](../../../tools/headless-test/README.md) verifies its own persistence probe. Add a direct check of the mod's state in the loaded world.
+Adapt the [persistence test](../../../reference/effect-tests/world/persistence.cs) to trigger the requested change and check the mod's state after reload.
 For multiplayer, confirm current clients and a player joining after the transition receive the same state and that the trigger applies once.
 Report which checks used a loaded world or connected clients.
+
+For a milestone that unlocks Hardmode, check the flag after reopening the test world.
+
+```csharp
+if (reloaded && !Main.hardMode)
+    throw new Exception("Hardmode did not persist.");
+```

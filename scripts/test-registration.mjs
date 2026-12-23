@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, delimiter } from "node:path";
+import { basename, join, delimiter } from "node:path";
 
 const bun = (process.env.PATH || "")
   .split(delimiter)
@@ -167,9 +167,11 @@ test("creation separates questions, proposals, implementation and game evidence"
     text,
     /Until confirmation, prohibit paid generation, implementation, writes to `src\/`, and installation/i,
   );
-  assert.match(text, /Run `validate_mod` again\. Repeat the failed probe/i);
+  assert.match(text, /run `validate_mod` again/i);
+  assert.match(text, /repeat the affected tests/i);
   assert.match(text, /save and load paths/i);
-  assert.match(text, /recipe 7[\s\S]*world/);
+  assert.match(text, /reference\/effect-tests\//);
+  assert.doesNotMatch(text, /recipe 7|recipes\.json|run\.ts \S+ world/);
   assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
   assert.match(text, /Test in tModLoader.*Never copy player saves/i);
   assert.doesNotMatch(text, /resource_pack|pack\/pack\.json/);
@@ -247,15 +249,21 @@ test("asset replies distinguish evidence, source paths and preview targets", () 
 
 test("gameplay guides link to dedicated, discoverable effect tests", () => {
   const creator = skill("mod-creator");
+  const scripts = new Set();
   for (const name of [
-    "boss", "npc", "player", "projectile", "tile", "town-npc",
-    "ui", "world", "world-generation",
+    "boss", "npc", "player", "projectile", "tile", "town-npc", "ui",
+    "world", "world-generation", "buff", "item", "localization", "recipe",
   ]) {
     assert.ok(creator.includes(`(../${name}/SKILL.md)`), name);
-    const path = `reference/effect-tests/${name}.cs`;
-    assert.ok(skill(name).includes(`(../../../${path})`), path);
-    const code = readFileSync(path, "utf8");
-    const testName = name.replaceAll("-", "") + "Test";
-    assert.match(code, new RegExp(`class\\s+${testName}\\s*:\\s*IEffectTest\\b`, "i"), path);
+    const links = [...skill(name).matchAll(/\(\.\.\/\.\.\/\.\.\/reference\/effect-tests\/([\w/-]+\.cs)\)/g)];
+    assert.ok(links.length, name);
+    for (const [, file] of links) {
+      scripts.add(file);
+      const code = readFileSync(join("reference/effect-tests", file), "utf8");
+      const testName = basename(file, ".cs").replaceAll("-", "") + "Test";
+      assert.match(code, new RegExp(`class\\s+${testName}\\s*:\\s*I(Effect|World)Test\\b`, "i"), file);
+    }
   }
+  for (const file of readdirSync("reference/effect-tests", { recursive: true }))
+    if (file.endsWith(".cs")) assert.ok(scripts.has(file.replaceAll("\\", "/")), file);
 });

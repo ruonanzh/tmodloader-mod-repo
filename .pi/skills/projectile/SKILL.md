@@ -130,3 +130,9 @@ Use available `Projectile.ai` slots for small values other clients need. Check w
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md). Adapt the [projectile effect test](../../../reference/effect-tests/projectile.cs) to confirm the firing item's projectile type, defaults and AI results. Copy it to the bound project's `.preview/tests/` and use the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
 
 The example calls the projectile AI through the loader. In game, fire the weapon and check motion, terrain collision, hits and removal. For an existing type, compare an affected shot with an unrelated shot. For multiplayer spawns or state changes, confirm two clients see the same result and each shot is created once. Report the loader observations and the in-game checks separately.
+
+For a bolt that can hit three targets, check its initial penetration count.
+
+```csharp
+if (bolt.penetrate != 3) throw new Exception("Expected three hits.");
+```

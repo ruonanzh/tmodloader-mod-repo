@@ -8,7 +8,7 @@ using Terraria.WorldBuilding;
 
 namespace LabEffect;
 
-public sealed class WorldGenerationTest : IEffectTest
+public sealed class GenerationTest : IEffectTest
 {
     public object Run(Mod? target)
     {

@@ -248,7 +248,7 @@ Include each part of the localization key only once.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
 
-Adapt the [tooltip example](../../../tools/headless-test/examples/localization/tooltip.cs) to check resolved names and descriptions when switching languages.
+Adapt the [tooltip example](../../../reference/effect-tests/localization/tooltip.cs) to check resolved names and descriptions when switching languages.
 
 Check that the game resolves the expected names and descriptions in each supported language.
 
@@ -268,3 +268,10 @@ If the game displays a localization key or an unexpected default name, check:
 - The exact key used in C#.
 
 A successful build alone does not verify the displayed translations.
+
+For a renamed item, check the resolved English name after switching to English.
+
+```csharp
+if (item.DisplayName.Value != "Moon Elixir")
+    throw new Exception("Unexpected English item name.");
+```

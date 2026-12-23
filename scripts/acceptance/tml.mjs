@@ -26,10 +26,18 @@ writeFileSync(
   join(root, ".gamer-agent.local.json"),
   JSON.stringify({ tmlDir, tmlAssembly: join(tmlDir, "tModLoader.dll") }),
 );
+const tests = join(mod, ".preview", "tests");
+mkdirSync(tests, { recursive: true });
+for (const file of ["recipe/registration.cs", "world/persistence.cs"]) {
+  cpSync(
+    join(import.meta.dirname, "../../reference/effect-tests", file),
+    join(tests, file.split("/")[1]),
+  );
+}
 const source = join(mod, "src", "EarthToClay", "EarthToClay.cs");
 const original = readFileSync(source, "utf8");
 assert.ok(original.includes(".Register();"));
-for (const stage of ["registered", "missing", "restored", "world"]) {
+for (const stage of ["registered", "missing", "restored"]) {
   writeFileSync(
     source,
     stage === "missing" ? original.replace(".Register();", ";") : original,
@@ -37,13 +45,33 @@ for (const stage of ["registered", "missing", "restored", "world"]) {
   const result = await validate(mod);
   assert.equal(result.ok, true, result.text);
   const target = await verified(mod);
-  const trial = exercise(
+  const dir = join(root, stage);
+  const files =
+    stage === "restored"
+      ? ["registration.cs", "persistence.cs"]
+      : ["registration.cs"];
+  const ok = await exercise(
     target,
-    stage === "world" ? "world" : "recipe",
-    7,
-    join(root, stage),
+    { dir: mod, files, control: stage === "restored" },
+    dir,
   );
-  if (stage === "missing") await assert.rejects(trial, /missing clay recipe/);
-  else await trial;
+  const { tests: results } = JSON.parse(
+    readFileSync(join(dir, "results.json"), "utf8"),
+  );
+  assert.equal(ok, stage !== "missing", JSON.stringify(results));
+  if (!ok) assert.match(results[0].error, /Expected one clay recipe, got 0/);
+  if (stage === "restored") {
+    const file = "persistence.cs";
+    const world = results.filter((t) => t.file === file);
+    assert.deepEqual(
+      world.map((t) => t.phase),
+      ["control", "modified", "reload"],
+    );
+    assert.equal(world[2].result.reloaded, true);
+    const report = JSON.parse(
+      readFileSync(join(dir, file, "worlds.json"), "utf8"),
+    );
+    assert.ok(report.differences.generation && report.differences.reload);
+  }
   console.log("PASS", stage, target.artifactHash);
 }

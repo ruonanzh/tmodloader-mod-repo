@@ -91,3 +91,9 @@ Follow [multiplayer](../multiplayer/SKILL.md). A bonus derived from equipment ca
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md). Adapt the [player effect test](../../../reference/effect-tests/player.cs). Copy it to the bound project's `.preview/tests/` and use the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
 
 The example invokes the equipment and player hooks for two synthetic players. It checks the bonus, the unaffected player, removal and re-equipping. In game, equip and remove the item on a disposable character. Check death and respawn if either changes the effect. When persisting data, reload a disposable character in a fresh process. For synchronized effects, compare two clients and check a player joining after the state changes. Report the callback, save and multiplayer checks that actually ran.
+
+For a charm that adds six defense, compare the same player before and after equipping it.
+
+```csharp
+if (equipped - before != 6) throw new Exception("Expected +6 defense.");
+```

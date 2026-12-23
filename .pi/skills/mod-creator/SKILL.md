@@ -63,6 +63,10 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 
 | Behavior | Guide |
 |---|---|
+| Equipment, weapons and consumables | [Items](../item/SKILL.md) |
+| Status effects | [Buffs and debuffs](../buff/SKILL.md) |
+| Crafting and ingredients | [Recipes](../recipe/SKILL.md) |
+| Names, tooltips and translations | [Localization](../localization/SKILL.md) |
 | Movement, collision and hits of fired objects | [Projectiles](../projectile/SKILL.md) |
 | Character abilities, stat modifiers and per-player behavior implemented with ModPlayer | [Player effects](../player/SKILL.md) |
 | Enemies, spawns and loot | [NPCs](../npc/SKILL.md) |
@@ -129,39 +133,25 @@ to keep single-player and multiplayer behavior compatible.
 
 ## Test before delivery
 
-Test the content you changed.
+Test the content you changed. Use the relevant skill and
+[reference scripts](../../../reference/effect-tests/) as starting points.
+Adapt the setup and expected results to the player's request or write your own test.
 
-- Player presets. Read the saved character and check the requested changes.
-- World presets. Inspect the selected world and check the requested changes.
-- Gameplay code. Follow the tests below.
-
-For mixed projects, use the applicable checks. The headless `world` command creates a new test world. It does not check a bundled world or character.
-
-### Gameplay code
-
-Test in tModLoader. Use disposable test worlds and characters. Never copy player saves from Terraria. Check the changed behavior, an unaffected case and restoration after disabling the mod.
-
-1. After validation, follow the [runner instructions](../../../tools/headless-test/README.md). Keep all probes and test data outside the delivery tree.
-2. Exercise the game action the player would use. Check loading, the changed behavior, and an unaffected case.
-
-   For gameplay effects, adapt the [C# examples](../../../tools/headless-test/README.md#test-gameplay-effects) to the player's request. Add tests for specific conditions and interactions. Keep scripts in `.preview/tests/` inside the bound project.
-
-   ```sh
-   node tools/headless-test/run.ts your_mods/power_ring effect
-   ```
-
-   Use `--control` to compare behavior with and without the mod. The script receives a null target in the control phase.
-
-3. Run the appropriate command from the workspace root. Replace the example path with the bound directory. For dirt to clay, use the approved quantity. For code that changes world generation or world state, use the second command.
+For gameplay code, test in tModLoader with disposable data. Never copy player saves.
+Put C# tests in the project's `.preview/tests/`. After validation, run all tests
+or select one file from the workspace root.
 
 ```sh
-node tools/headless-test/run.ts your_mods/clay_recipe recipe 7
-node tools/headless-test/run.ts your_mods/clay_recipe world
+node tools/headless-test/run.ts your_mods/<project> effect
+node tools/headless-test/run.ts your_mods/<project> effect <test>.cs
 ```
 
-4. For other recipes, write expected records to `.preview/recipes.json` and use `recipes` instead of `recipe 7`. Match the current package hash. Update the expectation after a quantity change. For persistence, verify the specific saved effect in a fresh process. The world probe checks only its own checkpoint.
-5. If the probe fails, read the probe log. Fix the cause of the failure. If the mod changed, run `validate_mod` again. Repeat the failed probe. Check [documented discrepancies](../../../docs/traps.md) when the symptom matches.
-6. Record observed values and log paths. Identify checks that remain pending, including headless gameplay on unsupported platforms and visible input or layout. Recipe registration alone cannot prove ingredient consumption. Separate build, server and client evidence. Update the result page in a writable bound project.
+See the [runner](../../../tools/headless-test/README.md) for control and loaded-world tests.
+For presets, inspect the actual saved character or selected world.
+For mixed projects, check each applicable part.
+
+Fix failures and repeat the affected tests. Run `validate_mod` again if the mod changed.
+Report what you tested and what remains unverified.
 
 Trace each final texture for a new or changed item to the packaged file or the vanilla key in C#.
 Follow [2d-art](../2d-art/SKILL.md) for the matching checks and [how-to-speak](../how-to-speak/SKILL.md) for the final reply.

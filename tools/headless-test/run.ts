@@ -36,58 +36,7 @@ type Target = {
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const sha = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
-type Mode =
-  | "recipe"
-  | "world"
-  | "world-control"
-  | { dir: string; files: string[]; control: boolean };
-
-export function checkRecipe(
-  r: any,
-  {
-    run,
-    name,
-    count,
-  }: { run: string; name: string; count: number | unknown[] },
-) {
-  assert.ok(
-    Array.isArray(count)
-      ? count.length > 0
-      : Number.isSafeInteger(count) && count > 0,
-    "missing recipe assertion",
-  );
-  assert.equal(r.run, run);
-  assert.equal(r.dedicated, true);
-  loaded(r.loaded, "LabObserver", name);
-  if (Array.isArray(count)) {
-    assert.deepEqual(r.hits, name ? count : []);
-    for (const hit of r.hits) assert.equal(hit.owner, name);
-    return;
-  }
-  assert.equal(r.clay, 133);
-  assert.equal(r.dirt, 2);
-  if (!name) {
-    assert.deepEqual(r.hits, []);
-    assert.equal(r.vanillaClay, 0);
-    return;
-  }
-  const hits = r.hits.filter((h: any) => h.product === r.clay);
-  assert.equal(
-    hits.length,
-    1,
-    hits.length ? "duplicate clay recipes" : "missing clay recipe",
-  );
-  assert.deepEqual(hits[0], {
-    owner: name,
-    active: true,
-    product: r.clay,
-    quantity: 1,
-    ingredients: [{ type: r.dirt, count }],
-    tiles: [],
-    conditions: 0,
-    groups: [],
-  });
-}
+type Plan = { dir: string; files: string[]; control: boolean };
 
 export function checkEvent(
   r: any,
@@ -104,9 +53,7 @@ export function checkEvent(
   assert.equal(r.world, "LabWorld");
   assert.equal(r.players, 0);
   assert.ok(r.server === true && r.mode === 2 && r.worldReady === true);
-  for (const key of ["updates", "worldUpdates", "pumps", "time", "checkpoint"])
-    assert.ok(Number.isFinite(r[key]));
-  loaded(r.loaded, "LabTick", name);
+  loaded(r.loaded, "LabEffect", name);
 }
 
 async function freePort() {
@@ -147,7 +94,7 @@ export function listeners(pid: number, port: number) {
     .map((x) => x.slice(1));
 }
 
-async function world(
+async function runScript(
   ctx: ReturnType<typeof prepare>,
   run: string,
   name: string,
@@ -184,6 +131,7 @@ async function world(
   ];
   if (!previous)
     args.push("-autocreate", "1", "-worldname", "LabWorld", "-seed", "4809852");
+  let opened = false;
   try {
     await ctx.run(args, async (p, signal) => {
       let sequence = 0;
@@ -195,6 +143,8 @@ async function world(
         const output = join(save, "result" + sequence + ".json");
         const deadline = Date.now() + (sequence ? 8000 : 140000);
         while (!existsSync(output)) {
+          // Setup tests finish before the server opens a world.
+          if (!sequence && existsSync(join(save, "observed.json"))) return;
           assert.ok(
             p.exitCode === null &&
               p.signalCode === null &&
@@ -208,44 +158,21 @@ async function world(
         return r;
       }
       const first = await command("observe");
-      assert.equal(first.checkpoint, previous ? 1 : 0);
+      if (!first) return;
+      opened = true;
       await wait(650);
       const bound = listeners(p.pid!, port);
       writeFileSync(join(root, "listeners.json"), JSON.stringify(bound));
       assert.deepEqual(bound, ["127.0.0.1:" + port]);
-      const idle = await command("observe");
-      assert.ok(
-        idle.pumps > first.pumps &&
-          idle.updates === first.updates &&
-          !idle.link,
-      );
-      const start = await command("start");
+      await command("start");
       await wait(1250);
-      const live = await command("observe");
-      assert.ok(
-        start.link &&
-          live.link &&
-          live.updates - start.updates >= 10 &&
-          live.worldUpdates - start.worldUpdates >= 10 &&
-          live.time !== start.time,
-      );
-      const stop = await command("stop");
-      await wait(450);
-      const halt = await command("observe");
-      await wait(700);
-      const end = await command("observe");
-      assert.ok(
-        !stop.link &&
-          !end.link &&
-          halt.worldUpdates === end.worldUpdates &&
-          end.pumps > halt.pumps,
-      );
-      const closing = await command("save-exit");
-      assert.equal(closing.checkpoint, first.checkpoint + 1);
+      await command("stop");
+      await command("save-exit");
     });
   } finally {
     writeFileSync(cfg, "upnp=0\n");
   }
+  if (!opened) return;
   assert.equal(readFileSync(join(save, "unloaded.txt"), "utf8"), run);
   assert.ok(existsSync(file) && existsSync(join(worlds, "LabWorld.twld")));
   return worlds;
@@ -264,12 +191,7 @@ function fingerprint(root: string) {
   return hash.digest("hex");
 }
 
-export async function exercise(
-  target: Target,
-  mode: Mode,
-  count: number | unknown[],
-  root: string,
-) {
+export async function exercise(target: Target, effect: Plan, root: string) {
   const player = saveRoot();
   mkdirSync(root, { recursive: true });
   const before = fingerprint(player);
@@ -280,7 +202,7 @@ export async function exercise(
   );
   try {
     // .NET expands Windows 8.3 aliases before reporting the save directory.
-    return await trial(target, mode, count, realpathSync.native(root));
+    return await trial(target, effect, realpathSync.native(root));
   } finally {
     const after = fingerprint(player);
     writeFileSync(
@@ -290,205 +212,131 @@ export async function exercise(
     assert.equal(after, before, "Player data changed during test");
   }
 }
-async function trial(
-  target: Target,
-  mode: Mode,
-  count: number | unknown[],
-  root: string,
-) {
+async function trial(target: Target, effect: Plan, root: string) {
   const { name, artifact, artifactHash, tmlDir, version } = target;
-  assert.ok(name && !["LabObserver", "LabTick", "ModLoader"].includes(name));
+  assert.ok(name && !["labeffect", "modloader"].includes(name.toLowerCase()));
   assert.equal(sha(artifact), artifactHash);
   assert.deepEqual(readTmod(artifact), { name, version });
-  const effect = typeof mode === "object" ? mode : undefined;
-  const probe = effect
-    ? "LabEffect"
-    : mode === "recipe"
-      ? "LabObserver"
-      : "LabTick";
-  assert.notEqual(
-    name.toLowerCase(),
-    probe.toLowerCase(),
-    "Reserved probe name",
-  );
   const build = await buildTml({
     tmlDir,
-    sourceDir: effect
-      ? stageEffects(effect.dir, effect.files, root)
-      : join(import.meta.dirname, probe),
+    sourceDir: stageEffects(effect.dir, effect.files, root),
     root: join(root, "probe"),
   }).catch((error) => {
-    if (!effect) throw error;
     throw Error("Test compilation failed: " + error);
   });
   assert.equal(build.version, version);
-  let previous: string | undefined;
-  const snapshots: Record<string, Snapshot> = {};
-  const runs = effect
-    ? effect.files.flatMap((file) =>
-        (effect.control ? ["control", "modified"] : ["modified"]).map(
-          (phase) => ({ file, phase }),
-        ),
-      )
-    : (mode === "recipe"
-        ? ["control", "recipe"]
-        : mode === "world-control"
-          ? ["control", "fresh", "cold"]
-          : ["fresh", "cold"]
-      ).map((phase) => ({ file: "", phase }));
   const tests = [];
-  for (const { file, phase } of runs) {
-    const run = randomUUID(),
-      ctx = prepare(tmlDir, join(root, file, phase));
-    const current = phase === "control" ? "" : name;
-    Object.assign(ctx.env, {
-      TERRA_PROBE_RUN: run,
-      TERRA_PROBE_ROOT: ctx.save,
-      TERRA_TARGET: current,
-    });
-    if (effect) ctx.env.TERRA_EFFECT_FILE = file;
-    const packages: Record<string, string> = {};
-    for (const path of [build.artifact, ...(current ? [artifact] : [])]) {
-      const dest = join(ctx.mods, readTmod(path).name + ".tmod");
-      copyFileSync(path, dest);
-      const hash = sha(dest);
-      assert.equal(hash, path === artifact ? artifactHash : sha(path));
-      packages[readTmod(dest).name] = hash;
-    }
-    writeFileSync(
-      join(ctx.root, "packages.json"),
-      JSON.stringify({ run, packages }),
-    );
-    writeFileSync(
-      join(ctx.mods, "enabled.json"),
-      JSON.stringify(Object.keys(packages)),
-    );
-    if (mode === "recipe" || effect) {
-      const observe = async () => {
-        await ctx.run(["-modpath", ctx.mods, "-noupnp", "-ip", "127.0.0.1"]);
-        return json(join(ctx.save, "observed.json"));
-      };
-      if (effect) {
-        try {
-          const receipt = await observe();
-          checkEffect(receipt, { run, name: current, file });
-          tests.push({ file, phase, status: "PASS", result: receipt.result });
-        } catch (error) {
-          tests.push({ file, phase, status: "FAIL", error: String(error) });
-          assert.equal(sha(artifact), artifactHash);
-          continue;
-        }
-      } else {
-        const receipt = await observe();
-        assert.equal(receipt.save, ctx.save);
-        assert.equal(receipt.mods, ctx.mods);
-        checkRecipe(receipt, { run, name: current, count });
+  for (const file of effect.files) {
+    let previous: string | undefined;
+    const snapshots: Record<string, Snapshot> = {};
+    const phases = effect.control ? ["control", "modified"] : ["modified"];
+    for (const phase of phases) {
+      const run = randomUUID(),
+        ctx = prepare(tmlDir, join(root, file, phase));
+      const current = phase === "control" ? "" : name;
+      Object.assign(ctx.env, {
+        TERRA_PROBE_RUN: run,
+        TERRA_PROBE_ROOT: ctx.save,
+        TERRA_TARGET: current,
+      });
+      ctx.env.TERRA_EFFECT_FILE = file;
+      ctx.env.TERRA_RELOADED = phase === "reload" ? "1" : "0";
+      const packages: Record<string, string> = {};
+      for (const path of [build.artifact, ...(current ? [artifact] : [])]) {
+        const dest = join(ctx.mods, readTmod(path).name + ".tmod");
+        copyFileSync(path, dest);
+        const hash = sha(dest);
+        assert.equal(hash, path === artifact ? artifactHash : sha(path));
+        packages[readTmod(dest).name] = hash;
       }
-    } else {
-      const worlds = await world(
-        ctx,
-        run,
-        current,
-        phase === "cold" ? previous : undefined,
+      writeFileSync(
+        join(ctx.root, "packages.json"),
+        JSON.stringify({ run, packages }),
       );
-      if (phase === "fresh") previous = worlds;
-      const snapshot = json(join(ctx.save, "world.json"));
-      checkSnapshot(snapshot, run);
-      snapshots[phase] = snapshot;
+      writeFileSync(
+        join(ctx.mods, "enabled.json"),
+        JSON.stringify(Object.keys(packages)),
+      );
+      try {
+        const worlds = await runScript(ctx, run, current, previous);
+        const receipt = json(join(ctx.save, "observed.json"));
+        checkEffect(receipt, { run, name: current, file });
+        if (worlds) {
+          const snapshot = json(join(ctx.save, "world.json"));
+          checkSnapshot(snapshot, run);
+          snapshots[phase] = snapshot;
+          if (phase === "modified") {
+            previous = worlds;
+            phases.push("reload");
+          }
+        }
+        const log = readFileSync(
+          join(ctx.cwd, "tModLoader-Logs", "server.log"),
+          "utf8",
+        );
+        for (const match of [
+          "+" + version + "|",
+          "Saves Are Located At: " + ctx.save,
+          "Workshop Folder Directory: " + ctx.workshop,
+        ])
+          assert.ok(log.includes(match), match);
+        tests.push({ file, phase, status: "PASS", result: receipt.result });
+      } catch (error) {
+        tests.push({ file, phase, status: "FAIL", error: String(error) });
+      }
+      assert.equal(sha(artifact), artifactHash);
     }
-    const log = readFileSync(
-      join(ctx.cwd, "tModLoader-Logs", "server.log"),
-      "utf8",
-    );
-    for (const match of [
-      "+" + version + "|",
-      "Saves Are Located At: " + ctx.save,
-      "Workshop Folder Directory: " + ctx.workshop,
-    ])
-      assert.ok(log.includes(match), match);
-    assert.equal(sha(artifact), artifactHash);
-  }
-  if (mode === "world" || mode === "world-control") {
-    const { control, fresh, cold } = snapshots;
-    const path = join(root, "worlds.json");
-    const report = {
-      target: name,
-      artifactHash,
-      snapshots,
-      differences: {
-        generation: control && compareWorlds(control, fresh),
-        reload: compareWorlds(fresh, cold),
-      },
-    };
-    writeFileSync(path, JSON.stringify(report, null, 2));
-    console.log("World snapshots:", path);
-  }
-  if (effect) {
-    const ok = tests.every((t) => t.status === "PASS");
-    const path = join(root, "results.json");
-    writeFileSync(
-      path,
-      JSON.stringify(
-        { status: ok ? "PASS" : "FAIL", target: name, artifactHash, tests },
-        null,
-        2,
-      ),
-    );
-    for (const test of tests)
-      console.log(
-        test.status,
-        test.file,
-        test.phase,
-        test.error ?? JSON.stringify(test.result),
+    const { control, modified, reload } = snapshots;
+    if (modified && reload) {
+      const path = join(root, file, "worlds.json");
+      const differences = {
+        generation: control && compareWorlds(control, modified),
+        reload: compareWorlds(modified, reload),
+      };
+      writeFileSync(
+        path,
+        JSON.stringify(
+          { target: name, artifactHash, snapshots, differences },
+          null,
+          2,
+        ),
       );
-    console.log("Results:", path);
-    return ok;
+      console.log("World snapshots:", path);
+    }
   }
+  const ok = tests.every((t) => t.status === "PASS");
+  const path = join(root, "results.json");
+  writeFileSync(
+    path,
+    JSON.stringify(
+      { status: ok ? "PASS" : "FAIL", target: name, artifactHash, tests },
+      null,
+      2,
+    ),
+  );
+  for (const test of tests)
+    console.log(
+      test.status,
+      test.file,
+      test.phase,
+      test.error ?? JSON.stringify(test.result),
+    );
+  console.log("Results:", path);
+  return ok;
 }
 
 if (import.meta.main) {
-  const [dir, mode, count] = process.argv.slice(2);
+  const [dir, mode, ...args] = process.argv.slice(2);
   assert.ok(
-    dir &&
-      (mode === "effect" ||
-        mode === "world" ||
-        mode === "recipes" ||
-        (mode === "recipe" &&
-          Number.isSafeInteger(Number(count)) &&
-          Number(count) > 0)),
+    dir && mode === "effect",
+    "Expected <project> effect [file.cs] [--control]",
   );
-  if (mode === "world")
-    assert.ok(
-      process.argv.length === 4 ||
-        (process.argv.length === 5 && count === "--control"),
-      "Expected world [--control]",
-    );
+  const plan = { dir: resolve(dir), ...effectPlan(resolve(dir), args) };
   const { verified } = await import("../../.pi/lib/mod-artifacts.ts");
   const target = await verified(resolve(dir));
   assert.ok(target.ok && target.kind === "tml");
   const root = mkdtempSync(join(tmpdir(), "tml-"));
   console.log(root);
-  const custom = mode === "recipes";
-  const expected = custom
-    ? json(join(resolve(dir), ".preview", "recipes.json"))
-    : Number(count);
-  if (custom)
-    assert.ok(
-      Array.isArray(expected) && expected.length > 0,
-      "Provide a nonempty recipe list",
-    );
-  const plan =
-    mode === "effect"
-      ? {
-          dir: resolve(dir),
-          ...effectPlan(resolve(dir), process.argv.slice(4)),
-        }
-      : mode === "world" && count === "--control"
-        ? "world-control"
-        : custom
-          ? "recipe"
-          : mode;
-  const ok = await exercise(target as Target, plan, expected, root);
-  if (ok === false) process.exitCode = 1;
+  if (!(await exercise(target as Target, plan, root))) process.exitCode = 1;
   else console.log("PASS", mode);
 }

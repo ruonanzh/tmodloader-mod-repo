@@ -11,13 +11,9 @@ namespace LabTick {
     using Terraria;
     using Terraria.ModLoader;
     using TmlKit.Bridge;
-    public sealed class LabTick: Mod {}
     public sealed class LabTickSystem : ModSystem {
-        public static int Updates, WorldUpdates, PumpCount, Sequence;
+        static int Sequence;
         public static bool Ready;
-        static int Checkpoint;
-        public override void SaveWorldData(Terraria.ModLoader.IO.TagCompound tag) => tag["checkpoint"]=Checkpoint;
-        public override void LoadWorldData(Terraria.ModLoader.IO.TagCompound tag) => Checkpoint=tag.GetInt("checkpoint");
         public override void OnWorldUnload() {
             if(Ready && !string.IsNullOrEmpty(root))File.WriteAllText(Path.Combine(root,"unloaded.txt"),id);
         }
@@ -33,10 +29,7 @@ namespace LabTick {
         }
         public override void Unload() { Main.OnTickForThirdPartySoftwareOnly -= Pump; }
         public override void PostWorldLoad() { Ready=true; }
-        public override void PostUpdateWorld(){WorldUpdates++;}
-        public override void PostUpdateEverything(){Updates++;}
         static void Pump() {
-            PumpCount++;
             if(HeadlessLink.Installed) HeadlessLink.KeepAlive();
             if(Main.gameMenu || !Ready) return;
             string request=Path.Combine(root,"cmd"+Sequence+".txt");
@@ -48,10 +41,12 @@ namespace LabTick {
                 if(Main.player.Any(p=>p!=null && p.active)) throw new Exception("player active");
                 if(!HeadlessLink.TryInstall())throw new Exception(HeadlessLink.LastError);
             }
-            else if (cmd=="stop") HeadlessLink.Uninstall();
-            else if (cmd=="save-exit") Checkpoint++;
-            else if (cmd!="observe")throw new Exception("bad command");
-            var state=new {run=id,sequence=Sequence,command=cmd,checkpoint=Checkpoint,pumps=PumpCount,updates=Updates,worldUpdates=WorldUpdates,world=Main.worldName,
+            else if (cmd=="stop") {
+                HeadlessLink.Uninstall();
+                LabEffect.EffectSystem.RunWorld.Invoke();
+            }
+            else if (cmd!="observe" && cmd!="save-exit")throw new Exception("bad command");
+            var state=new {run=id,sequence=Sequence,command=cmd,world=Main.worldName,
                 file=Main.ActiveWorldFileData.Path,link=HeadlessLink.Installed,players=Main.player.Count(p=>p!=null && p.active),
                 time=Main.time,server=Main.dedServ,mode=Main.netMode,worldReady=Ready,loaded=Terraria.ModLoader.ModLoader.Mods.Select(m=>m.Name).ToArray()};
             string result=JsonSerializer.Serialize(state);

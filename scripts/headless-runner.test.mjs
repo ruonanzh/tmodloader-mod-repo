@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
-import { checkRecipe, checkEvent, listeners } from "../tools/headless-test/run.ts";
+import { checkEvent, listeners } from "../tools/headless-test/run.ts";
 import { managed, prepare } from "../.pi/lib/tml-build.ts";
 
 test("world probe reports the exact numeric loopback listener", async (t) => {
@@ -17,47 +17,6 @@ test("world probe reports the exact numeric loopback listener", async (t) => {
   assert.deepEqual(listeners(process.pid, port), ["127.0.0.1:" + port]);
 });
 
-const expected = { run: "fresh", name: "LabClay", count: 7 };
-const hit = {
-  owner: "LabClay",
-  active: true,
-  product: 133,
-  quantity: 1,
-  ingredients: [{ type: 2, count: 7 }],
-  tiles: [],
-  conditions: 0,
-  groups: [],
-};
-const receipt = {
-  run: "fresh",
-  loaded: ["LabClay", "LabObserver", "ModLoader"],
-  dedicated: true,
-  hits: [hit],
-  clay: 133,
-  dirt: 2,
-};
-test("recipe requires a fresh receipt and exactly one matching recipe", () => {
-  checkRecipe(receipt, expected);
-  for (const bad of [
-    { run: "old" },
-    { hits: [] },
-    { hits: [hit, hit] },
-    { loaded: [] },
-    { hits: [{ ...hit, conditions: 1 }] },
-  ])
-    assert.throws(() => checkRecipe({ ...receipt, ...bad }, expected));
-  for (const count of [undefined, 0, 8])
-    assert.throws(() => checkRecipe(receipt, { ...expected, count }));
-});
-test("a custom recipe requires a nonempty exact list of observed records", () => {
-  const other = { ...hit, product: 50, quantity: 2 };
-  const assertion = { run: receipt.run, name: hit.owner, count: [other] };
-  checkRecipe({ ...receipt, hits: [other] }, assertion);
-  assert.throws(() => checkRecipe(receipt, assertion));
-  assert.throws(() =>
-    checkRecipe({ ...receipt, hits: [] }, { ...assertion, count: [] }),
-  );
-});
 test("stale world event cannot acknowledge a command", () => {
   assert.throws(() =>
     checkEvent({ run: "old" }, "fresh", 0, "observe", "world", "LabClay"),

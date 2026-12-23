@@ -57,3 +57,17 @@ test("effect rejects missing, stale, failed and wrong-target observations", () =
     { ...expected, name: "" },
   );
 });
+
+test("one effect bundle supports both setup and loaded-world scripts", async (t) => {
+  const { stageEffects } = await import("../tools/headless-test/effect.ts");
+  const { existsSync, copyFileSync } = await import("node:fs");
+  const root = mkdtempSync(join(tmpdir(), "effect-bundle-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, ".preview", "tests");
+  mkdirSync(dir, { recursive: true });
+  for (const script of ["recipe/registration.cs", "world/persistence.cs"])
+    copyFileSync(join("reference/effect-tests", script), join(dir, script.split("/")[1]));
+  const source = stageEffects(root, effectPlan(root, []).files, root);
+  for (const file of ["Test_registration.cs", "Test_persistence.cs", "Ticks.cs", "WorldSnapshot.cs"])
+    assert.ok(existsSync(join(source, file)), file);
+});

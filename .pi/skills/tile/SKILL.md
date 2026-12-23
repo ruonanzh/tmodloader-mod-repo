@@ -113,3 +113,10 @@ Use an isolated world to test valid and invalid anchors, adjacent placements, in
 Save and reopen the world if the tile stores data or uses alternate styles.
 For shared interaction, check that the action occurs once and that connected clients see the same result.
 Report which checks used a loaded world or a client.
+
+For a three-by-two workbench, check the registered footprint.
+
+```csharp
+if (placement == null || placement.Width != 3 || placement.Height != 2)
+    throw new Exception("Expected a 3 by 2 workbench.");
+```

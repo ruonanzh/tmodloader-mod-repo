@@ -8,7 +8,7 @@ using Terraria.ModLoader.IO;
 
 namespace LabEffect;
 
-public sealed class WorldTest : IEffectTest
+public sealed class StateTest : IEffectTest
 {
     private const string ProgressKey = "DemonEyesDefeated";
 

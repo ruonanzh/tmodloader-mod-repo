@@ -206,9 +206,9 @@ CreateRecipe()
 
 ## Test a recipe
 
-Run `validate_mod` and follow the [server tests](../../../tools/headless-test/README.md) for recipe registration.
+After `validate_mod`, adapt the [registration test](../../../reference/effect-tests/recipe/registration.cs) to the requested recipe.
 
-For actual crafting, adapt the [crafting example](../../../tools/headless-test/examples/recipe/craft.cs) to the requested ingredients, conditions and output.
+For actual crafting, adapt the [crafting example](../../../reference/effect-tests/recipe/craft.cs) to the requested ingredients, conditions and output.
 
 For a new recipe, check the output, ingredients, quantities, crafting stations and conditions.
 
@@ -218,3 +218,19 @@ When testing actual crafting, check that the player receives the expected output
 Try again with one ingredient missing or outside the required crafting station's range.
 
 Report recipe registration and actual crafting separately.
+
+For a cost of eight Fallen Stars, change the checks in `TryCraft`.
+
+```csharp
+const int cost = 8;
+bool expected = atStation && count >= cost;
+// After crafting, check the remaining stars.
+if (left != count - (expected ? cost : 0))
+    throw new Exception("Unexpected material consumption.");
+```
+
+Test both sides of the boundary and the missing station.
+
+```csharp
+return new[] { TryCraft(7, true), TryCraft(8, true), TryCraft(8, false) };
+```

@@ -36,6 +36,11 @@ export function effectPlan(dir: string, args: string[]) {
 export function stageEffects(dir: string, files: string[], root: string) {
   const source = join(root, "LabEffect");
   cpSync(join(import.meta.dirname, "LabEffect"), source, { recursive: true });
+  for (const file of ["Ticks.cs", "HeadlessLink.cs", "WorldSnapshot.cs"])
+    copyFileSync(
+      join(import.meta.dirname, "LabTick", file),
+      join(source, file),
+    );
   for (const file of files)
     copyFileSync(
       join(dir, ".preview", "tests", file),

@@ -503,7 +503,7 @@ Use the player's requested name and description.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
 
-Adapt the [accessory](../../../tools/headless-test/examples/item/accessory.cs), [consumable](../../../tools/headless-test/examples/item/consumable.cs) or [weapon](../../../tools/headless-test/examples/item/weapon.cs) example to the requested effect.
+Adapt the [accessory](../../../reference/effect-tests/item/accessory.cs), [consumable](../../../reference/effect-tests/item/consumable.cs) or [weapon](../../../reference/effect-tests/item/weapon.cs) example to the requested effect.
 
 Check the behavior the player requested.
 
@@ -513,3 +513,13 @@ For weapons, check damage, attack behavior and resource consumption.
 For placeable items, check placement, interaction and removal.
 
 Report the checks completed and any behavior that still requires an in-game test.
+
+For a sword with 45 base damage that sets enemies on fire for five seconds, change the weapon checks.
+
+```csharp
+if (sword.damage != 45) throw new Exception("Expected 45 base damage.");
+ItemLoader.OnHitNPC(sword, new Player(), npc, default, 10);
+int index = npc.FindBuffIndex(BuffID.OnFire);
+if (index < 0 || npc.buffTime[index] != 300)
+    throw new Exception("Expected five seconds of fire.");
+```
