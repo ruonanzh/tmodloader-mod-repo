@@ -2,6 +2,11 @@
 
 Run `validate_mod` first. Use the same tModLoader installation and run the commands from the workspace root with Node.js from Pi Desktop. Run only trusted code. The runner uses disposable directories, but mod code can still access local files.
 
+Each example uses the [muted game settings](../../reference/effect-tests/config.json).
+The runner copies them into each disposable save directory before launch.
+For a hidden client, merge these settings into the test copy of `config.json`.
+Keep the current game release number and verify all three volumes in the game.
+
 ## Test gameplay effects
 
 Copy a [reference script](../../reference/effect-tests/) to `your_mods/<project>/.preview/tests/` or write your own. Adapt the setup, internal names and expected results to the request. Keep test code out of `src/`. If only the test changed, run it again without rebuilding the target.

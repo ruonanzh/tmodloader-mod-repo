@@ -59,6 +59,11 @@ for (const stage of ["registered", "missing", "restored"]) {
     readFileSync(join(dir, "results.json"), "utf8"),
   );
   assert.equal(ok, stage !== "missing", JSON.stringify(results));
+  for (const { file, phase } of results) {
+    const config = JSON.parse(readFileSync(join(dir, file, phase, "save/config.json"), "utf8"));
+    for (const key of ["VolumeMusic", "VolumeSound", "VolumeAmbient"])
+      assert.equal(config[key], 0, key);
+  }
   if (!ok) assert.match(results[0].error, /Expected one clay recipe, got 0/);
   if (stage === "restored") {
     const file = "persistence.cs";

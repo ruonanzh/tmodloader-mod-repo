@@ -71,3 +71,11 @@ test("one effect bundle supports both setup and loaded-world scripts", async (t)
   for (const file of ["Test_registration.cs", "Test_persistence.cs", "Ticks.cs", "WorldSnapshot.cs"])
     assert.ok(existsSync(join(source, file)), file);
 });
+
+test("the shared headless example mutes all three game volume channels", async () => {
+  const { readFileSync } = await import("node:fs");
+  const settings = JSON.parse(readFileSync("reference/effect-tests/config.json", "utf8"));
+  assert.ok(settings.LastLaunchedVersion >= 219);
+  for (const channel of ["VolumeMusic", "VolumeSound", "VolumeAmbient"])
+    assert.equal(settings[channel], 0, channel);
+});

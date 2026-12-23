@@ -233,6 +233,10 @@ async function trial(target: Target, effect: Plan, root: string) {
     for (const phase of phases) {
       const run = randomUUID(),
         ctx = prepare(tmlDir, join(root, file, phase));
+      copyFileSync(
+        join(import.meta.dirname, "../../reference/effect-tests/config.json"),
+        join(ctx.save, "config.json"),
+      );
       const current = phase === "control" ? "" : name;
       Object.assign(ctx.env, {
         TERRA_PROBE_RUN: run,
