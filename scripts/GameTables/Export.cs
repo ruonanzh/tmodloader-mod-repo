@@ -20,11 +20,22 @@ public sealed class Export : ModSystem
         if (!Main.dedServ || string.IsNullOrEmpty(root)) return;
         try
         {
+            var target = Environment.GetEnvironmentVariable("TERRA_TABLE_MOD");
+            var expected = new[] { "GameTables", "ModLoader", target }.Where(n => !string.IsNullOrEmpty(n)).OrderBy(n => n);
             var loaded = Terraria.ModLoader.ModLoader.Mods.Select(m => m.Name).OrderBy(n => n).ToArray();
-            if (!loaded.SequenceEqual(new[] { "GameTables", "ModLoader" }) ||
+            if (!loaded.SequenceEqual(expected) ||
                 Path.GetFullPath(Terraria.Program.SavePath) != root ||
                 Path.GetFullPath(Terraria.ModLoader.ModLoader.ModPath) != Path.Combine(root, "Mods"))
-                throw new InvalidOperationException("Expected an isolated game with only GameTables.");
+                throw new InvalidOperationException("Unexpected table export environment.");
+
+            if (!string.IsNullOrEmpty(target))
+            {
+                var mod = Terraria.ModLoader.ModLoader.Mods.Single(m => m.Name == target);
+                var objects = TileObjects.Export(mod);
+                File.WriteAllText(Path.Combine(root, "tables.json"), JsonSerializer.Serialize(new { tileObjects = objects }));
+                Environment.Exit(0);
+                return;
+            }
 
             // Capture values before changing the language. LocalizedText objects change in place.
             object Names(string culture)

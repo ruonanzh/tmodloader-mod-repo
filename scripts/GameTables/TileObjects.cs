@@ -4,6 +4,7 @@ using System.Linq;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.ModLoader;
 using Terraria.ObjectData;
 
 namespace GameTables;
@@ -19,25 +20,47 @@ internal static class TileObjects
             if (TileObjectData.GetTileData(id, 0) == null) continue;
             // Door items place the closed tile. Opening it preserves the material.
             var source = id == TileID.OpenDoor ? TileID.ClosedDoor : id;
-            var variants = new List<object>();
-            foreach (int style in styles[source].Append(0).Distinct().OrderBy(s => s))
-            {
-                var primary = TileObjectData.GetTileData(id, style);
-                for (int alternate = 0; ; alternate++)
-                {
-                    var data = TileObjectData.GetTileData(id, style, alternate);
-                    // GetTileData falls back to the primary object after the last alternate.
-                    if (alternate > 0 && data == primary) break;
-                    var offsets = data.SpecificRandomStyles?.Select(s => s - style)
-                        ?? Enumerable.Range(0, Math.Max(1, data.RandomStyleRange));
-                    foreach (int random in offsets)
-                        variants.Add(Describe(id, data, style, alternate, random));
-                }
-            }
             result.Add("Terraria/" + TileID.Search.GetName(id),
-                new { id, frameImportant = Main.tileFrameImportant[id], styles = variants });
+                new { id, frameImportant = Main.tileFrameImportant[id], styles = Variants(id, styles[source]) });
         }
         return result;
+    }
+
+    public static Dictionary<string, object> Export(Mod mod)
+    {
+        var items = mod.GetContent<ModItem>().ToLookup(i => i.Item.createTile);
+        var result = new Dictionary<string, object>();
+        foreach (var tile in mod.GetContent<ModTile>())
+        {
+            int id = tile.Type;
+            var placements = items[id].Select(i => new { name = i.FullName, style = i.Item.placeStyle }).ToArray();
+            result.Add(tile.FullName, new {
+                id, frameImportant = Main.tileFrameImportant[id], items = placements,
+                styles = Variants(id, placements.Select(i => i.style))
+            });
+        }
+        return result;
+    }
+
+    private static List<object> Variants(int id, IEnumerable<int> styles)
+    {
+        var variants = new List<object>();
+        foreach (int style in styles.Where(s => s >= 0).Append(0).Distinct().OrderBy(s => s))
+        {
+            var primary = TileObjectData.GetTileData(id, style);
+            if (primary == null) continue;
+            for (int alternate = 0; ; alternate++)
+            {
+                var data = TileObjectData.GetTileData(id, style, alternate);
+                // GetTileData falls back to the primary object after the last alternate.
+                if (alternate > 0 && data == primary) break;
+                var offsets = data.SpecificRandomStyles?.Select(s => s - style)
+                    ?? Enumerable.Range(0, Math.Max(1, data.RandomStyleRange));
+                foreach (int random in offsets)
+                    variants.Add(Describe(id, data, style, alternate, random));
+            }
+        }
+        return variants;
     }
 
     private static object Anchor(AnchorData a) => a.tileCount == 0 ? null :

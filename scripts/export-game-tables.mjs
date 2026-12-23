@@ -1,9 +1,8 @@
 import { terrainNames } from "./terrain-names.mjs";
-import { buildTml, prepare } from "../.pi/lib/tml-build.ts";
+import { collect, renderObjects } from "../tools/world/export-objects.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   rmSync,
@@ -14,23 +13,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-export async function collect(tmlDir, root) {
-  const src = join(import.meta.dirname, "GameTables");
-  const probe = await buildTml({
-    tmlDir,
-    sourceDir: src,
-    root: join(root, "build"),
-  });
-  const ctx = prepare(tmlDir, join(root, "read"));
-  copyFileSync(probe.artifact, join(ctx.mods, "GameTables.tmod"));
-  writeFileSync(join(ctx.mods, "enabled.json"), '["GameTables"]');
-  ctx.env.TERRA_TABLE_ROOT = ctx.save;
-  await ctx.run(["-modpath", ctx.mods, "-ip", "127.0.0.1", "-noupnp"]);
-  return {
-    ...JSON.parse(readFileSync(join(ctx.save, "tables.json"), "utf8")),
-    loader: probe.version,
-  };
-}
+
+export { collect };
 
 const destination = resolve(import.meta.dirname, "../docs/game-data");
 const digest = (content) => createHash("sha256").update(content).digest("hex");
@@ -143,23 +127,9 @@ export function renderTables(data) {
     files.set(name + ".tsv", text);
     manifest.tables[name] = { rows: rows.length, sha256: digest(text) };
   }
-  const entries = Object.entries(data.tileObjects);
-  const blocks = entries.map(([key, { styles, ...fields }]) => {
-    const lines = Object.entries(fields).map(
-      ([name, value]) => `    ${JSON.stringify(name)}: ${JSON.stringify(value)},`,
-    );
-    return [
-      `  ${JSON.stringify(key)}: {`,
-      ...lines,
-      '    "styles": [',
-      styles.map(style => "      " + JSON.stringify(style)).join(",\n"),
-      "    ]",
-      "  }",
-    ].join("\n");
-  });
-  const objects = "{\n" + blocks.join(",\n") + "\n}\n";
+  const objects = renderObjects(data.tileObjects);
   files.set("tile-objects.json", objects);
-  manifest.tables["tile-objects"] = { rows: entries.length, sha256: digest(objects) };
+  manifest.tables["tile-objects"] = { rows: Object.keys(data.tileObjects).length, sha256: digest(objects) };
   files.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   return files;
 }

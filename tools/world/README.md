@@ -143,6 +143,38 @@ For a chest question, load the save with `loadWorld` and filter `world.chests` b
 
 Inspection leaves both save pairs intact. Use a matching runtime capture to verify modded details stored in `.twld`, or report them as unverified.
 
+## Export furniture from the current mod
+
+After `validate_mod`, run this command only if you need the project's placement data.
+
+```sh
+node tools/world/export-objects.ts your_mods/studio
+```
+
+The command loads the validated package in an isolated tModLoader server.
+It replaces `your_mods/studio/.preview/tile-objects.json` with the mod's own
+tiles. Repeat after rebuilding. Use the full name across builds because numeric
+IDs can change.
+
+The `styles` array uses the [vanilla layout](../../docs/game-data/INDEX.md#reading-furniture-placement-data).
+It includes style zero and styles from the mod's placing items. A block without
+TileObjectData has an empty array. Each entry also lists the mod's placing
+items and their styles in `items`.
+
+```js
+import { readFileSync } from "node:fs";
+const read = path => JSON.parse(readFileSync(path, "utf8"));
+const objects = {
+  ...read("docs/game-data/tile-objects.json"),
+  ...read("your_mods/studio/.preview/tile-objects.json")
+};
+const seat = objects["Studio/Seat"];
+const item = seat.items.find(i => i.name === "Studio/SeatItem");
+const right = seat.styles.find(s => s.style === item.style && s.direction === "PlaceRight");
+```
+
+This export reads registration data. It does not place tiles or change a world.
+
 ## Edit a selected world
 
 ### Edit and save in the map editor

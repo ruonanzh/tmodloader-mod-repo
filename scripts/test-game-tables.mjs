@@ -175,3 +175,21 @@ test("each tile placement variant occupies one complete JSON line", () => {
   for (const [i, line] of lines.entries())
     assert.deepEqual(JSON.parse(line.trim().replace(/,$/, "")), styles[i]);
 });
+
+test("mod objects use the vanilla layout and retain placing item keys", async () => {
+  const { renderObjects } = await import("../tools/world/export-objects.ts");
+  const vanilla = JSON.parse(read("tile-objects.json"));
+  const mod = {
+    "Studio/Brick": { id: 699, frameImportant: false, items: [], styles: [] },
+    "Studio/Seat": {
+      ...vanilla["Terraria/Chairs"],
+      id: 700,
+      items: [{ name: "Studio/SeatItem", style: 2 }],
+    },
+  };
+  const text = renderObjects(mod);
+  assert.deepEqual(JSON.parse(text), mod);
+  assert.equal(text.split("\n").filter(s => s.trimStart().startsWith('{"style":')).length,
+    mod["Studio/Seat"].styles.length);
+  assert.deepEqual(JSON.parse(renderObjects({})), {});
+});
