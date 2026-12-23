@@ -116,8 +116,86 @@ Adapt these examples to the player's request.
 - [Vanilla furniture](../../../tools/world/examples/place-furniture.mjs)
 - [Mod furniture](../../../tools/world/examples/place-mod-furniture.mjs)
 
-Chests, signs and tile entities can require additional records.
-Keep those records consistent with the placed tiles.
+### Furniture records
+
+Check the optional `record` field in `tile-objects.json`.
+It identifies additional world data for vanilla furniture.
+
+Use the furniture's top-left coordinates for its record.
+Update or remove the associated records when moving or
+replacing furniture.
+
+Adapt the following examples to the player's request.
+They assume the furniture tiles are already in place.
+
+**Chest**
+
+Chests and dressers use 40 inventory slots.
+Use `null` for empty slots.
+
+For example, put 50 torches in a chest.
+
+```js
+const items = Array(40).fill(null);
+items[0] = { id: 8, stack: 50, prefix: 0 };
+
+world.wld.chests.chests.push({
+  position: { x, y },
+  name: "Starter supplies",
+  items
+});
+```
+
+**Sign**
+
+Use the player's language for sign text.
+
+```js
+world.wld.signs.signs.push({
+  position: { x, y },
+  text: "Welcome to Ember Castle"
+});
+```
+
+**TileEntity**
+
+Use `record.type` for the entity type.
+Give each instance a distinct ID.
+
+For example, display an Iron Broadsword on a weapon rack.
+
+```js
+const entities = world.wld.tileEntities.entities;
+let nextId = entities.reduce(
+  (next, e) => Math.max(next, e.id + 1), 0
+);
+
+entities.push({
+  type: objects["Terraria/WeaponsRack2"].record.type,
+  id: nextId++,
+  position: { x, y },
+  item: { id: 4, stack: 1, prefix: 0 }
+});
+```
+
+Display Pumpkin Pie on a food platter.
+
+```js
+entities.push({
+  type: objects["Terraria/FoodPlatter"].record.type,
+  id: nextId++,
+  position: { x, y },
+  item: { id: 1787, stack: 1, prefix: 0 }
+});
+```
+
+Choose display items with `deprecated=false` from
+[items.tsv](../../../docs/game-data/items.tsv) or
+[foods.tsv](../../../docs/game-data/foods.tsv).
+
+Mod items and custom entities can require additional
+data in `.twld`. See [tiles](../tile/SKILL.md) for
+custom furniture behavior.
 
 ## Save and verify
 
