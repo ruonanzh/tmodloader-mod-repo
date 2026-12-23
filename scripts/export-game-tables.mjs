@@ -144,8 +144,20 @@ export function renderTables(data) {
     manifest.tables[name] = { rows: rows.length, sha256: digest(text) };
   }
   const entries = Object.entries(data.tileObjects);
-  const objects = "{\n" + entries.map(([key, value]) =>
-    `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n") + "\n}\n";
+  const blocks = entries.map(([key, { styles, ...fields }]) => {
+    const lines = Object.entries(fields).map(
+      ([name, value]) => `    ${JSON.stringify(name)}: ${JSON.stringify(value)},`,
+    );
+    return [
+      `  ${JSON.stringify(key)}: {`,
+      ...lines,
+      '    "styles": [',
+      styles.map(style => "      " + JSON.stringify(style)).join(",\n"),
+      "    ]",
+      "  }",
+    ].join("\n");
+  });
+  const objects = "{\n" + blocks.join(",\n") + "\n}\n";
   files.set("tile-objects.json", objects);
   manifest.tables["tile-objects"] = { rows: entries.length, sha256: digest(objects) };
   files.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");

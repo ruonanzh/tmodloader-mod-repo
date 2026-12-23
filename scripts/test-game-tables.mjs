@@ -166,3 +166,12 @@ test("open doors use the native hinge axis across the style wrap", () => {
     assert.deepEqual(variant.frames[0][0], [x, y]);
   }
 });
+
+test("each tile placement variant occupies one complete JSON line", () => {
+  const text = read("tile-objects.json");
+  const styles = Object.values(JSON.parse(text)).flatMap(tile => tile.styles);
+  const lines = text.split("\n").filter(line => line.includes('"style":'));
+  assert.equal(lines.length, styles.length);
+  for (const [i, line] of lines.entries())
+    assert.deepEqual(JSON.parse(line.trim().replace(/,$/, "")), styles[i]);
+});
