@@ -268,3 +268,16 @@ test("an existing unframed mapping accepts frames after rebuilding the tile", as
   await api.save(next);
   assert.deepEqual(await readFile(stored), before);
 });
+
+test("furniture warnings reach the script and do not prevent publication", async t => {
+  const { directory, manifest } = await setup(t);
+  const world = await api.open(manifest, { tmlDir: directory });
+  const warnings = ["Missing weapon rack tile entity at (20, 40)", "Missing dresser chest at (31, 28)"];
+  validate = () => ({ verification: { width, height, warnings }, timings: {} });
+  const log = t.mock.method(console, "warn", () => {});
+  world.twld.name = "Saved";
+  const saved = await api.save(world);
+  assert.deepEqual(saved.verification.warnings, warnings);
+  assert.deepEqual(log.mock.calls.map(c => c.arguments[0]), warnings.map(w => "WARN: " + w));
+  assert.equal((await api.open(manifest)).twld.name, "Saved");
+});

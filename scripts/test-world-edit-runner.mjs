@@ -189,3 +189,15 @@ test("rejects a missing sidecar, unsafe staging directory, and mismatched target
   await assert.rejects(validateWorldPair(options), /world\.twld/);
   assert.deepEqual(await readdir(options.stage), []);
 });
+
+test("the active loader decides whether a target built for another version loads", async t => {
+  const options = await setup(t);
+  const bytes = await readFile(options.target.artifact);
+  bytes.write("0.9.0", 5);
+  await writeFile(options.target.artifact, bytes);
+  options.target.version = "0.9.0";
+  options.target.artifactHash = createHash("sha256").update(bytes).digest("hex");
+  const { verification } = await validateWorldPair(options);
+  assert.equal(verification.tmlVersion, "1.0.0");
+  assert.equal(verification.targetVersion, "2.3.0");
+});

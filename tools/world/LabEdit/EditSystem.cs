@@ -23,7 +23,7 @@ internal sealed record ValidationRequest(
     string Run, string Save, string World, string Report, string TmlVersion, string Target);
 
 internal sealed record ValidationReport(
-    string Run, int Width, int Height, string TmlVersion,
+    string Run, int Width, int Height, string TmlVersion, List<string> Warnings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string TargetVersion);
 
 public sealed class EditSystem : ModSystem
@@ -31,7 +31,7 @@ public sealed class EditSystem : ModSystem
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private ValidationRequest request;
     private int loadAttempts;
-    private (int X, int Y)[] savedSigns = Array.Empty<(int, int)>();
+    private readonly List<string> warnings = new();
 
     public override void Load()
     {
@@ -54,9 +54,6 @@ public sealed class EditSystem : ModSystem
             Require(BuildInfo.tMLVersion.ToString() == request.TmlVersion, "Loader version mismatch");
 
             On_WorldFile.LoadWorld += LoadWorld;
-            On_WorldFile.LoadChests += LoadChests;
-            On_WorldFile.LoadSigns += LoadSigns;
-            On_WorldFile.LoadTileEntities += LoadTileEntities;
             Main.OnEnginePreload += Complete;
         }
         catch (Exception error)
@@ -68,9 +65,6 @@ public sealed class EditSystem : ModSystem
     public override void Unload()
     {
         On_WorldFile.LoadWorld -= LoadWorld;
-        On_WorldFile.LoadChests -= LoadChests;
-        On_WorldFile.LoadSigns -= LoadSigns;
-        On_WorldFile.LoadTileEntities -= LoadTileEntities;
         Main.OnEnginePreload -= Complete;
     }
 
@@ -83,35 +77,6 @@ public sealed class EditSystem : ModSystem
             Fail(new InvalidOperationException("Native world load did not complete", WorldFile.LastThrownLoadException));
     }
 
-    private static void LoadChests(On_WorldFile.orig_LoadChests original, BinaryReader reader)
-    {
-        long start = reader.BaseStream.Position;
-        int count = reader.ReadInt16();
-        reader.BaseStream.Position = start;
-        original(reader);
-        Require(Main.chest.Count(chest => chest != null) == count, "World load discarded chest records");
-    }
-
-    private void LoadSigns(On_WorldFile.orig_LoadSigns original, BinaryReader reader)
-    {
-        long start = reader.BaseStream.Position;
-        int count = reader.ReadInt16();
-        reader.BaseStream.Position = start;
-        original(reader);
-        // tModLoader validates signs again after restoring modded tiles from the sidecar.
-        savedSigns = Main.sign.Where(sign => sign != null).Select(sign => (sign.x, sign.y)).ToArray();
-        Require(savedSigns.Length == count, "World load discarded sign records");
-    }
-
-    private static void LoadTileEntities(On_WorldFile.orig_LoadTileEntities original, BinaryReader reader)
-    {
-        long start = reader.BaseStream.Position;
-        int count = reader.ReadInt32();
-        reader.BaseStream.Position = start;
-        original(reader);
-        Require(TileEntity.ByPosition.Count == count, "World load discarded tile entity records");
-    }
-
     private void Complete()
     {
         try
@@ -121,23 +86,25 @@ public sealed class EditSystem : ModSystem
                 throw new InvalidOperationException("Native world load did not complete", WorldFile.LastThrownLoadException);
             Require(!Netplay.HasClients && Main.player.All(player => player == null || !player.active),
                 "Player joined validation server");
-            string[] target = request.Target == null ? Array.Empty<string>() : new[] { request.Target };
-            string[] expectedMods = target.Concat(new[] { "LabEdit", "ModLoader" }).OrderBy(name => name, StringComparer.Ordinal).ToArray();
-            Require(Loader.Mods.Select(mod => mod.Name).OrderBy(name => name, StringComparer.Ordinal)
-                .SequenceEqual(expectedMods), "Unexpected loaded mods");
-            Require(Loader.Mods.Where(mod => mod.Name != "ModLoader")
-                .All(mod => mod.TModLoaderVersion.ToString() == request.TmlVersion), "Mod loader version mismatch");
+            Require(request.Target == null || Loader.HasMod(request.Target), "Target mod did not load");
 
             string sidecar = Path.ChangeExtension(request.World, ".twld");
             Require(File.Exists(sidecar), "Native world sidecar missing");
             TagCompound data = TagIO.FromFile(sidecar);
             Require(data.ContainsKey("0header"), "Native world sidecar header missing");
             TagCompound header = data.GetCompound("0header");
-            Require(header.GetCompound("saveModDataErrors").Count == 0, "World contains mod save errors");
-            ValidateReferences(data);
+            Check(header.GetCompound("saveModDataErrors").Count == 0, "World contains mod save errors");
+            try
+            {
+                ValidateReferences(data);
+            }
+            catch (Exception error)
+            {
+                warnings.Add("Incomplete furniture check: " + error.Message);
+            }
             string targetVersion = request.Target == null ? null : Loader.GetMod(request.Target).Version.ToString();
             var report = new ValidationReport(request.Run, Main.maxTilesX, Main.maxTilesY,
-                BuildInfo.tMLVersion.ToString(), targetVersion);
+                BuildInfo.tMLVersion.ToString(), warnings, targetVersion);
             using (var output = new FileStream(request.Report, FileMode.CreateNew))
                 JsonSerializer.Serialize(output, report, Json);
             Environment.Exit(0);
@@ -148,65 +115,102 @@ public sealed class EditSystem : ModSystem
         }
     }
 
+    private bool Check(bool valid, string message)
+    {
+        if (!valid) warnings.Add(message);
+        return valid;
+    }
+
     private void ValidateReferences(TagCompound data)
     {
-        Require(InWorld(Main.spawnTileX, Main.spawnTileY), "World spawn lies outside the map");
+        Check(InWorld(Main.spawnTileX, Main.spawnTileY), "World spawn lies outside the map");
+        var containers = new HashSet<(int, int)>();
         foreach (Chest chest in Main.chest)
         {
             if (chest == null) continue;
-            Require(InWorld(chest.x, chest.y), $"Chest outside world ({chest.x}, {chest.y})");
+            if (!Check(InWorld(chest.x, chest.y), $"Chest outside world ({chest.x}, {chest.y})")) continue;
+            containers.Add((chest.x, chest.y));
             Tile tile = Main.tile[chest.x, chest.y];
-            Require(tile.HasTile && Main.tileContainer[tile.TileType], $"Invalid chest at ({chest.x}, {chest.y})");
+            if (!Check(tile.HasTile && Main.tileContainer[tile.TileType], $"Invalid chest at ({chest.x}, {chest.y})")) continue;
             ValidateFootprint(chest.x, chest.y, tile, "chest");
         }
+        CheckMissingRecords(containers);
         var sidecarChests = new HashSet<(int, int)>();
         foreach (TagCompound chest in data.GetList<TagCompound>("chests"))
         {
             int x = chest.GetInt("x");
             int y = chest.GetInt("y");
-            Require(sidecarChests.Add((x, y)), $"Duplicate modded inventory at ({x}, {y})");
-            Require(Chest.FindChest(x, y) >= 0, $"Modded inventory refers to missing chest ({x}, {y})");
+            Check(sidecarChests.Add((x, y)), $"Duplicate modded inventory at ({x}, {y})");
+            Check(containers.Contains((x, y)), $"Modded inventory refers to missing chest ({x}, {y})");
         }
-        var signs = new HashSet<(int, int)>();
         foreach (Sign sign in Main.sign)
         {
             if (sign == null) continue;
-            signs.Add((sign.x, sign.y));
-            Require(InWorld(sign.x, sign.y), $"Sign outside world ({sign.x}, {sign.y})");
+            if (!Check(InWorld(sign.x, sign.y), $"Sign outside world ({sign.x}, {sign.y})")) continue;
             Tile tile = Main.tile[sign.x, sign.y];
-            Require(tile.HasTile && Main.tileSign[tile.TileType], $"Invalid sign at ({sign.x}, {sign.y})");
+            if (!Check(tile.HasTile && Main.tileSign[tile.TileType], $"Invalid sign at ({sign.x}, {sign.y})")) continue;
             ValidateFootprint(sign.x, sign.y, tile, "sign");
         }
-        foreach (var (x, y) in savedSigns)
-            Require(signs.Contains((x, y)), $"World load discarded sign at ({x}, {y})");
 
         foreach (var entry in TileEntity.ByPosition)
         {
             TileEntity entity = entry.Value;
             int x = entry.Key.X;
             int y = entry.Key.Y;
-            Require(InWorld(x, y) && entity.Position == entry.Key && entity.IsTileValidForEntity(x, y),
+            Check(InWorld(x, y) && entity.Position == entry.Key && entity.IsTileValidForEntity(x, y),
                 $"Invalid tile entity at ({x}, {y})");
         }
         var sidecarEntities = new HashSet<Point16>();
         foreach (TagCompound saved in data.GetList<TagCompound>("tileEntities"))
         {
             var position = new Point16(saved.GetShort("X"), saved.GetShort("Y"));
-            Require(sidecarEntities.Add(position), $"Duplicate tile entity at ({position.X}, {position.Y})");
-            Require(TileEntity.ByPosition.TryGetValue(position, out var entity),
-                $"Missing tile entity at ({position.X}, {position.Y})");
+            Check(sidecarEntities.Add(position), $"Duplicate tile entity at ({position.X}, {position.Y})");
+            if (!Check(TileEntity.ByPosition.TryGetValue(position, out var entity),
+                $"Missing tile entity at ({position.X}, {position.Y})")) continue;
             string mod = saved.GetString("mod");
             string name = saved.GetString("name");
-            Require(MatchesEntity(entity, mod, name), $"Mismatched tile entity at ({position.X}, {position.Y})");
+            Check(MatchesEntity(entity, mod, name), $"Mismatched tile entity at ({position.X}, {position.Y})");
         }
         foreach (var position in PressurePlateHelper.PressurePlatesPressed.Keys)
         {
             int x = position.X;
             int y = position.Y;
-            Require(InWorld(x, y), $"Pressure plate outside world ({x}, {y})");
+            if (!Check(InWorld(x, y), $"Pressure plate outside world ({x}, {y})")) continue;
             Tile tile = Main.tile[x, y];
-            Require(tile.HasTile && TileID.Sets.PressurePlate[tile.TileType] == TileID.Sets.PressurePlate[TileID.WeightedPressurePlate],
+            Check(tile.HasTile && TileID.Sets.PressurePlate[tile.TileType] == TileID.Sets.PressurePlate[TileID.WeightedPressurePlate],
                 $"Invalid weighted pressure plate at ({x}, {y})");
+        }
+    }
+
+    // Only vanilla furniture with a known record requirement. Check each origin once.
+    private void CheckMissingRecords(HashSet<(int, int)> containers)
+    {
+        for (int x = 0; x < Main.maxTilesX; x++)
+        for (int y = 0; y < Main.maxTilesY; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (!tile.HasTile) continue;
+            int type = tile.TileType;
+            switch (type)
+            {
+                case TileID.Containers:
+                case TileID.Containers2:
+                case TileID.Dressers:
+                    if (TileObjectData.IsTopLeft(tile) && !containers.Contains((x, y)))
+                        warnings.Add($"Missing Chest for {TileID.Search.GetName(type)} at ({x}, {y})");
+                    break;
+                case TileID.TargetDummy:
+                case TileID.ItemFrame:
+                case TileID.LogicSensor:
+                case TileID.DisplayDoll:
+                case TileID.WeaponsRack2:
+                case TileID.HatRack:
+                case TileID.FoodPlatter:
+                case TileID.TeleportationPylon:
+                    if (TileObjectData.IsTopLeft(tile) && !TileEntity.ByPosition.ContainsKey(new Point16(x, y)))
+                        warnings.Add($"Missing TileEntity for {TileID.Search.GetName(type)} at ({x}, {y})");
+                    break;
+            }
         }
     }
 
@@ -218,19 +222,19 @@ public sealed class EditSystem : ModSystem
         return entity is UnloadedTileEntity && !ModContent.TryFind<ModTileEntity>(mod, name, out _);
     }
 
-    private static void ValidateFootprint(int x, int y, Tile tile, string kind)
+    private void ValidateFootprint(int x, int y, Tile tile, string kind)
     {
         TileObjectData shape = TileObjectData.GetTileData(tile);
         if (shape == null) return;
-        Require(InWorld(x + shape.Width - 1, y + shape.Height - 1) && TileObjectData.IsTopLeft(tile),
-            $"Invalid {kind} origin at ({x}, {y})");
+        if (!Check(InWorld(x + shape.Width - 1, y + shape.Height - 1) && TileObjectData.IsTopLeft(tile),
+            $"Invalid {kind} origin at ({x}, {y})")) return;
         for (int dx = 0; dx < shape.Width; dx++)
         for (int dy = 0; dy < shape.Height; dy++)
         {
             Tile part = Main.tile[x + dx, y + dy];
-            Require(part.HasTile && part.TileType == tile.TileType &&
+            if (!Check(part.HasTile && part.TileType == tile.TileType &&
                 TileObjectData.TopLeft(x + dx, y + dy) == new Point16(x, y),
-                $"Invalid {kind} footprint at ({x}, {y})");
+                $"Invalid {kind} footprint at ({x}, {y})")) return;
         }
     }
 

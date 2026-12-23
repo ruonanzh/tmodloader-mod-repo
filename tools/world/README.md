@@ -300,3 +300,8 @@ with `artifact` to supply the package explicitly. After successful reload
 verification, the working sidecar lists the mod and the manifest records its
 internal name, mod version and package hash. Check that the saved world meets
 the requested change and refresh any open map editor.
+
+A successful save can include furniture warnings in `result.verification.warnings`.
+The script prints them with `WARN`. The editor sends one notification after saving.
+Check the reported coordinates for missing or inconsistent records. The loader
+check does not repair furniture or infer custom tile entity requirements.

@@ -40,6 +40,7 @@ export async function save(world) {
       writeModLayer(world.twld.tiles, layer, cells, width, height);
     const { revision, ...result } = await saveWorldEdits({ ...options, raw: world });
     input.baseRevision = revision;
+    for (const warning of result.verification.warnings ?? []) console.warn("WARN: " + warning);
     console.log(editorLink);
     return { ...result, editorLink };
   } finally {

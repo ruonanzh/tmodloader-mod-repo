@@ -23,7 +23,7 @@ const readPair = (dir) =>
   Promise.all(pair.map((file) => readFile(join(dir, file))));
 
 test(
-  "the real loader validates JS-saved pairs and detects broken persisted references",
+  "the real loader warns on furniture records but rejects an unreadable world",
   {
     skip: !enabled,
     timeout: 600_000,
@@ -167,14 +167,30 @@ test(
       amount: 125,
     });
 
+    const objects = JSON.parse(await readFile(join(repo, "docs/game-data/tile-objects.json"), "utf8"));
+    const furniture = await makeCandidate("furniture", (world) => {
+      for (const [name, left, top] of [["WeaponsRack2", 170, 150], ["Dressers", 175, 150]]) {
+        const { id, styles } = objects["Terraria/" + name];
+        styles[0].frames.forEach((row, y) => row.forEach(([frameX, frameY], x) =>
+          world.worldTiles.tiles.setTile(left + x, top + y, { blockId: id, frameX, frameY })));
+      }
+    });
+    const { verification: { warnings } } = await validate("furniture", furniture);
+    assert.deepEqual(warnings.filter(w => w.includes("(170, 150)") || w.includes("(175, 150)")), [
+      "Missing TileEntity for WeaponsRack2 at (170, 150)",
+      "Missing Chest for Dressers at (175, 150)",
+    ]);
+    assert.ok(!warnings.some(w => w.includes("(159, 154)")));
+
     for (const [name, x, y, reason] of [
       ["missing-chest-part", 160, 155, /invalid chest footprint/i],
-      ["missing-sign-origin", 166, 154, /sign/i],
+      ["missing-sign-part", 167, 155, /invalid sign footprint/i],
     ]) {
       const invalid = await makeCandidate(name, (world) =>
         world.worldTiles.tiles.setTile(x, y, {}),
       );
-      await assert.rejects(validate(name, invalid), reason);
+      const result = await validate(name, invalid);
+      assert.match(result.verification.warnings.join("\n"), reason);
     }
     const invalidEntity = await makeCandidate("orphan-entity", (_, sidecar) => {
       const record = sidecar.tileEntities.find(
@@ -182,10 +198,8 @@ test(
       );
       record.X++;
     });
-    await assert.rejects(
-      validate("orphan-entity", invalidEntity),
-      /missing tile entity/i,
-    );
+    const orphan = await validate("orphan-entity", invalidEntity);
+    assert.match(orphan.verification.warnings.join("\n"), /missing tile entity/i);
 
     const corrupt = await makeCandidate("corrupt", () => {});
     await writeFile(join(corrupt, pair[0]), original[0].subarray(0, -1));

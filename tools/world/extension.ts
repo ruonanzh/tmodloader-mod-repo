@@ -61,7 +61,7 @@ async function apply(args: string) {
   );
   let accepted = false;
   try {
-    await saveWorldEdits({
+    const saved = await saveWorldEdits({
       manifestPath,
       changeId,
       baseRevision: request.baseRevision,
@@ -70,6 +70,8 @@ async function apply(args: string) {
         accepted = true;
       },
     });
+    if (saved?.verification.warnings?.length)
+      process.stdout.write(saved.verification.warnings.join("\n"));
   } finally {
     // Apply consumes accepted requests. The editor retains its draft on failure.
     if (accepted) {

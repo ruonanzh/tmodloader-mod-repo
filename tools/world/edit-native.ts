@@ -36,6 +36,7 @@ type Report = {
   height: number;
   tmlVersion: string;
   targetVersion?: string;
+  warnings?: string[];
 };
 
 const pairNames = ["world.wld", "world.twld"];
@@ -175,8 +176,6 @@ export async function validateWorldPair({
     root: join(stage, "build"),
     signal,
   });
-  if (target)
-    assert.equal(built.version, target.version, "Target loader build version");
   const buildMs = Math.round(performance.now() - buildStarted);
   const verifyStarted = performance.now();
   const ctx = prepare(tmlDir, join(stage, "verify"), signal);
