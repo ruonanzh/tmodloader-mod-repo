@@ -203,3 +203,68 @@ test("saving one selected world preserves its sibling and the legacy world", asy
     assert.equal(JSON.parse(await readFile(untouched)).workingHashes, undefined);
   }
 });
+
+test("mod tiles and walls survive edits independently, including new mapping records", async t => {
+  const { manifest, directory } = await setup(t, "0a00000a000574696c65730000");
+  const options = { tmlDir: directory };
+  const world = await api.open(manifest, options);
+  validate = () => receipt;
+  const seat = { name: "Studio/Seat", frameX: 54, frameY: 18, color: 9 };
+  const wall = { name: "Other/Paper", color: 7 };
+  world.modTiles.set("1,2", seat);
+  world.modWalls.set("1,2", wall);
+  world.modTiles.set("2,1", { name: "Other/Stone", color: 5 });
+  await api.save(world);
+  const reopened = await api.open(manifest, options);
+  assert.deepEqual(reopened.modTiles.get("1,2"), seat);
+  assert.deepEqual(reopened.modWalls.get("1,2"), wall);
+  const offset = (height + 2) * 2;
+  const data = Buffer.from(reopened.twld.tiles.tileData);
+  assert.equal(data.readUInt16LE(offset), reopened.twld.tiles.tileMap.find(e => e.name === "Seat").value);
+  assert.deepEqual([...data.subarray(offset + 2, offset + 7)], [9,54,0,18,0]);
+  reopened.modTiles.get("1,2").frameX = -18;
+  await api.save(reopened);
+  assert.equal((await api.open(manifest, options)).modTiles.get("1,2").frameX, -18);
+  reopened.modTiles.set("1,2", { name: "Other/Stone", color: 1 });
+  await api.save(reopened);
+  const changed = await api.open(manifest, options);
+  assert.deepEqual(changed.modTiles.get("1,2"), { name: "Other/Stone", color: 1 });
+  assert.deepEqual(changed.modWalls.get("1,2"), wall);
+  changed.modTiles.delete("1,2");
+  changed.modWalls.delete("1,2");
+  await api.save(changed);
+  const final = await api.open(manifest, options);
+  assert.deepEqual([...final.modTiles], [["2,1", { name: "Other/Stone", color: 5 }]]);
+  assert.equal(final.modWalls.size, 0);
+});
+
+test("binding a project preserves other mod names across repeated saves", async t => {
+  const { directory, manifest } = await setup(t, "0a00000a000730686561646572090008757365644d6f6473080000000100054f746865720000");
+  const artifact = join(directory, "River.tmod");
+  await writeFile(artifact, tmodBytes("River"));
+  const world = await api.open(manifest, { tmlDir: directory, artifact, mod: true });
+  validate = () => ({ ...receipt, verification: { ...receipt.verification, targetVersion: "1" } });
+  await api.save(world);
+  await api.save(world);
+  assert.deepEqual((await api.open(manifest)).twld["0header"].usedMods, ["Other", "River"]);
+});
+
+test("an existing unframed mapping accepts frames after rebuilding the tile", async t => {
+  const { manifest, directory, path } = await setup(t, "0a00000a000574696c65730000");
+  const options = { tmlDir: directory };
+  const world = await api.open(manifest, options);
+  validate = () => receipt;
+  const tile = { name: "River/Seat", color: 0 };
+  world.modTiles.set("0,0", tile);
+  await api.save(world);
+  world.modTiles.set("0,1", { ...tile, frameX: 0, frameY: 18 });
+  await api.save(world);
+  const stored = join(path, "working/world.twld");
+  const before = await readFile(stored);
+  const next = await api.open(manifest, options);
+  assert.equal(next.modTiles.get("0,1").frameY, 18);
+  assert.equal(next.modTiles.get("0,0").frameX, 0);
+  assert.equal(next.modWalls.size, 0);
+  await api.save(next);
+  assert.deepEqual(await readFile(stored), before);
+});

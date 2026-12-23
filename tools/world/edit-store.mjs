@@ -108,7 +108,7 @@ async function encodeSidecar(raw, target) {
   assert.deepEqual(sidecar, raw, "Some .twld changes could not be saved");
   const usedMods = sidecar["0header"]?.usedMods;
   let boundMods;
-  if (target && Array.isArray(usedMods) && usedMods.length === 0) {
+  if (target && Array.isArray(usedMods) && !usedMods.includes(target.name)) {
     // The decoded list retains its element type.
     boundMods = raw["0header"].usedMods;
     usedMods.push(target.name);
@@ -222,7 +222,7 @@ export async function saveWorldEdits(input, run) {
       moves.push([from, to]);
     }
     if (boundMods) {
-      assert.ok(boundMods === input.raw.twld["0header"]?.usedMods && boundMods.length === 0,
+      assert.ok(boundMods === input.raw.twld["0header"]?.usedMods && !boundMods.includes(target.name),
         "World mod list changed during save");
       boundMods.push(target.name);
     }

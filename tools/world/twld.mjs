@@ -270,3 +270,100 @@ export function writeTwld(data) {
   if (root.header.length + compressed.length - 10 > maxBytes) throw new RangeError("TWLD gzip output exceeds 128 MiB");
   return Buffer.concat([root.header, compressed.subarray(10)]);
 }
+
+// tML TileIO stores columns of little-endian save IDs inside the big-endian NBT file.
+export function readModLayer(tiles, layer, width, height) {
+  const cells = new Map();
+  const bytes = tiles?.[layer + "Data"];
+  if (!bytes?.length || !tiles[layer + "Map"]?.length) return cells;
+  const names = new Map(tiles[layer + "Map"].map(e => [e.value & 65535, e]));
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 0;
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      const id = data.getUint16(offset, true);
+      offset += 2;
+      if (!id) continue;
+      const entry = names.get(id);
+      if (!entry) throw new Error(`Unknown ${layer} save ID ${id}`);
+      const cell = { name: entry.mod + "/" + entry.name, color: data.getUint8(offset++) };
+      if (entry.framed) {
+        cell.frameX = data.getInt16(offset, true);
+        cell.frameY = data.getInt16(offset + 2, true);
+        offset += 4;
+      }
+      cells.set(`${x},${y}`, cell);
+    }
+  }
+  if (offset !== bytes.length) throw new Error(`Unexpected ${layer} stream length`);
+  return cells;
+}
+
+function blockEntry(layer, id, fullName, framed) {
+  const [mod, name] = fullName.split("/");
+  if (!mod || !name || mod + "/" + name !== fullName) throw new Error("Expected ModName/BlockName");
+  const tile = layer === "tile";
+  const entry = {
+    value: (id << 16) >> 16, mod, name, fallbackID: 0,
+    uType: tile ? "ModLoader/UnloadedNonSolidTile" : "ModLoader/UnloadedWall",
+    "<type>": "Terraria.ModLoader.IO." + (tile ? "TileEntry" : "WallEntry"),
+  };
+  if (tile) entry.framed = Number(framed);
+  const types = { value: 2, mod: 8, name: 8, fallbackID: 2, uType: 8, "<type>": 8, framed: 1 };
+  compounds.set(entry, new Map(Object.keys(entry).map(k => [k, { type: types[k] }])));
+  return entry;
+}
+
+export function writeModLayer(tiles, layer, cells, width, height) {
+  const mapKey = layer + "Map", dataKey = layer + "Data";
+  const entries = tiles[mapKey] ?? [];
+  if (!cells.size && !entries.length) return;
+  const byName = new Map(entries.map(e => [e.mod + "/" + e.name, e]));
+  const used = new Set(entries.map(e => e.value & 65535));
+  let next = 1;
+  const changes = [];
+  const framed = new Set();
+  for (const [key, cell] of cells) {
+    const [x, y] = key.split(",").map(Number);
+    if (key !== `${x},${y}` || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= width || y < 0 || y >= height)
+      throw new RangeError(`Invalid ${layer} coordinate ${key}`);
+    changes.push([x * height + y, cell]);
+    if (layer === "tile" && (cell.frameX != null || cell.frameY != null)) framed.add(cell.name);
+  }
+  changes.sort((a, b) => a[0] - b[0]);
+  let size = width * height * 2;
+  for (const [, cell] of changes) {
+    if (!byName.has(cell.name)) {
+      while (used.has(next)) next++;
+      if (next > 65535) throw new RangeError("No free TWLD block ID");
+      const entry = blockEntry(layer, next++, cell.name, framed.has(cell.name));
+      byName.set(cell.name, entry);
+      entries.push(entry);
+    }
+    // Framing belongs to the mapping, so all cells of the same type share it.
+    const entry = byName.get(cell.name);
+    if (framed.has(cell.name)) entry.framed = 1;
+    size += entry.framed ? 5 : 1;
+  }
+  const bytes = new Uint8Array(size);
+  const data = new DataView(bytes.buffer);
+  let extra = 0;
+  for (const [index, cell] of changes) {
+    const entry = byName.get(cell.name);
+    const offset = index * 2 + extra;
+    data.setUint16(offset, entry.value, true);
+    data.setUint8(offset + 2, cell.color ?? 0);
+    extra++;
+    if (entry.framed) {
+      data.setInt16(offset + 3, cell.frameX ?? 0, true);
+      data.setInt16(offset + 5, cell.frameY ?? 0, true);
+      extra += 4;
+    }
+  }
+  const fields = compounds.get(tiles);
+  fields.set(mapKey, { type: 9 });
+  fields.set(dataKey, { type: 7 });
+  lists.set(entries, { elementType: 10, rawNaNs: new Map() });
+  tiles[mapKey] = entries;
+  tiles[dataKey] = bytes;
+}

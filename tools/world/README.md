@@ -242,7 +242,31 @@ whole cell. Keep the fields that should survive.
 | `invisibleBlock`, `invisibleWall`, `fullBrightBlock`, `fullBrightWall` | Boolean coating flags for their respective layers. |
 
 A cell can look empty in `.wld` while `.twld` places a mod tile or wall there.
-The sidecar stores those placements in binary streams under `twld.tiles`.
+Use `world.modTiles` and `world.modWalls` for those layers. Both are JS maps
+keyed by zero-based `"x,y"` coordinates. Read a cell with `get`, replace it
+with `set`, or remove it with `delete`. A removed layer can reveal a vanilla
+cell underneath. Changes to either map leave the other layers intact.
+
+For example, place the right-facing seat from the [mod export](#export-furniture-from-the-current-mod)
+at a prepared location. Here `right` is the selected style and `x,y` is the top-left cell.
+
+```js
+const world = await open(manifest, { mod: true });
+right.frames.forEach((row, dy) => row.forEach(([frameX, frameY], dx) => {
+  world.modTiles.set(`${x + dx},${y + dy}`, { name: "Studio/Seat", frameX, frameY });
+}));
+world.modWalls.set(`${x},${y}`, { name: "Studio/Panel", color: 6 });
+await save(world);
+```
+
+Use full names even after a rebuild. For framed tiles supply both frame offsets,
+including zero. Plain blocks and walls need only the name. Color defaults to zero.
+The maps decode the current tModLoader tile and wall streams on first access.
+Use either the maps or the raw `twld.tiles` streams for a given layer in one edit.
+Saving writes new mappings as needed and preserves other mods' records.
+The isolated save check loads the bound mod. It cannot verify another mod's
+behavior without that mod enabled.
+
 Chest items, entities and mod-specific data can span the two files. Keep
 multi-tile objects and associated records consistent when editing them.
 The sidecar writer preserves decoded NBT types. Keep existing compounds and

@@ -133,7 +133,6 @@ public sealed class EditSystem : ModSystem
             TagCompound data = TagIO.FromFile(sidecar);
             Require(data.ContainsKey("0header"), "Native world sidecar header missing");
             TagCompound header = data.GetCompound("0header");
-            Require(header.GetList<string>("usedMods").SequenceEqual(target), "World mod list mismatch");
             Require(header.GetCompound("saveModDataErrors").Count == 0, "World contains mod save errors");
             ValidateReferences(data);
             string targetVersion = request.Target == null ? null : Loader.GetMod(request.Target).Version.ToString();
