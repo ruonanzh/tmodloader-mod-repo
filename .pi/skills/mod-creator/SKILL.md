@@ -76,6 +76,13 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Changes to world generation rules in a mod | [World generation](../world-generation/SKILL.md) |
 | World events, shared progress and persistent mod state | [World state](../world/SKILL.md) |
 | Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |
+| Pets, minions and sentries | [summon](../summon/SKILL.md) |
+| Mounts | [mount](../mount/SKILL.md) |
+| Biomes | [biome](../biome/SKILL.md) |
+| Item prefixes | [prefix](../prefix/SKILL.md) |
+| Fishing | [fishing](../fishing/SKILL.md) |
+| Visual effects | [visual-effects](../visual-effects/SKILL.md) |
+| Mod settings | [config](../config/SKILL.md) |
 
 ## Look up an open question
 
