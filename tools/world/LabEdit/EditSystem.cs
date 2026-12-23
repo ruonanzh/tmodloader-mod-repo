@@ -191,26 +191,13 @@ public sealed class EditSystem : ModSystem
             Tile tile = Main.tile[x, y];
             if (!tile.HasTile) continue;
             int type = tile.TileType;
-            switch (type)
-            {
-                case TileID.Containers:
-                case TileID.Containers2:
-                case TileID.Dressers:
-                    if (TileObjectData.IsTopLeft(tile) && !containers.Contains((x, y)))
-                        warnings.Add($"Missing Chest for {TileID.Search.GetName(type)} at ({x}, {y})");
-                    break;
-                case TileID.TargetDummy:
-                case TileID.ItemFrame:
-                case TileID.LogicSensor:
-                case TileID.DisplayDoll:
-                case TileID.WeaponsRack2:
-                case TileID.HatRack:
-                case TileID.FoodPlatter:
-                case TileID.TeleportationPylon:
-                    if (TileObjectData.IsTopLeft(tile) && !TileEntity.ByPosition.ContainsKey(new Point16(x, y)))
-                        warnings.Add($"Missing TileEntity for {TileID.Search.GetName(type)} at ({x}, {y})");
-                    break;
-            }
+            var record = FurnitureRecord.ForTile(type);
+            if (record == null || record.kind == "Sign" || !TileObjectData.IsTopLeft(tile)) continue;
+            bool present = record.kind == "Chest"
+                ? containers.Contains((x, y))
+                : TileEntity.ByPosition.ContainsKey(new Point16(x, y));
+            if (!present)
+                warnings.Add($"Missing {record.kind} for {TileID.Search.GetName(type)} at ({x}, {y})");
         }
     }
 

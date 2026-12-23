@@ -25,7 +25,7 @@ function air(count) {
   return buffer;
 }
 
-export function fixtureWorld({ waterCell = Buffer.from([12, 1, 96]) } = {}) {
+export function fixtureWorld({ chestSlots = 2, waterCell = Buffer.from([12, 1, 96]) } = {}) {
   // Version 279 with empty optional lists and default flags.
   const headerFields = Buffer.alloc(413);
   headerFields.writeInt32LE(worldId, 24);
@@ -47,9 +47,9 @@ export function fixtureWorld({ waterCell = Buffer.from([12, 1, 96]) } = {}) {
   ]);
 
   const chests = Buffer.concat([
-    Buffer.from([1, 0, 2, 0]), // One chest with two slots.
+    Buffer.from([1, 0, chestSlots, 0]), // One chest.
     words(10, 20), text("Supplies"),
-    Buffer.from([3, 0]), words(2350), Buffer.from([0, 0, 0]),
+    Buffer.from([3, 0]), words(2350), Buffer.from([0]), Buffer.alloc(2 * (chestSlots - 1)),
   ]);
   const signs = Buffer.concat([Buffer.from([1, 0]), text("Welcome"), words(3, 4)]);
   const npcs = Buffer.concat([

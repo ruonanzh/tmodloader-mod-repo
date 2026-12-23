@@ -193,3 +193,19 @@ test("mod objects use the vanilla layout and retain placing item keys", async ()
     mod["Studio/Seat"].styles.length);
   assert.deepEqual(JSON.parse(renderObjects({})), {});
 });
+
+test("vanilla furniture lists its save record once per tile type", () => {
+  const objects = JSON.parse(read("tile-objects.json"));
+  const records = new Map(Object.values(objects).filter(o => o.record).map(o => [o.id, o.record]));
+  assert.equal(records.size, 15);
+  for (const id of [21, 467, 88]) assert.deepEqual(records.get(id), { kind: "Chest" });
+  for (const id of [55, 85, 425, 573]) assert.deepEqual(records.get(id), { kind: "Sign" });
+  const entities = [
+    [378, "TETrainingDummy"], [395, "TEItemFrame"], [423, "TELogicSensor"],
+    [470, "TEDisplayDoll"], [471, "TEWeaponsRack"], [475, "TEHatRack"],
+    [520, "TEFoodPlatter"], [597, "TETeleportationPylon"],
+  ];
+  entities.forEach(([id, name], type) =>
+    assert.deepEqual(records.get(id), { kind: "TileEntity", type, name }));
+  assert.ok(!("record" in objects["Terraria/Chairs"]));
+});

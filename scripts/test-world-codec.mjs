@@ -181,3 +181,33 @@ for (const fixture of ["lake", "mod", "titan"]) {
     assert.deepEqual(writeWld(reopened), editedWld);
   });
 }
+
+test("JS adds, edits and removes vanilla furniture records", async () => {
+  const world = await readWld(fixtureWorld({ chestSlots: 40 }));
+  const records = w => [w.chests.chests, w.signs.signs, w.tileEntities.entities];
+  const [chests, signs, entities] = records(world);
+  const original = structuredClone(records(world));
+  const slots = count => Array(count).fill(null);
+  const item = { id: 0, stack: 0, prefix: 0 };
+  chests.push({ position: { x: 50, y: 50 }, items: slots(40) });
+  signs.push({ position: { x: 54, y: 50 }, text: "Castle" });
+  const states = [
+    { npc: -1 }, { item }, { logicCheck: 1, on: false },
+    { items: slots(9), dyes: slots(9) }, { item },
+    { items: slots(2), dyes: slots(2) }, { item }, {},
+  ];
+  states.forEach((state, type) => entities.push({
+    type, id: 20 + type, position: { x: 60 + type * 5, y: 50 }, ...state,
+  }));
+  const roundTrip = async () => records(await readWld(writeWld(world)));
+  assert.deepEqual(await roundTrip(), records(world));
+  chests.at(-1).items[39] = { id: 8, stack: 10, prefix: 0 };
+  signs.at(-1).text = "Great Hall";
+  entities.at(-4).item = { id: 4, stack: 1, prefix: 0 };
+  entities.at(-2).item = { id: 1787, stack: 1, prefix: 0 };
+  assert.deepEqual(await roundTrip(), records(world));
+  chests.pop();
+  signs.pop();
+  entities.splice(-8);
+  assert.deepEqual(await roundTrip(), original);
+});

@@ -60,6 +60,18 @@ items. Open doors use closed-door item styles. Closed doors use the first of the
 equivalent wood grain frames. Some objects use custom placement code or require
 separate chest, sign or tile entity records. Use `tiles.tsv` for ordinary blocks.
 
+For vanilla furniture, the optional `record` field identifies extra world data
+at the top-left cell. It applies to all styles of the tile.
+
+| `record.kind` | JS array | Stored information |
+| --- | --- | --- |
+| `Chest` | `world.wld.chests.chests` | Storage for chests and dressers, including 40 slots. Empty slots use `null`. |
+| `Sign` | `world.wld.signs.signs` | Text. The game can create a blank record when needed. |
+| `TileEntity` | `world.wld.tileEntities.entities` | Use `record.type` for the entity type and `record.name` to look up its game class. |
+
+A tile ID, an entity type and an entity instance ID are different values.
+Mod items and custom entities can also have data in `.twld`.
+
 ## Reading recipes
 
 The recipe id is the registration index in this snapshot. The output column is the ItemID. Multiple recipes can produce the same item.

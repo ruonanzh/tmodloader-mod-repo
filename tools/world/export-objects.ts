@@ -25,6 +25,12 @@ export async function collect(
   const probe = await buildTml({
     tmlDir,
     sourceDir: src,
+    prepareSource(stage) {
+      copyFileSync(
+        join(import.meta.dirname, "LabEdit", "FurnitureRecords.cs"),
+        join(stage, "FurnitureRecords.cs"),
+      );
+    },
     root: join(root, "build"),
   });
   const ctx = prepare(tmlDir, join(root, "read"));

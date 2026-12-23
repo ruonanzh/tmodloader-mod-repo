@@ -20,8 +20,12 @@ internal static class TileObjects
             if (TileObjectData.GetTileData(id, 0) == null) continue;
             // Door items place the closed tile. Opening it preserves the material.
             var source = id == TileID.OpenDoor ? TileID.ClosedDoor : id;
-            result.Add("Terraria/" + TileID.Search.GetName(id),
-                new { id, frameImportant = Main.tileFrameImportant[id], styles = Variants(id, styles[source]) });
+            var record = FurnitureRecord.ForTile(id);
+            var variants = Variants(id, styles[source]);
+            bool frameImportant = Main.tileFrameImportant[id];
+            result.Add("Terraria/" + TileID.Search.GetName(id), record == null
+                ? new { id, frameImportant, styles = variants }
+                : new { id, frameImportant, record, styles = variants });
         }
         return result;
     }
