@@ -52,6 +52,11 @@ layer. The player can undo and redo edits before saving.
 
 `world.wld` contains the vanilla world. `world.twld` contains tModLoader data.
 A modded tile or item can look empty in `.wld` alone.
+
+Use `world.modTiles` and `world.modWalls` to read and edit Mod tiles and walls.
+Both are JavaScript maps with `"x,y"` keys. Use full names such as
+`MyMod/TrailWorkbench`. Numeric Mod IDs can change after a rebuild.
+
 See the [world data guide](../../../tools/world/README.md#apply-persistent-edits-from-a-script)
 and the [game tables](../../../docs/game-data/INDEX.md).
 
@@ -79,13 +84,40 @@ An absent `blockId` means air. `blockId: 0` means Dirt.
 
 `getTile` returns a copy. `setTile` replaces the whole cell.
 Keep the fields you want to preserve. See the [tile field reference](../../../tools/world/README.md#tile-fields).
-When changing a multi-tile object, keep its tiles and associated records consistent.
 
 Liquids flow when the game loads the world.
 Some tiles, such as cobwebs and platforms, do not contain liquids.
 Falling blocks, such as sand, can move without support.
 
 Tell the player if these effects can change the intended result.
+
+## Place furniture and multi-tile objects
+
+For vanilla furniture, find the item in [items.tsv](../../../docs/game-data/items.tsv).
+Use `createTile` and `placeStyle` to find its placement data in
+[tile-objects.json](../../../docs/game-data/tile-objects.json).
+
+For furniture from the current mod, run `validate_mod` after source changes.
+Export its placement data from the workspace root.
+
+```sh
+node tools/world/export-objects.ts your_mods/<project>
+```
+
+Read `your_mods/<project>/.preview/tile-objects.json`.
+Both tables use the same placement format.
+
+Choose the style and direction that match the design.
+Use `frames[row][column]` for each cell.
+Check the dimensions and supports when planning the layout.
+
+Adapt these examples to the player's request.
+
+- [Vanilla furniture](../../../tools/world/examples/place-furniture.mjs)
+- [Mod furniture](../../../tools/world/examples/place-mod-furniture.mjs)
+
+Chests, signs and tile entities can require additional records.
+Keep those records consistent with the placed tiles.
 
 ## Save and verify
 

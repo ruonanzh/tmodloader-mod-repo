@@ -13,7 +13,13 @@ For new-world placement, follow [world generation](../world-generation/SKILL.md)
 ## Find a matching tile
 
 Look up the tile and placing item in the [game data index](../../../docs/game-data/INDEX.md).
-Use `inspect_game_api` and `inspect_game_code` to check the vanilla tile's style, anchors, interaction and drops.
+
+Use [tile-objects.json](../../../docs/game-data/tile-objects.json)
+to find vanilla furniture dimensions, styles, directions, frames and anchors.
+
+Use `inspect_game_api` and `inspect_game_code` for behavior,
+interaction, drops and details that the tables do not cover.
+
 Check whether the requested change applies to all styles or just one style.
 For sprite changes and layout, follow [tile and furniture art](../2d-tile/SKILL.md).
 
@@ -102,6 +108,14 @@ public sealed class StoneDust : GlobalTile
 
 Follow [multiplayer](../multiplayer/SKILL.md) for shared actions and [world state](../world/SKILL.md) for per-world data.
 The tile APIs above were checked against tModLoader build `27054496` in `ModTile`, `GlobalTile`, `TileLoader` and `TileObjectData`.
+
+## Use a custom tile in a preset world
+
+If the player wants the new tile or furniture in a preset world,
+follow [world editing](../world-edit/SKILL.md#place-furniture-and-multi-tile-objects).
+
+For example, the workbench above uses the tile name
+`MyMod/TrailWorkbench` and the placing item `MyMod/TrailWorkbenchItem`.
 
 ## Test a tile
 
