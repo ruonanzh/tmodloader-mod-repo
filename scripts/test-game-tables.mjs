@@ -38,6 +38,7 @@ test("published tables match the manifest and have unique IDs", () => {
   ])
     assert.ok(manifest.tables[name], name);
   for (const [name, meta] of Object.entries(manifest.tables)) {
+    if (name === "tile-objects") continue;
     const entries = rows(name);
     assert.ok(entries.length > 0);
     assert.equal(entries.length, meta.rows);
@@ -114,4 +115,54 @@ test("new terrain without a unique label stops publication and lists affected ke
   };
   const items = ["A", "B"].map(en => ({ en, zh: en, createTile: 1, createWall: -1 }));
   assert.throws(() => terrainNames(sample, items), /NewTile ambiguous.*NewWall unmatched/);
+});
+
+test("placement records describe each cell and distinguish furniture directions", () => {
+  const objects = JSON.parse(read("tile-objects.json"));
+  const tiles = rows("tiles");
+  const items = rows("items");
+  const meta = JSON.parse(read("manifest.json")).tables["tile-objects"];
+  assert.equal(meta.rows, Object.keys(objects).length);
+  assert.equal(meta.sha256, createHash("sha256").update(read("tile-objects.json")).digest("hex"));
+  for (const [key, obj] of Object.entries(objects)) {
+    assert.equal(key, "Terraria/" + tiles[obj.id].key);
+    assert.equal(String(obj.frameImportant), tiles[obj.id].frameImportant);
+    for (const s of obj.styles) {
+      assert.equal(s.frames.length, s.height, key);
+      for (const row of s.frames) {
+        assert.equal(row.length, s.width, key);
+        assert.ok(row.every(pair => pair.length === 2 && pair.every(Number.isInteger)), key);
+      }
+    }
+  }
+  for (const [name, w, h] of [["Tables",3,2], ["Chairs",1,2], ["Beds",4,2],
+    ["WorkBenches",2,1], ["ClosedDoor",1,3], ["OpenDoor",2,3]]) {
+    const { styles } = objects["Terraria/" + name];
+    assert.deepEqual([styles[0].width, styles[0].height], [w, h], name);
+    if (["Chairs", "Beds", "OpenDoor"].includes(name)) {
+      const left = styles.find(s => !s.style && s.direction === "PlaceLeft");
+      const right = styles.find(s => !s.style && s.direction === "PlaceRight");
+      assert.notDeepEqual(left.frames, right.frames, name);
+    }
+  }
+  assert.deepEqual(objects["Terraria/WorkBenches"].styles[0].frames, [[[0, 0], [18, 0]]]);
+  assert.equal(objects["Terraria/ClosedDoor"].styles[0].anchorTop.width, 1);
+  for (const i of items.filter(i => Number(i.createTile) >= 0)) {
+    assert.ok(Number.isInteger(Number(i.placeStyle)), i.key);
+    const obj = objects["Terraria/" + tiles[Number(i.createTile)].key];
+    if (obj) assert.ok(obj.styles.some(s => s.style === Number(i.placeStyle)), i.key);
+  }
+});
+
+test("open doors use the native hinge axis across the style wrap", () => {
+  const { styles } = JSON.parse(read("tile-objects.json"))["Terraria/OpenDoor"];
+  for (const [style, direction, x, y] of [
+    [0, "PlaceLeft", 36, 0],
+    [0, "PlaceRight", 0, 0],
+    [48, "PlaceLeft", 108, 648],
+    [48, "PlaceRight", 72, 648],
+  ]) {
+    const variant = styles.find(s => s.style === style && s.direction === direction);
+    assert.deepEqual(variant.frames[0][0], [x, y]);
+  }
 });

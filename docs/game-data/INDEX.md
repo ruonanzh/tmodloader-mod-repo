@@ -26,6 +26,7 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Projectiles](projectiles.tsv) | ProjectileID, friendly and hostile flags, AI style, penetration, lifetime and collision |
 | [Buffs](buffs.tsv) | BuffID, debuffs, pets and light pets |
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
+| [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
 | [Walls](walls.tsv) | WallID and housing flag |
 
 Equipment, foods, enemies and bosses are filtered views. They share IDs with their parent tables.
@@ -33,6 +34,31 @@ Item width and height are gameplay dimensions. They can differ from PNG dimensio
 Values are raw runtime fields. Durations such as buffTime use ticks, with 60 ticks per second.
 The pickup flag is ItemID.Sets.IsAPickup. For example, Heart (58) heals on pickup and does not enter the inventory.
 A false pickup flag alone does not guarantee that a player can collect an item.
+
+## Reading furniture placement data
+
+Match an item's `createTile` to the ID in `tiles.tsv`. Use the tile key with the
+`Terraria/` prefix. Select the item's `placeStyle` and the desired direction.
+For example, read the first cell of a right-facing wooden chair from the workspace root.
+
+```js
+import { readFileSync } from "node:fs";
+const objects = JSON.parse(readFileSync("docs/game-data/tile-objects.json", "utf8"));
+const chair = objects["Terraria/Chairs"].styles.find(
+  s => s.style === 0 && s.direction === "PlaceRight"
+);
+const [frameX, frameY] = chair.frames[0][0];
+```
+
+Dimensions and `origin` use tiles. The origin is relative to the top-left cell.
+Each `frames[row][column]` pair gives the saved X and Y offsets in pixels.
+Alternates can change the origin, anchors or direction. The `random` field is
+the placement style offset. Anchor `start` and `width` describe a span along an edge.
+
+The table includes registered TileObjectData, style zero and styles from placement
+items. Open doors use closed-door item styles. Closed doors use the first of the
+equivalent wood grain frames. Some objects use custom placement code or require
+separate chest, sign or tile entity records. Use `tiles.tsv` for ordinary blocks.
 
 ## Reading recipes
 

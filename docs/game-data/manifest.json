@@ -4,15 +4,15 @@
   "tables": {
     "items": {
       "rows": 5455,
-      "sha256": "7ca6e96e2741d9ea5854119cddb4ee9f2f50bc331088c1e3522b1624c269c247"
+      "sha256": "dfdc77ed5ea82269185bcf2aa39d2e30afcafbf0dd5eb235960aab2afb12c93c"
     },
     "equipment": {
       "rows": 1104,
-      "sha256": "a4f479fdb8d533b14eb2ec22e17c2e7b7fc7beb8b5cdac2d18d6aa19f3731689"
+      "sha256": "ad992161e5b1dbae04cf36e8dcb3e40101b489cee8d66f4663b5085c8c5c68c1"
     },
     "foods": {
       "rows": 84,
-      "sha256": "ef59493b9e987b1207031baedb01d43ab7163f508d6ec13dc73b3b263b051a10"
+      "sha256": "c2fce7dcecd42a9e337d67e35a2ed6ad9c4578ac42ffa73d24afddc019ce9cc0"
     },
     "npcs": {
       "rows": 752,
@@ -49,6 +49,10 @@
     "recipes": {
       "rows": 2940,
       "sha256": "a9acb9621f4f23c062ece025e5b676290842660f6ed90c77b3702c086f063e44"
+    },
+    "tile-objects": {
+      "rows": 333,
+      "sha256": "d25e9d28c0f151adf2d314551b53680007d4aa314d4c10cfd60688b0af1676c1"
     }
   }
 }

@@ -143,6 +143,11 @@ export function renderTables(data) {
     files.set(name + ".tsv", text);
     manifest.tables[name] = { rows: rows.length, sha256: digest(text) };
   }
+  const entries = Object.entries(data.tileObjects);
+  const objects = "{\n" + entries.map(([key, value]) =>
+    `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n") + "\n}\n";
+  files.set("tile-objects.json", objects);
+  manifest.tables["tile-objects"] = { rows: entries.length, sha256: digest(objects) };
   files.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   return files;
 }

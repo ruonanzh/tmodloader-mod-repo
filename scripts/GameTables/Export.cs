@@ -51,7 +51,7 @@ public sealed class Export : ModSystem
                     i.damage, damageClass = i.DamageType.Name, i.defense, i.useStyle, i.useTime,
                     i.useAnimation, i.mana, i.shoot, i.ammo, i.useAmmo, i.pick, i.axe, i.hammer,
                     i.createTile, i.createWall, i.accessory, i.vanity, i.headSlot, i.bodySlot,
-                    i.legSlot, i.wingSlot, i.mountType, i.dye, i.hairDye
+                    i.legSlot, i.wingSlot, i.mountType, i.dye, i.hairDye, i.placeStyle
                 };
             }).ToArray();
             var npcs = NpcIds().Select(id => {
@@ -90,6 +90,7 @@ public sealed class Export : ModSystem
                 id, key = WallID.Search.GetName(id), housing = Main.wallHouse[id]
             }).ToArray();
             var data = new { game = Main.versionNumber, items, npcs, recipes, groups, projectiles, buffs, tiles, walls,
+                tileObjects = TileObjects.Export(items.Select(i => ((int)i.createTile, (int)i.placeStyle))),
                 en = Names("en-US"), zh = Names("zh-Hans") };
             File.WriteAllText(Path.Combine(root, "tables.json"), JsonSerializer.Serialize(data));
             Environment.Exit(0);
