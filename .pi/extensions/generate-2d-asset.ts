@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { furnitureParameters } from "../lib/furniture-art.ts";
 import { runArtGeneration } from "../lib/art-generation.ts";
 import {
   hasRecolorInput,
@@ -19,14 +20,15 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate images, static or animated item icons, food sprite sheets and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item and food outputs include an HTML Art Card. Animated item cards play the animation.",
+      "Generate images, static or animated item icons, food, furniture and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item, food and furniture outputs include an HTML Art Card. Furniture cards let the player switch between states.",
     promptSnippet:
-      "Generate Terraria images, static and animated items, food sprite sheets and videos. Finish saved artwork offline.",
+      "Generate Terraria images, static and animated items, food, furniture and videos. Finish saved artwork offline.",
     promptGuidelines: [
       "Use generate_2d_asset for requested new artwork. Confirm each paid request separately.",
       "Use generate_2d_asset resume for a pending video and finish for offline processing. Never resubmit an uncertain job.",
     ],
     parameters: Type.Object({
+      ...furnitureParameters,
       action: Type.Union([
         Type.Literal("generate"),
         Type.Literal("finish"),
@@ -37,6 +39,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("item"),
         Type.Literal("animated_item"),
         Type.Literal("food"),
+        Type.Literal("furniture"),
         Type.Literal("video"),
       ]),
       prompt: Type.Optional(
@@ -48,13 +51,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Optional style PNG for images and items. For animated_item, use a single frame. Video requires an approved first frame. Food uses a built-in style reference.",
+            "Optional style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
           description:
-            "Optional player image as the primary design reference for image, item, animated_item or food generation.",
+            "Optional player image as the primary design reference for image, item, animated_item, food or furniture generation.",
         }),
       ),
       out: Type.Optional(
@@ -71,7 +74,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size.",
+            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size. Furniture uses tileSize.",
         }),
       ),
       block: Type.Optional(
@@ -86,7 +89,7 @@ export default function register(pi: ExtensionAPI) {
           [Type.String(), Type.Array(Type.String(), { maxItems: 256 })],
           {
             description:
-              "Optional color list or project palette file. The tool includes these colors in the image prompt and applies them during offline processing. For animated_item and food, a supplied palette replaces the automatic palette and outline treatment.",
+              "Optional color list or project palette file. The tool includes these colors in the image prompt and applies them during offline processing. For animated_item, food and furniture, a supplied palette replaces the automatic palette and outline treatment.",
           },
         ),
       ),
@@ -121,6 +124,7 @@ export default function register(pi: ExtensionAPI) {
         params.type === "image" ||
         params.type === "video" ||
         params.type === "animated_item" ||
+        params.type === "furniture" ||
         (!("modDir" in params) &&
           (params.type === "item" || params.type === "food"))
       ) {

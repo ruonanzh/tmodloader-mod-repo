@@ -35,6 +35,74 @@ ${item.clipped ? '<p class="notice">Some pixels fall outside the preview. Check 
 </section>`;
 }
 
+type Furniture = {
+  width: number;
+  height: number;
+  views: { label: string; png: Buffer }[];
+  icon?: Buffer;
+};
+
+function furnitureViews(
+  { width, height, views, icon }: Furniture,
+  original: Buffer | undefined,
+  asset: Buffer,
+) {
+  const w = width * 16,
+    h = height * 16;
+  const selectors =
+    views.length === 1
+      ? ""
+      : views
+          .map(
+            ({ png }, i) =>
+              `<label><input type="radio" name="state" value="${i}" aria-label="State ${i + 1}" ${i === 0 ? "checked" : ""}>${img(png, w, h, "State " + (i + 1))}</label>`,
+          )
+          .join("");
+  const panels = views
+    .map(
+      ({ label, png }) => `<div class="sprite">
+    <p>${escape(label)}</p>
+    <div class="scene">${img(png, w * 4, h * 4, label)}</div>
+    <div class="actual">${img(png, w, h, label)} <small>1×</small></div>
+  </div>`,
+    )
+    .join("");
+  const rules =
+    selectors &&
+    views
+      .map(
+        (_, i) =>
+          `.states:has(input[value="${i}"]:checked) .sprite:nth-child(${i + 1}){display:block}`,
+      )
+      .join("");
+  const source = (bytes: Buffer, title: string) => {
+    const size = readPngSize(bytes);
+    return `<section><h2>${title}</h2>${img(bytes, size.width, size.height, title)}</section>`;
+  };
+  return `<style>
+.art-card{max-width:970px;overflow-wrap:anywhere}.art-card h1,.art-card h2{font-family:inherit;margin:0 0 12px}
+.art-card h1{font-size:26px}.art-card h2{font-size:18px}.art-card section{border-radius:12px}
+.art-card .furniture{grid-template-columns:180px 1fr;margin-bottom:16px}
+.art-card .states{grid-column:span 1;text-align:center;overflow:auto}
+.art-card .picker,.actual{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.art-card .picker label{position:relative;padding:6px 12px;background:var(--ground);margin:0;border:2px solid transparent;border-radius:8px;cursor:pointer}
+.picker label:has(:checked){border-color:var(--accent)}.picker label:focus-within{outline:1px solid white}
+.picker input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.art-card img{margin:auto;max-width:100%;height:auto}.picker img{object-fit:contain;max-height:54px}
+.art-card .actual{margin-top:12px}.actual img{margin:0}
+.sprite{display:${selectors ? "none" : "block"}}.sprite p{color:var(--accent)}
+.scene{background:linear-gradient(#273d5a,#526985);padding:14px 0 0;border-radius:8px;overflow:auto}
+.scene:after{content:"";display:block;height:20px;border-top:4px solid #bc9056;background:repeating-linear-gradient(90deg,#714630 0 58px,#503426 58px 62px)}
+.art-card .sources img{max-height:340px;object-fit:contain}
+@container(max-width:630px){.art-card .furniture{grid-template-columns:1fr}}
+${rules}
+</style>
+<main class="${icon ? "furniture" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 128, 128, "Inventory icon")}<div class="actual">${img(icon, 32, 32, "Inventory icon")} <small>1×</small></div></section>` : ""}
+<section class="states"><h2>Placed furniture · ${width} × ${height} tiles</h2>
+<div class="picker">${selectors}</div><div>${panels}</div></section></main>
+<main class="sources">${original ? source(original, "Original artwork") : ""}${source(asset, "Finished tile sheet")}</main>`;
+}
+
 export function renderArtCard(
   name: string,
   original: Buffer | undefined,
@@ -46,6 +114,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
+  furniture?: Furniture,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -73,7 +142,16 @@ export function renderArtCard(
             escape(name) +
             "</h2>" +
             (loop
-              ? (a ? '<div class="native">' + img(loop, a.frameWidth, a.frameHeight, name + " native loop") + '</div>' : "") +
+              ? (a
+                  ? '<div class="native">' +
+                    img(
+                      loop,
+                      a.frameWidth,
+                      a.frameHeight,
+                      name + " native loop",
+                    ) +
+                    "</div>"
+                  : "") +
                 preview(loop, name + " loop", zoom) +
                 "<p>" +
                 escape(timing ?? "") +
@@ -126,6 +204,6 @@ ${
 @container(max-width:500px){.art-card td img{width:112px;height:auto;max-width:100%}.art-card td img[width="156"]{width:104px}}
 `
 }
-</style><body class="art-document"><div class="art-card"><h1>${escape(name)}</h1>${facts}${itemViews(item, Boolean(original))}${review}${original && item !== undefined ? "<h2>Sprite comparison</h2>" : sheet ? "<h2>Complete sheets</h2>" : ""}<main>${original ? iconViews(original, "Original") : ""}${iconViews(asset, original ? "Proposal" : "Finished")}</main>
+</style><body class="art-document"><div class="art-card"><h1>${escape(name)}</h1>${furniture ? furnitureViews(furniture, original, asset) : `${facts}${itemViews(item, Boolean(original))}${review}${original && item !== undefined ? "<h2>Sprite comparison</h2>" : sheet ? "<h2>Complete sheets</h2>" : ""}<main>${original ? iconViews(original, "Original") : ""}${iconViews(asset, original ? "Proposal" : "Finished")}</main>`}
 <label>What should change?<textarea name="feedback" rows="4"></textarea></label></div></body></html>`;
 }

@@ -4,6 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng } from "./art-png.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
+import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
 import { markdownPath } from "./asset-worker.ts";
@@ -38,7 +39,9 @@ export async function processArtwork(
     action: string;
     source: string;
     out?: string;
-    type?: "image" | "item" | "animated_item" | "food";
+    type?: "image" | "item" | "animated_item" | "food" | "furniture";
+    tileSize?: number[];
+    states?: string[];
     crop?: number[];
     mode?: ArtParams["mode"];
     map?: object;
@@ -70,6 +73,10 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (type === "furniture") {
+    if (action !== "preview") throw Error("INVALID_ACTION");
+    return previewFurniture(root, mod, input);
+  }
   if (type === "animated_item") {
     if (action === "animate" || crop || animation || strength !== undefined)
       throw Error("INVALID_ACTION");
@@ -259,6 +266,7 @@ export async function generateArtwork(
     (type !== "image" &&
       type !== "item" &&
       type !== "animated_item" &&
+      type !== "furniture" &&
       type !== "food") ||
     taskId ||
     frames
@@ -280,7 +288,9 @@ export async function generateArtwork(
     palette,
     delivery: type === "image" ? "png" : type,
     duration: input.duration,
-    size: food ? undefined : size,
+    tileSize: input.tileSize,
+    states: input.states,
+    size: food || type === "furniture" ? undefined : size,
     block: food ? undefined : block,
   } as const;
   let result: Result;
@@ -315,6 +325,13 @@ export async function generateArtwork(
           reference: reference ?? "",
           chromaKey,
         },
+        signal,
+      );
+    if (type === "furniture")
+      return finishFurniture(
+        root,
+        mod,
+        { ...common, source, chromaKey },
         signal,
       );
     const saved = join(job, "original.png");
@@ -395,7 +412,23 @@ export async function artReply(
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
   if (png) {
-    if (typeof details.card === "string") {
+    if (details.furniture) {
+      const { width, height, columns, rows } = details.furniture as Record<
+        string,
+        number
+      >;
+      lines.push(
+        `Tile size: ${width} × ${height}`,
+        `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`,
+        "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
+        "",
+        "[Art Card](" + markdownPath(String(details.card)) + ")",
+        "",
+        "[Tile PNG](" + markdownPath(output) + ")",
+      );
+      if (typeof details.item === "string")
+        lines.push("", "[Item PNG](" + markdownPath(details.item) + ")");
+    } else if (typeof details.card === "string") {
       lines.push(
         "[Art Card](" + markdownPath(details.card) + ")",
         "",

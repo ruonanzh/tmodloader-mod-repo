@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { furnitureParameters } from "../lib/furniture-art.ts";
 import { artReply, processArtwork } from "../lib/art-commands.ts";
 
 const colorPattern = "^#[0-9A-Fa-f]{6}$";
@@ -10,13 +11,14 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor a PNG, animate a static item icon or create an Art Card from an existing item or food PNG offline. Use animated_item for an existing vertical animation sheet. Animated item cards play the animation and include frame timing.",
+      "Recolor a PNG, animate a static item icon or create an Art Card from existing item, food or furniture artwork offline. Animated item cards play the animation. Furniture cards let the player switch between states.",
     promptSnippet:
       "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
       "Use process_2d_asset for offline recoloring, item animation and Art Cards. Reuse the returned PNG for packaging.",
     ],
     parameters: Type.Object({
+      ...furnitureParameters,
       action: Type.Union([
         Type.Literal("recolor"),
         Type.Literal("animate"),
@@ -29,16 +31,17 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("item"),
             Type.Literal("animated_item"),
             Type.Literal("food"),
+            Type.Literal("furniture"),
           ],
           {
             description:
-              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet or food for a three-row food sheet. Defaults to image.",
+              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet, food for a three-row food sheet or furniture for a furniture tile sheet. Defaults to image.",
           },
         ),
       ),
       source: Type.String({
         description:
-          "Project PNG or an extracted game PNG. For animated_item and food, use the complete sprite sheet.",
+          "Project PNG or an extracted game PNG. For animated_item, food and furniture, use the complete sprite sheet.",
       }),
       out: Type.Optional(
         Type.String({

@@ -28,8 +28,8 @@ Translate the label and keep the actual workspace-relative path.
 
 ## Deliver finished art
 
-For tool-created art, link the finished PNG for the selected version once.
-If the art tool returns an Art Card, share it with the finished PNG.
+For tool-created art, link each finished PNG for the selected version once.
+If the art tool returns an Art Card, share it with the finished artwork.
 Link the summary Mod Page once.
 
 Use actual workspace-relative paths. Omit missing entries. Translate the labels.

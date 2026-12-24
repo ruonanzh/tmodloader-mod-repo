@@ -873,3 +873,108 @@ test("animated items share 24 colors across four frames on generate and finish",
   }
   assert.equal(post.mock.callCount(), 1);
 });
+
+test("furniture generates a tile sheet, matching icon and selectable states, then replays offline", async (t) => {
+  const { cwd, file, run, bytes, png } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const raw = decodePng(png(128, 128));
+  const states = ["Closed", "Open <left>", "Open right"];
+  for (let y = 0; y < 128; y++)
+    for (let x = 0; x < 128; x++)
+      raw.rgba[(y * 128 + x) * 4] = [32, 100, 180, 245][
+        (x >> 6) + 2 * (y >> 6)
+      ];
+  const fetch = t.mock.method(globalThis, "fetch", async (_, init) => {
+    const body = JSON.parse(init.body);
+    assert.match(body.prompt, /2 × 2/);
+    for (const state of states) assert.ok(body.prompt.includes(state));
+    return arkPngResponse(encodePng(raw));
+  });
+  const type = "furniture",
+    out = file("cabinet.png");
+  writeFileSync(join(cwd, file("cabinet.item.png")), png(8, 8));
+  const result = await run({
+    action: "generate",
+    type,
+    states,
+    tileSize: [3, 2],
+    prompt: "A cabinet",
+    out,
+  });
+  const { path, card, item, raw: source } = result.details;
+  assert.ok(result.details.ok, JSON.stringify(result.details));
+  assert.notEqual(path, out);
+  assert.equal(item, path.replace(/\.png$/, ".item.png"));
+  assert.ok(bytes(item).length);
+  assert.match(result.content[0].text, /\[Tile PNG\].*\n\n\[Item PNG\]/);
+  const sheet = decodePng(bytes(path));
+  assert.deepEqual([sheet.width, sheet.height], [108, 72]);
+  const at = (x, y) => sheet.rgba.readUInt32BE(4 * (x + y * 108));
+  assert.equal(new Set([at(24, 12), at(78, 12), at(24, 48)]).size, 3);
+  assert.equal(at(16, 12), 0);
+  assert.equal(at(24, 17), 0);
+  assert.equal(at(78, 48), 0);
+  assert.match(bytes(card).toString(), /Open &lt;left&gt;/);
+  const replay = await run({
+    type,
+    source,
+    action: "finish",
+    out: file("copy.png"),
+  });
+  assert.deepEqual(bytes(replay.details.path), bytes(path));
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("single furniture defaults to two tiles square and can refresh a card without an icon", async (t) => {
+  const { cwd, file, run, bytes, png, ctx } = await fixture(t, "generate");
+  const source = file("raw.png"),
+    type = "furniture";
+  writeFileSync(join(cwd, source), png(72, 72));
+  const { details } = await run({
+    type,
+    source,
+    action: "finish",
+    out: file("desk.png"),
+  });
+  const sheet = decodePng(bytes(details.path));
+  assert.deepEqual([sheet.width, sheet.height], [36, 36]);
+  assert.doesNotMatch(bytes(details.card).toString(), /type="radio"/);
+  let tool;
+  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+    registerTool(v) {
+      tool = v;
+    },
+  });
+  rmSync(join(cwd, details.item));
+  const preview = await tool.execute(
+    "preview",
+    { action: "preview", type, source: details.path },
+    undefined,
+    undefined,
+    ctx,
+  );
+  assert.equal(preview.details.ok, true);
+  assert.notEqual(preview.details.card, details.card);
+  assert.doesNotMatch(preview.content[0].text, /Item PNG/);
+  assert.match(preview.content[0].text, /Tile PNG/);
+});
+
+test("furniture uses one baseline for all states when the art is wider than its footprint", async (t) => {
+  const { cwd, file, run, bytes, png } = await fixture(t, "generate");
+  const raw = decodePng(png(160, 40));
+  for (let y = 30; y < 40; y++) raw.rgba.fill(0, y * 640, y * 640 + 320);
+  const source = file("screen.png");
+  writeFileSync(join(cwd, source), encodePng(raw));
+  const { details } = await run({
+    action: "finish",
+    type: "furniture",
+    states: ["A", "B"],
+    source,
+    out: file("sheet.png"),
+  });
+  const { width, rgba } = decodePng(bytes(details.path));
+  const alpha = (x, y) => rgba[4 * (x + y * width) + 3];
+  assert.equal(alpha(42, 33), 255);
+  assert.equal(alpha(6, 33), 0);
+  assert.equal(alpha(6, 29), 255);
+});

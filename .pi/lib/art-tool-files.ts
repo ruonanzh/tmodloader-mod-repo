@@ -219,7 +219,8 @@ export function publishArtwork(
   out: string | undefined,
   png: Buffer,
   html?: string,
-) {
+  icon?: Buffer,
+): { path: string; card?: string; item?: string } {
   const preview = join(mod, ".preview");
   const requested = out ?? join(preview, randomUUID() + ".png");
   if (!html) return { path: publishArtOutput(root, requested, png) };
@@ -234,6 +235,8 @@ export function publishArtwork(
   const cardBytes = Buffer.from(html);
   for (const name of [stem, stem + "_" + randomUUID()]) {
     const path = join(parent, name + ext);
+    const item = icon && join(parent, name + ".item.png");
+    if (item && checkedPath(root, item, "file")) continue;
     if (checkedPath(root, path, "file")) continue;
     let card = join(cardDir, name + ".modpage.html");
     if (checkedPath(root, card, "file"))
@@ -241,13 +244,23 @@ export function publishArtwork(
     try {
       publish(root, card, cardBytes, true);
       try {
-        publish(root, path, png, true);
+        if (item && icon) publish(root, item, icon, true);
+        try {
+          publish(root, path, png, true);
+        } catch (error) {
+          if (item) unlinkSync(item);
+          throw error;
+        }
       } catch (error) {
         if (readChecked(root, card, cardBytes.length)?.equals(cardBytes))
           unlinkSync(card);
         throw error;
       }
-      return { path: portablePath(root, path), card: portablePath(root, card) };
+      return {
+        path: portablePath(root, path),
+        card: portablePath(root, card),
+        ...(item && { item: portablePath(root, item) }),
+      };
     } catch (error) {
       if (!(error instanceof Error) || error.message !== "OUTPUT_CONFLICT")
         throw error;

@@ -27,7 +27,7 @@ test("General delivery links the PNG and summary", () => {
     assert.ok(reply.includes("| `" + path + "` |"));
   assert.match(
     reply,
-    /If the art tool returns an Art Card, share it with the finished PNG\./,
+    /Art Card, share it with the finished artwork/,
   );
   assert.doesNotMatch(skill("how-to-speak"), /design_card_path|"preview":"item"/i);
   assert.match(reply, /Omit missing entries/);

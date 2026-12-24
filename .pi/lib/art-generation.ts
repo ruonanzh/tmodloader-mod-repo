@@ -5,6 +5,11 @@ import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
 import { generateAnimatedItem } from "./animated-item.ts";
+import {
+  furnitureLayout,
+  furniturePrompt,
+  generateFurniture,
+} from "./furniture-art.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
@@ -102,6 +107,8 @@ export async function runArtGeneration(
       params.name ?? (out && createHash("sha256").update(out).digest("hex"));
     const job = jobPath(workspace, mod, "art-", name);
 
+    const furniture =
+      params.delivery === "furniture" ? furnitureLayout(params) : undefined;
     const food = params.delivery === "food";
     const animated = params.delivery === "animated_item";
     const withoutReference =
@@ -126,7 +133,7 @@ export async function runArtGeneration(
     const canvas = artCanvas(
       grid.width,
       grid.height,
-      food || animated ? [1024, 1024] : params.canvas,
+      food || animated || furniture ? [1024, 1024] : params.canvas,
     );
     const style = withoutReference
       ? undefined
@@ -146,6 +153,7 @@ export async function runArtGeneration(
       bottom: canvas[1] - y - h,
     };
     let prompt = requireArtPrompt(params.prompt);
+    if (furniture) prompt += furniturePrompt(furniture);
     if (animated)
       prompt +=
         " Create a four-frame pixel art sprite sheet." +
@@ -218,6 +226,9 @@ export async function runArtGeneration(
           background: "transparent",
           geometry,
           masked: !!mask,
+          ...(furniture
+            ? { tileSize: params.tileSize, states: params.states }
+            : {}),
           ...(animated ? { duration: params.duration ?? 0.4 } : {}),
           ...(withoutReference ? { withoutReference: true } : {}),
           palette,
@@ -228,40 +239,51 @@ export async function runArtGeneration(
       finish: async (_recipe, bytes, raw) => ({
         ...metadata,
         raw,
-        ...(animated
-          ? await generateAnimatedItem(
+        ...(furniture
+          ? await generateFurniture(
               workspace,
               mod,
-              params,
+              out,
               bytes,
-              geometry.size,
+              furniture,
               grid.block,
               palette,
               signal,
             )
-          : await finishStaticArt(
-              workspace,
-              mod,
-              {
-                modDir: params.modDir,
-                type: params.type === "image" ? "static" : params.type,
-                delivery: params.delivery,
-                reference: params.reference,
-                name: params.name,
-                action: "process",
-                itemPreview: params.itemPreview,
-                source: raw,
-                geometry,
-                block: grid.block,
-              },
-              source,
-              bytes,
-              palette,
-              mask,
-              signal,
-              job,
-              out,
-            )),
+          : animated
+            ? await generateAnimatedItem(
+                workspace,
+                mod,
+                params,
+                bytes,
+                geometry.size,
+                grid.block,
+                palette,
+                signal,
+              )
+            : await finishStaticArt(
+                workspace,
+                mod,
+                {
+                  modDir: params.modDir,
+                  type: params.type === "image" ? "static" : params.type,
+                  delivery: params.delivery,
+                  reference: params.reference,
+                  name: params.name,
+                  action: "process",
+                  itemPreview: params.itemPreview,
+                  source: raw,
+                  geometry,
+                  block: grid.block,
+                },
+                source,
+                bytes,
+                palette,
+                mask,
+                signal,
+                job,
+                out,
+              )),
       }),
       failed: (error) => ({
         ok: false,
