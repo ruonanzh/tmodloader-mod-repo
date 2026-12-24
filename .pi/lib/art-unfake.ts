@@ -80,7 +80,7 @@ export async function unfakeVisiblePalette(
 export async function unfakePixels(
   image: PngImage,
   scale: number,
-  palette?: readonly string[],
+  palette?: readonly string[] | number,
   signal?: AbortSignal,
   reserveColor?: string,
   method: "dominant" | "nearest" = "dominant",
@@ -97,8 +97,9 @@ export async function unfakePixels(
       await exec([
         "quantize",
         source,
-        "--palette",
-        paletteFile,
+        ...(typeof palette === "number"
+          ? ["-c", String(palette)]
+          : ["--palette", paletteFile]),
         ...reserve,
         "-o",
         output,
@@ -107,7 +108,8 @@ export async function unfakePixels(
     };
     let result = input;
     if (palette) {
-      await writeFile(paletteFile, palette.join("\n") + "\n", { signal });
+      if (typeof palette !== "number")
+        await writeFile(paletteFile, palette.join("\n") + "\n", { signal });
       // Video frames and exact color edits retain the nearest-sampling path.
       if (method === "nearest" && scale !== 1)
         result = await quantize(result, "mapped.png");

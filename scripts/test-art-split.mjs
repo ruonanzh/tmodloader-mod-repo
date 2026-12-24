@@ -544,3 +544,46 @@ test("existing food keeps its layout and supports card-only delivery", async (t)
     assert.match(bytes(path).toString(), /<h2>Plated<\/h2>/);
   assert.deepEqual(bytes(card.path), bytes(r.path));
 });
+
+test("food darkens one logical pixel inside each silhouette", async () => {
+  const { foodSheet } = await import("../.pi/lib/food-art.ts");
+  const raw = encodePng({
+    width: 80,
+    height: 80,
+    rgba: Buffer.alloc(80 * 80 * 4, Buffer.from([200, 100, 50, 255])),
+  });
+  const { rgba } = decodePng(await foodSheet(raw));
+  const pixel = (x, y) => rgba.readUInt32BE(4 * (y * 40 + x));
+  for (const [x, y] of [
+    [0, 0],
+    [10, 52],
+    [10, 102],
+  ]) {
+    assert.equal(pixel(x, y), 0x68341aff);
+    assert.equal(pixel(x + 1, y + 1), 0x68341aff);
+    assert.equal(pixel(x + 2, y + 2), 0xc86432ff);
+  }
+  assert.equal(pixel(10, 40) & 255, 0);
+  assert.equal(pixel(10, 100) & 255, 0);
+});
+
+test("food shares a 24-color budget across all rows and respects explicit colors", async () => {
+  const { foodSheet } = await import("../.pi/lib/food-art.ts");
+  const rgba = Buffer.alloc(80 * 80 * 4);
+  for (let i = 0; i < 6400; i++)
+    rgba.set([(i % 80) * 3, Math.floor(i / 80) * 3, 100, 255], 4 * i);
+  const raw = encodePng({ width: 80, height: 80, rgba });
+  const colors = (sheet) => {
+    const pixels = decodePng(sheet).rgba;
+    const set = new Set();
+    for (let i = 0; i < pixels.length; i += 4)
+      if (pixels[i + 3]) set.add(pixels.readUInt32BE(i));
+    return set;
+  };
+  const automatic = colors(await foodSheet(raw));
+  assert.ok(automatic.size > 16 && automatic.size <= 24, automatic.size);
+  assert.deepEqual(
+    colors(await foodSheet(raw, ["#112233"])),
+    new Set([0x112233ff]),
+  );
+});

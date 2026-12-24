@@ -2,7 +2,8 @@ import { basename, extname } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { runAssetWorker } from "./asset-worker.ts";
 import { readArtReference } from "./art-tool-files.ts";
-import { decodePng, encodePng } from "./art-png.ts";
+import { decodePng, encodePng, type PngImage } from "./art-png.ts";
+import { unfakePixels } from "./art-unfake.ts";
 import { layout } from "./art-layout.ts";
 import { cut, inspectFrame } from "./battle-art.ts";
 import { newImage, processStatic } from "./static-art.ts";
@@ -32,6 +33,48 @@ function foodLayout(width: number, height: number) {
     ...layout("item_sheet", { template: "food" }, width, height),
     template: "food",
   };
+}
+
+// Keep one sample per visible 2x2 block. All three rows share one palette.
+async function styleFood(sheet: PngImage, signal?: AbortSignal) {
+  const { width, height, rgba } = sheet;
+  const stride = width * 4;
+  const rowHeight = height / 3;
+  const offsets: number[] = [];
+  const samples: Buffer[] = [];
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const i = y * stride + 4 * x;
+      const alpha = i + 3;
+      if (!rgba[alpha]) continue;
+      const color = Buffer.from(rgba.subarray(i, i + 4));
+      const edge =
+        x === 0 ||
+        x + 2 === width ||
+        y % rowHeight === 0 ||
+        (y + 2) % rowHeight === 0 ||
+        !rgba[alpha - 8] ||
+        !rgba[alpha + 8] ||
+        !rgba[alpha - 2 * stride] ||
+        !rgba[alpha + 2 * stride];
+      if (edge)
+        for (let c = 0; c < 3; c++) color[c] = Math.round(color[c] * 0.52);
+      offsets.push(i);
+      samples.push(color);
+    }
+  }
+  if (!samples.length) return;
+  const reduced = await unfakePixels(
+    { width: samples.length, height: 1, rgba: Buffer.concat(samples) },
+    1,
+    24,
+    signal,
+  );
+  for (const [index, i] of offsets.entries()) {
+    const color = reduced.rgba.subarray(index * 4, index * 4 + 4);
+    rgba.fill(color, i, i + 8);
+    rgba.fill(color, i + stride, i + stride + 8);
+  }
 }
 
 export async function foodSheet(
@@ -70,6 +113,7 @@ export async function foodSheet(
     const x = 2 * Math.floor((40 - plate.width) / 4);
     paste(sheet, cells[2], plate, [x, 38 - plate.height], false, true);
   }
+  if (!palette) await styleFood(sheet, signal);
   return encodePng(sheet);
 }
 
