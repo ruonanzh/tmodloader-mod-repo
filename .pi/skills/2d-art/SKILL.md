@@ -32,8 +32,9 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Hair](../2d-hair/SKILL.md) for normal and under-hat styles.
 - [Player skin](../2d-player-skin/SKILL.md) for shared base parts.
 
-For other artwork, use [static images](../2d-static/SKILL.md) to recolor, generate or check a single image.
-Use [sprite sheets](../2d-sheet/SKILL.md) when the game samples multiple cells from one PNG.
+Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.
+
+Use [sprite sheets](../2d-sheet/SKILL.md) for multiple frames, layers or fixed sprite positions.
 
 ## Choose a tool
 

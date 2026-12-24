@@ -71,6 +71,8 @@ Confirm each paid request separately.
 Describe the subject, shape, materials and colors.
 Use the game reference for the visual style and pixel scale.
 
+The tool automatically fits the visible subject to the target image and preserves its aspect ratio.
+
 ### Game reference
 
 Example: a flaming longsword with an obsidian crossguard.

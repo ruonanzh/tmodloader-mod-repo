@@ -90,7 +90,14 @@ Follow [static images](../2d-static/SKILL.md) for AI-generated artwork.
 Call `generate_2d_asset` after paid confirmation.
 
 ```json
-{"action":"generate","type":"image","preview":"item","reference":"your_mods/star/.preview/original.png","prompt":"Draw a purple star pendant with a short gold chain.","size":[32,32],"block":2,"out":"your_mods/star/.preview/star_v1.png"}
+{
+  "action": "generate",
+  "type": "image",
+  "preview": "item",
+  "reference": "your_mods/flame/.preview/volcano.png",
+  "prompt": "A flaming longsword with a white-hot blade, curling orange and crimson flames along both edges, a dark obsidian crossguard set with a glowing ruby, and a black leather grip.",
+  "out": "your_mods/flame/.preview/sword_v3.png"
+}
 ```
 
 ## Integrate item art into tModLoader
