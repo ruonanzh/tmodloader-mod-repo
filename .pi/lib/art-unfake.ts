@@ -83,6 +83,7 @@ export async function unfakePixels(
   palette?: readonly string[],
   signal?: AbortSignal,
   reserveColor?: string,
+  method: "dominant" | "nearest" = "dominant",
 ): Promise<PngImage> {
   signal?.throwIfAborted();
   if (scale === 1 && !palette) return image;
@@ -117,7 +118,7 @@ export async function unfakePixels(
         "-s",
         String(scale),
         "-m",
-        "nearest",
+        method,
         "--no-align",
         "--no-elastic",
         "-o",

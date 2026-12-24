@@ -278,3 +278,24 @@ test("mixed references require an explicit grid before resampling", async () => 
   );
   assert.equal(measureGrid(ref, 1).uncertain, false);
 });
+
+test("static art uses the dominant color per logical block and keeps the native grid", { skip: !native }, async () => {
+  const ref = png(4, 2, (x) => (x < 2 ? dark : clear));
+  // Each 10x10 cell has a small contrasting spot at its sampling center.
+  const raw = png(20, 10, (x, y) => {
+    if ([4, 5].includes(x % 10) && [4, 5].includes(y)) return orange;
+    return x < 10 ? dark : clear;
+  });
+  const result = await processStatic(ref, raw, { block: 2 });
+  assert.equal(result.scale, 10);
+  const output = decodePng(result.png);
+  assert.deepEqual([output.width, output.height], [4, 2]);
+  for (let y = 0; y < 2; y++) {
+    for (let x = 0; x < 2; x++) assert.deepEqual(at(output, x, y), dark);
+    // RGB values under fully transparent pixels do not affect the sprite.
+    for (let x = 2; x < 4; x++) assert.equal(at(output, x, y)[3], 0);
+  }
+
+  const video = await processStatic(ref, raw, { block: 2, method: "nearest" });
+  assert.deepEqual(at(decodePng(video.png), 0, 0), orange);
+});

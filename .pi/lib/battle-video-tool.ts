@@ -442,6 +442,7 @@ export async function runBattleVideoTool(
       {
         geometry,
         block: receipt.block,
+        method: "nearest",
         palette: receipt.palette?.length ? receipt.palette : undefined,
         chromaKey: "#ff00ff",
       },

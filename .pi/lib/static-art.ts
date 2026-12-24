@@ -549,6 +549,7 @@ export function checkStatic(
   };
 }
 export type ProcessOptions = {
+  method?: "dominant" | "nearest";
   block?: number;
   crop?: ArtCrop;
   geometry?: StaticGeometry;
@@ -624,7 +625,9 @@ export async function processStatic(
       inspectGrid(mask, block, origin).mixed)
   )
     throw Error("INVALID_MASK");
-  const logical = await unfakePixels(input, scale, palette, signal);
+  // Dominant uses binary alpha. Exact color replacement must preserve opacity.
+  const method = options.method ?? (options.recolor ? "nearest" : "dominant");
+  const logical = await unfakePixels(input, scale, palette, signal, undefined, method);
   if (logical.width !== cols || logical.height !== rows)
     throw Error("INVALID_LOGICAL_SIZE");
   const colors = new Map(
