@@ -47,7 +47,7 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Style PNG for image or item generation. Use the approved first frame for video. Food uses a built-in style reference.",
+            "Optional style PNG for image or item generation. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
@@ -70,14 +70,14 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in pixels. Defaults to the reference size. Food uses a fixed size.",
+            "Target width and height in pixels. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size.",
         }),
       ),
       block: Type.Optional(
         Type.Integer({
           minimum: 1,
           description:
-            "Pixel block size. The tool detects it automatically unless specified. Food uses 2 × 2 pixels.",
+            "Pixel block size. The tool detects it from the reference. Without a reference, the default is 2. Food uses 2 × 2 pixels.",
         }),
       ),
       palette: Type.Optional(

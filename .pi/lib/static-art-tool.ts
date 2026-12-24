@@ -35,6 +35,7 @@ import {
 import {
   measureGrid,
   fitReference,
+  staticTarget,
   processStatic,
   recolorStatic,
   checkStatic,
@@ -103,7 +104,7 @@ function restoreRecipe(
   workspace: string,
   mod: string,
   p: ArtParams,
-  reference: Buffer,
+  reference?: Buffer,
 ) {
   if (
     !p.source ||
@@ -123,6 +124,7 @@ function restoreRecipe(
   const recipe = readGenerationReceipt(workspace, job) as
     | {
         geometry?: StaticGeometry;
+        withoutReference?: boolean;
         palette?: unknown;
         grid?: { block: number };
         masked?: boolean;
@@ -141,14 +143,20 @@ function restoreRecipe(
       throw Error(maskRequired);
     return p;
   }
-  if (!recipe.geometry) throw Error("INVALID_TASK_RECEIPT");
+  if (!recipe.geometry?.size) throw Error("INVALID_TASK_RECEIPT");
   const original = join(job, "original.png");
-  if (!reference.equals(readRequired(workspace, original)))
+  if (!reference && !recipe.withoutReference) throw Error("INPUT_NOT_FOUND");
+  if (reference && !reference.equals(readRequired(workspace, original)))
     throw Error(
       "REFERENCE_MISMATCH: Use the saved original as reference. Path: " +
         portablePath(workspace, original),
     );
-  const { width, height } = readPngSize(reference);
+  const { width, height } = reference
+    ? readPngSize(reference)
+    : {
+        width: recipe.geometry.size[0],
+        height: recipe.geometry.size[1],
+      };
   if (
     (recipe.palette !== undefined &&
       (!Array.isArray(recipe.palette) ||
@@ -210,8 +218,17 @@ export async function runStaticArtTool(
   const workspace = realpathSync.native(ctx.cwd);
   const mod = findBoundMod(ctx, workspace, p);
   const out = artOutput(workspace, mod, p);
-  let original = readArtReference(workspace, mod, p.reference);
-  if (p.action === "process" && p.source) {
+  const withoutReference =
+    !p.reference && p.action === "process" && !!p.source && !!p.delivery;
+  let original: Buffer;
+  if (withoutReference) {
+    p = restoreRecipe(workspace, mod, p);
+    if (!p.geometry) throw Error("INPUT_NOT_FOUND");
+    original = staticTarget(p.size ?? p.geometry.size);
+  } else {
+    original = readArtReference(workspace, mod, p.reference);
+  }
+  if (!withoutReference && p.action === "process" && p.source) {
     let size = p.size;
     if (
       !size &&
@@ -237,7 +254,8 @@ export async function runStaticArtTool(
     const { width, height } = readPngSize(reference);
     validateItemPreview(p, width, height);
   }
-  if (p.action === "process") p = restoreRecipe(workspace, mod, p, reference);
+  if (p.action === "process" && !withoutReference)
+    p = restoreRecipe(workspace, mod, p, reference);
   if (p.action === "refs") {
     const grid = measureGrid(reference, p.block);
 
@@ -311,9 +329,20 @@ export async function finishStaticArt(
   out?: string,
 ) {
   if (p.delivery === "food") {
-    const sheet = p.action === "recolor"
-      ? recolorStatic(reference, { mode: p.mode, map: p.map, targetColor: p.targetColor, gradient: p.gradient, mask }, signal)
-      : await foodSheet(raw, palette, p.chromaKey, signal);
+    const sheet =
+      p.action === "recolor"
+        ? recolorStatic(
+            reference,
+            {
+              mode: p.mode,
+              map: p.map,
+              targetColor: p.targetColor,
+              gradient: p.gradient,
+              mask,
+            },
+            signal,
+          )
+        : await foodSheet(raw, palette, p.chromaKey, signal);
     const html = await foodCard(workspace, mod, out ?? "Food", sheet, signal);
     signal?.throwIfAborted();
     return { ok: true, ...publishArtwork(workspace, mod, out, sheet, html) };
@@ -325,12 +354,18 @@ export async function finishStaticArt(
   const result =
     p.action === "process" &&
     (!cropped || palette || mask || p.chromaKey || p.recolor)
-      ? await processStatic(reference, raw, {
-          ...fit,
-          palette,
-          mask,
-          fitSubject: !!p.delivery && !!p.source && !p.crop && !mask && !p.pose,
-        }, signal)
+      ? await processStatic(
+          reference,
+          raw,
+          {
+            ...fit,
+            palette,
+            mask,
+            fitSubject:
+              !!p.delivery && !!p.source && !p.crop && !mask && !p.pose,
+          },
+          signal,
+        )
       : undefined;
   const png =
     p.action === "recolor"
@@ -354,7 +389,7 @@ export async function finishStaticArt(
             workspace,
             mod,
             { ...p, itemPreview: {} },
-            reference,
+            p.reference ? reference : png,
             png,
             signal,
           )
@@ -364,7 +399,7 @@ export async function finishStaticArt(
       p.delivery === "item"
         ? renderArtCard(
             p.name ?? "Terraria art",
-            reference,
+            p.reference ? reference : undefined,
             png,
             4,
             undefined,

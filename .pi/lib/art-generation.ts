@@ -8,6 +8,8 @@ import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
   fitReference,
+  staticTarget,
+  referenceGeometry,
   prepareStaticReference,
   measureGrid,
 } from "./static-art.ts";
@@ -100,20 +102,38 @@ export async function runArtGeneration(
     const job = jobPath(workspace, mod, "art-", name);
 
     const food = params.delivery === "food";
+    const withoutReference =
+      !food && params.type === "image" && !params.reference;
     const source = food
       ? await foodReference(workspace, mod, signal)
-      : fitReference(readArtReference(workspace, mod, params.reference), params.size);
-    let grid = measureGrid(source, params.block);
+      : withoutReference
+        ? staticTarget(params.size)
+        : fitReference(
+            readArtReference(workspace, mod, params.reference),
+            params.size,
+          );
+    let grid = measureGrid(
+      source,
+      params.block ?? (withoutReference ? 2 : undefined),
+    );
     if (params.type === "image" && grid.uncertain)
       grid = measureGrid(source, 1);
     validateItemPreview(params, grid.width, grid.height);
-    if (!grid.visible) throw Error("EMPTY_REFERENCE");
+    if (!withoutReference && !grid.visible) throw Error("EMPTY_REFERENCE");
     if (grid.uncertain) throw Error("VERIFY_GRID");
-    const canvas = artCanvas(grid.width, grid.height, food ? [1024, 1024] : params.canvas);
-    const { png, geometry } = prepareStaticReference(source, canvas);
+    const canvas = artCanvas(
+      grid.width,
+      grid.height,
+      food ? [1024, 1024] : params.canvas,
+    );
+    const style = withoutReference
+      ? undefined
+      : prepareStaticReference(source, canvas);
+    const geometry =
+      style?.geometry ?? referenceGeometry([grid.width, grid.height], canvas);
     const palette = getPalette(workspace, mod, params.palette);
     if (palette && palette.length > 256) throw new Error("PALETTE_REQUIRED");
-    const references = [{ name: "style.png", bytes: png }];
+    const references = style ? [{ name: "style.png", bytes: style.png }] : [];
     const identity = readPlayerReference(workspace, mod, params.playerRef);
     if (identity) references.push(identity);
     const [x, y, w, h] = geometry.crop;
@@ -124,9 +144,12 @@ export async function runArtGeneration(
       bottom: canvas[1] - y - h,
     };
     let prompt = requireArtPrompt(params.prompt);
-    if (identity) prompt += " Use image 2 as the primary design reference.";
-    if (palette) prompt += " Use this color palette: " + palette.join(", ") + ".";
-    if (params.pose) prompt += " Side view. Keep the baseline and frame spacing.";
+    if (identity)
+      prompt += ` Use image ${references.length} as the primary design reference.`;
+    if (palette)
+      prompt += " Use this color palette: " + palette.join(", ") + ".";
+    if (params.pose)
+      prompt += " Side view. Keep the baseline and frame spacing.";
     let mask: Buffer | undefined;
     if (params.mask) {
       mask = readRequired(
@@ -152,7 +175,9 @@ export async function runArtGeneration(
       geometry,
       grid,
       margins,
-      reference: portablePath(workspace, join(job, "original.png")),
+      reference: style
+        ? portablePath(workspace, join(job, "original.png"))
+        : undefined,
       request: portablePath(workspace, join(job, "request.json")),
     };
     const { finishStaticArt } = await import("./static-art-tool.ts");
@@ -165,14 +190,15 @@ export async function runArtGeneration(
       signal,
       dialog: {
         title: "Generate Terraria art",
-        message:
-          "Send the prompt and reference images to Ark for one paid image?",
+        message: references.length
+          ? "Send the prompt and reference images to Ark for one paid image?"
+          : "Send the prompt to Ark for one paid image?",
       },
       prepare: async () => ({
         canvas,
         references,
         localFiles: [
-          { name: "original.png", bytes: source },
+          ...(style ? [{ name: "original.png", bytes: source }] : []),
           ...(mask ? [{ name: "native-mask.png", bytes: mask }] : []),
         ],
         receipt: (region) => ({
@@ -183,6 +209,7 @@ export async function runArtGeneration(
           background: "transparent",
           geometry,
           masked: !!mask,
+          ...(withoutReference ? { withoutReference: true } : {}),
           palette,
           grid,
           margins,

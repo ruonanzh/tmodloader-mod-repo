@@ -17,7 +17,8 @@ Replacing that texture can change how the item looks in all three places.
 
 When the player wants to change the appearance of an existing item, use that item's original texture as the visual reference for the new artwork.
 
-For a new item, search for similar vanilla items with `find_game_asset`.
+For a new item, prefer a similar vanilla item as a reference for its appearance and dimensions.
+Use `find_game_asset` to find candidates.
 Search returns up to 10 candidates ranked by name relevance.
 A higher `score` means a closer name match.
 
@@ -28,7 +29,7 @@ For example, to find a reference for a roast duck wrap:
 ```
 
 Preview promising candidates together and choose the closest visual reference.
-If none are suitable, try related names, shapes, materials or uses.
+If none are suitable, you can generate the icon without a reference.
 
 ## Item with a static icon
 
@@ -118,6 +119,18 @@ Example: a flaming longsword.
   "reference": "your_mods/flame/.preview/volcano.png",
   "prompt": "A flaming longsword with a white-hot blade, curling orange and crimson flames along both edges, a dark obsidian crossguard set with a glowing ruby, and a black leather grip.",
   "out": "your_mods/flame/.preview/sword_v3.png"
+}
+```
+
+Example: a new magic book without a game reference.
+
+```json
+{
+  "action": "generate",
+  "type": "item",
+  "prompt": "A pixel art spell book with a violet leather cover, gold corners and a glowing cyan rune.",
+  "size": [28, 32],
+  "out": "your_mods/book/.preview/book_v1.png"
 }
 ```
 

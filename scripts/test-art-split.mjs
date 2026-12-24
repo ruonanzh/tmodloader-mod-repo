@@ -587,3 +587,85 @@ test("food shares a 24-color budget across all rows and respects explicit colors
     new Set([0x112233ff]),
   );
 });
+
+for (const type of ["image", "item"]) {
+  test(type + " can generate and finish without a style PNG", async (t) => {
+    const { cwd, ctx, call, bytes, file, png } = await fixture(t, "generate");
+    useArkImageCredential(t, cwd);
+    const post = t.mock.method(globalThis, "fetch", async () =>
+      arkPngResponse(png(64, 64)),
+    );
+    const playerRef = file("design.png");
+    writeFileSync(join(cwd, playerRef), png(56, 60));
+    const cases = [
+      {},
+      { size: [28, 32] },
+      { playerRef },
+      {
+        playerRef,
+        size: [45, 31],
+        block: 1,
+        palette: ["#ff0000"],
+      },
+      { palette: ["#ff0000"] },
+    ];
+    for (const [i, options] of cases.entries()) {
+      const result = await call({
+        type,
+        action: "generate",
+        prompt: "Book",
+        out: file(i + ".png"),
+        ...options,
+      });
+      assert.ok(result.ok, JSON.stringify(result));
+      const body = JSON.parse(post.mock.calls[i].arguments[1].body);
+      assert.equal(
+        body.prompt,
+        "Book" +
+          (options.playerRef
+            ? " Use image 1 as the primary design reference."
+            : "") +
+          (options.palette ? " Use this color palette: #ff0000." : ""),
+      );
+      if (options.playerRef)
+        assert.deepEqual(body.image, [
+          "data:image/png;base64," + bytes(playerRef).toString("base64"),
+        ]);
+      else assert.ok(!Object.hasOwn(body, "image"));
+      assert.equal(
+        ctx.ui.confirm.mock.calls[i].arguments[1],
+        options.playerRef
+          ? "Send the prompt and reference images to Ark for one paid image?"
+          : "Send the prompt to Ark for one paid image?",
+      );
+      assert.deepEqual(result.check.actual, options.size ?? [32, 32]);
+      assert.equal(result.grid.block, options.block ?? 2);
+      const job = join(cwd, result.raw, "..");
+      const files = readdirSync(job);
+      assert.ok(
+        !files.includes("style.png") && !files.includes("original.png"),
+      );
+      if (options.palette) {
+        const { width, height, rgba } = decodePng(bytes(result.path));
+        const center = Math.floor(height / 2) * width + Math.floor(width / 2);
+        assert.equal(rgba.readUInt32BE(4 * center), 0xff0000ff);
+      }
+      const again = await call({
+        action: "finish",
+        type,
+        source: result.raw,
+        out: file(i + "-again.png"),
+      });
+      assert.ok(again.ok, JSON.stringify(again));
+      assert.deepEqual(bytes(again.path), bytes(result.path));
+      for (const output of [result, again]) {
+        if (type === "item") {
+          const html = bytes(output.card).toString();
+          assert.doesNotMatch(html, />Original</);
+          assert.ok(html.includes(bytes(output.path).toString("base64")));
+        } else assert.equal(output.card, undefined);
+      }
+    }
+    assert.equal(post.mock.callCount(), cases.length);
+  });
+}

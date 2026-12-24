@@ -170,6 +170,11 @@ export function newImage(width: number, height: number): PngImage {
   return { width, height, rgba: Buffer.alloc(4 * width * height) };
 }
 
+// An empty local target supplies dimensions only. It is never sent to Ark.
+export function staticTarget([width, height]: readonly number[] = [32, 32]) {
+  return encodePng(newImage(width, height));
+}
+
 export function fitReference(png: Buffer, size?: number[]) {
   if (!size) return png;
   const [width, height] = size;
@@ -512,7 +517,7 @@ export function measureGrid(png: Buffer, requested?: number) {
   const probe = inspectGrid(image, candidate, phase);
   if (requested !== undefined && probe.mixed !== 0)
     throw Error("REFERENCE_GRID_MISMATCH");
-  const block = probe.mixed === 0 && probe.visible ? candidate : 1;
+  const block = requested ?? (probe.mixed === 0 && probe.visible ? candidate : 1);
   const origin: ArtSize = block === candidate ? phase : [0, 0];
   const evidence =
     block === candidate ? probe : inspectGrid(image, block, origin);
@@ -644,7 +649,7 @@ export async function processStatic(
   signal?.throwIfAborted();
   const grid = measureGrid(reference, options.block);
   const { width, height, block, origin, logical: [cols, rows] } = grid;
-  if (!grid.visible) throw Error("EMPTY_REFERENCE");
+  if (!grid.visible && !options.fitSubject) throw Error("EMPTY_REFERENCE");
   const raw = decodePng(source);
   const palette = options.palette && normalizePalette(options.palette);
   if (options.chromaKey) {

@@ -261,7 +261,7 @@ export async function generateArtwork(
   } as const;
   let result: Result;
   if (action === "generate") {
-    if ((!food && !reference) || !out || source) throw Error("INVALID_PATH");
+    if (!out || source) throw Error("INVALID_PATH");
     result = await runArtGeneration(
       {
         ...common,
@@ -278,8 +278,12 @@ export async function generateArtwork(
   } else {
     if (action !== "finish" || !source) throw Error("INVALID_ACTION");
     const job = dirname(modFile(root, mod, source, ".png"));
+    const saved = join(job, "original.png");
     const original =
-      (!food && reference) || portablePath(root, join(job, "original.png"));
+      (!food && reference) ||
+      (food || checkedPath(root, saved, "file")
+        ? portablePath(root, saved)
+        : "");
     result = await runStaticArtTool(
       {
         ...common,

@@ -117,7 +117,7 @@ For a Void Bag question, distinguish closing the storage window from toggling th
 3. Prefer `inspect_game_api` for targeted questions. Check signatures and property accessors. Use `references` or `callees` to trace relationships. Use `decompile` to read a known type or method.
 4. Use `inspect_game_code` for cross-file searches or when a current source dump is already available. Stop when the evidence answers the player's question. Record the build and relevant paths.
 
-Use vanilla textures as references. Check the tModLoader drawing code before choosing a frame layout.
+Prefer similar vanilla textures as references when available. Check the tModLoader drawing code if the frame layout is unclear.
 
 | Question | Tool and arguments |
 |---|---|

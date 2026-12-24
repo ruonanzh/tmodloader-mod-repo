@@ -59,7 +59,7 @@ Keep drafts in the bound project's `.preview/` directory. Use only extracted ori
 If the change requires a proposal, show the proposal to the player. Wait for the player's confirmation before implementation or paid generation.
 
 Reuse the player's approved artwork and palette. If the intended image is unclear, ask which image to use.
-Record the reference, silhouette, identifying colors and facing in `.preview/`.
+Record the silhouette, identifying colors, facing and any reference images in `.preview/`.
 Show one representative pose and get the player's approval before making variations.
 
 Wait for separate confirmation of each paid request. On refusal or cancellation, stop.
@@ -69,7 +69,8 @@ If generation is unavailable, use an approved local image or report the missing 
 
 ## Review the artwork
 
-Compare the result with the original at native size. Check silhouette, shading, pixel scale and transparency.
+Review the result at native size. Compare it with the original when available.
+Check silhouette, shading, pixel scale and transparency.
 For animations, check transitions and the loop. Verify that untouched regions and empty cells remain unchanged.
 Use [mod-page](../mod-page/SKILL.md) for annotations and revisions.
 Keep the previous valid result until the revision passes.

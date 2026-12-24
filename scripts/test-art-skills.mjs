@@ -71,14 +71,14 @@ test('Item art distinguishes replacements from searches for new references', () 
   const reference = read('2d-item').split('## Find a reference')[1]?.split('\n## ')[0]
   assert.ok(reference)
   assert.match(reference, /change the appearance of an existing item, use that item's original texture as the visual reference/)
-  assert.match(reference, /new item, search for similar vanilla items with `find_game_asset`/)
+  assert.match(reference, /prefer a similar vanilla item/)
   assert.match(reference, /up to 10 candidates ranked by name relevance/)
   assert.match(reference, /higher `score` means a closer name match/)
   assert.deepEqual(examples(reference), [
     {action: 'search', source: 'vanilla', type: 'Item', query: 'roast duck wrap'}
   ])
   assert.match(reference, /Preview promising candidates together/)
-  assert.match(reference, /none are suitable, try related names, shapes, materials or uses/)
+  assert.match(reference, /generate the icon without a reference/)
 })
 test('Item review covers in-game visuals and stays within art scope', () => {
   const text = read('2d-item').toLowerCase()
@@ -148,7 +148,11 @@ test('All examples use public tool parameters',()=>{
  for(const call of pages.flatMap(name=>examples(read('2d-'+name)))){
   const fields=tools[call.action==='search'?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
-  if(call.action==='generate')assert.ok((call.type==='food'?!call.reference:call.reference)&&call.prompt&&call.out)
+  if(call.action==='generate'){
+    assert.ok(call.prompt&&call.out)
+    if(call.type==='food')assert.ok(!call.reference)
+    if(call.type==='video')assert.ok(call.reference)
+  }
   if(["recolor","animate","preview"].includes(call.action))assert.ok(call.source && (call.action==='preview' || call.out))
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
  }
