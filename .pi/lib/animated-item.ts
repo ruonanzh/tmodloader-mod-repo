@@ -1,4 +1,5 @@
 import { basename, dirname, extname, join } from "node:path";
+import { styleFrames } from "./art-unfake.ts";
 import { animationCard } from "./art-sheet.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import {
@@ -88,6 +89,7 @@ export async function generateAnimatedItem(
     );
     frames.push(decodePng(png));
   }
+  if (!palette) await styleFrames(frames, block, signal);
   const params = {
     ...p,
     type: "item_sheet",

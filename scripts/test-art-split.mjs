@@ -713,6 +713,13 @@ test("animated items keep a shared crop, frame order, timing and offline resizin
     assert.ok(!row.subarray(-256).some(Boolean));
   }
   assert.deepEqual(starts, [0, 6, 10, 16]);
+  // Each moving square has a one-block inner outline, including at the sheet edges.
+  for (let i = 0; i < 4; i++) {
+    const left = 4 * ((34 * i + 14) * 32 + starts[i]);
+    assert.equal(png.rgba.readUInt32BE(left), 0x5e2f15ff);
+    assert.equal(png.rgba.readUInt32BE(left + 4), 0x5e2f15ff);
+    assert.equal(png.rgba.readUInt32BE(left + 8), 0xb45a28ff);
+  }
   assert.match(content[0].text, /Frames: 4\nTicks per frame: 6/);
   assert.match(content[0].text, /\[Art Card\]/);
   const html = bytes(r.card).toString();
@@ -830,5 +837,39 @@ test("animated item keeps a shared palette and cached timing for a non-square fr
       resized.rgba.readUInt32BE(4 * ((i * 50 + 24) * 48 + 24)),
       0xff0000ff,
     );
+  assert.equal(post.mock.callCount(), 1);
+});
+
+test("animated items share 24 colors across four frames on generate and finish", async (t) => {
+  const { cwd, file, call, bytes } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const rgba = Buffer.alloc(64 * 64 * 4);
+  for (let i = 0; i < 4096; i++)
+    rgba.set([(i % 64) * 4, Math.floor(i / 64) * 4, 100, 255], i * 4);
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(encodePng({ width: 64, height: 64, rgba })),
+  );
+  const type = "animated_item";
+  const first = await call({
+    type,
+    action: "generate",
+    prompt: "Glow",
+    out: file("first.png"),
+  });
+  const next = await call({
+    type,
+    action: "finish",
+    source: first.raw,
+    block: 1,
+    out: file("next.png"),
+  });
+  for (const r of [first, next]) {
+    const { rgba } = decodePng(bytes(r.path));
+    const colors = new Set();
+    for (let i = 0; i < rgba.length; i += 4)
+      if (rgba[i + 3]) colors.add(rgba.readUInt32BE(i));
+    assert.equal(colors.size, 24);
+    assert.ok(r.card);
+  }
   assert.equal(post.mock.callCount(), 1);
 });

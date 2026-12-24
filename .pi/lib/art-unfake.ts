@@ -134,3 +134,58 @@ export async function unfakePixels(
     return decodePng(await readFile(result, { signal }));
   });
 }
+
+// Outline each frame independently, then quantize the visible blocks together.
+export async function styleFrames(
+  frames: PngImage[],
+  block: number,
+  signal?: AbortSignal,
+) {
+  const step = 4 * block;
+  const samples: Buffer[] = [];
+  const offsets: number[][] = [];
+  for (const { width, height, rgba } of frames) {
+    const row = width * step;
+    const visible: number[] = [];
+    offsets.push(visible);
+    for (let y = 0; y + block <= height; y += block) {
+      for (let x = 0; x + block <= width; x += block) {
+        const i = 4 * (y * width + x);
+        const alpha = i + 3;
+        if (!rgba[alpha]) continue;
+        const color = Buffer.from(rgba.subarray(i, i + 4));
+        const edge =
+          x === 0 ||
+          x + 2 * block > width ||
+          y === 0 ||
+          y + 2 * block > height ||
+          !rgba[alpha - step] ||
+          !rgba[alpha + step] ||
+          !rgba[alpha - row] ||
+          !rgba[alpha + row];
+        if (edge)
+          for (let c = 0; c < 3; c++) color[c] = Math.round(color[c] * 0.52);
+        visible.push(i);
+        samples.push(color);
+      }
+    }
+  }
+  if (!samples.length) return;
+  const reduced = await unfakePixels(
+    { width: samples.length, height: 1, rgba: Buffer.concat(samples) },
+    1,
+    24,
+    signal,
+  );
+  let index = 0;
+  for (const [frame, { width, rgba }] of frames.entries()) {
+    for (const offset of offsets[frame]) {
+      const color = reduced.rgba.subarray(index, index + 4);
+      index += 4;
+      for (let y = 0; y < block; y++) {
+        const start = offset + y * width * 4;
+        rgba.fill(color, start, start + step);
+      }
+    }
+  }
+}
