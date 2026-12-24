@@ -669,3 +669,166 @@ for (const type of ["image", "item"]) {
     assert.equal(post.mock.callCount(), cases.length);
   });
 }
+
+test("animated items keep a shared crop, frame order, timing and offline resizing", async (t) => {
+  const { cwd, file, run, bytes } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const rgba = Buffer.alloc(128 * 128 * 4);
+  // Same square at four different positions. Separate fitting would erase the motion.
+  for (let frame = 0; frame < 4; frame++) {
+    const x = (frame % 2) * 64 + 8 + frame * 8;
+    const y = Math.floor(frame / 2) * 64 + 12;
+    for (let row = y; row < y + 24; row++)
+      rgba.fill(
+        Buffer.from([180, 90, 40, 255]),
+        4 * (128 * row + x),
+        4 * (128 * row + x + 24),
+      );
+  }
+  const post = t.mock.method(globalThis, "fetch", async (_, init) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.size, "1024x1024");
+    assert.match(
+      body.prompt,
+      /^Slide\. Create a four-frame pixel art sprite sheet\./,
+    );
+    assert.match(body.prompt, /2 × 2 grid, in reading order/);
+    assert.ok(!body.image);
+    return arkPngResponse(encodePng({ width: 128, height: 128, rgba }));
+  });
+  const type = "animated_item";
+  const { details: r, content } = await run({
+    type,
+    action: "generate",
+    prompt: "Slide.",
+    out: file("sprite.png"),
+  });
+  assert.ok(r.ok, JSON.stringify(r));
+  const png = decodePng(bytes(file("sprite.png")));
+  assert.deepEqual([png.width, png.height], [32, 136]);
+  const starts = [];
+  for (let i = 0; i < 4; i++) {
+    const row = png.rgba.subarray(i * 34 * 128, (i + 1) * 34 * 128);
+    starts.push(Math.floor(row.findIndex((a, j) => j % 4 === 3 && a) / 4) % 32);
+    assert.ok(!row.subarray(-256).some(Boolean));
+  }
+  assert.deepEqual(starts, [0, 6, 10, 16]);
+  assert.match(content[0].text, /Frames: 4\nTicks per frame: 6/);
+  assert.match(content[0].text, /\[Art Card\]/);
+  const html = bytes(r.card).toString();
+  const loops = [...html.matchAll(/data:image\/png;base64,([^"]+)/g)]
+    .map((m) => Buffer.from(m[1], "base64"))
+    .filter((b) => b.includes("acTL"));
+  assert.ok(loops.length >= 2);
+  for (const b of loops) {
+    assert.equal(b.readUInt32BE(b.indexOf("acTL") + 4), 4);
+    assert.equal(b.readUInt32BE(b.indexOf("fcTL") + 24), 6 * 65536 + 60);
+  }
+  const again = await run({
+    type,
+    action: "finish",
+    source: r.raw,
+    size: [24, 28],
+    duration: 0.6,
+    out: file("smaller.png"),
+  });
+  assert.equal(again.details.animation.ticksPerFrame, 9);
+  assert.ok(again.details.card);
+  assert.equal(decodePng(bytes(file("smaller.png"))).height, 120);
+  assert.equal(post.mock.callCount(), 1);
+});
+
+test("animated item recolor and card-only preview use the complete vertical sheet", async (t) => {
+  const { cwd, file, bytes, call } = await fixture(t, "process");
+  const source = file("book.png");
+  const rgba = Buffer.alloc(8 * 60 * 4);
+  for (let i = 0; i < 6; i++)
+    rgba.fill(Buffer.from([200, 30 + i * 20, 20, 255]), i * 320, i * 320 + 256);
+  const original = encodePng({ width: 8, height: 60, rgba });
+  writeFileSync(join(cwd, source), original);
+  const settings = { type: "animated_item", source, frames: 6, duration: 1.2 };
+  const preview = await call({ ...settings, action: "preview" });
+  assert.equal(preview.path, source);
+  assert.deepEqual(bytes(source), original);
+  assert.equal(
+    readdirSync(join(cwd, file(""))).filter((f) => f.endsWith(".png")).length,
+    2,
+  );
+  const out = file("blue.png");
+  const tinted = await call({
+    ...settings,
+    action: "recolor",
+    mode: "hue",
+    targetColor: "#318CFF",
+    out,
+  });
+  for (const r of [tinted, preview]) {
+    assert.ok(r.ok && r.card);
+    assert.equal(r.animation.frames, 6);
+    assert.equal(r.animation.ticksPerFrame, 12);
+    assert.match(bytes(r.card).toString(), /loop/);
+  }
+  const after = decodePng(bytes(out));
+  assert.notDeepEqual(after.rgba, rgba);
+  assert.deepEqual(
+    after.rgba.filter((_, i) => i % 4 === 3),
+    rgba.filter((_, i) => i % 4 === 3),
+  );
+});
+
+test("animated item keeps a shared palette and cached timing for a non-square frame", async (t) => {
+  const { cwd, call, bytes, file, png } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const reference = file("spell.png"),
+    playerRef = file("design.png");
+  writeFileSync(join(cwd, reference), png(28, 32));
+  writeFileSync(join(cwd, playerRef), png(40, 40));
+  const post = t.mock.method(globalThis, "fetch", async (_, init) => {
+    const request = JSON.parse(init.body);
+    assert.equal(request.image.length, 2);
+    assert.match(
+      request.prompt,
+      /Use image 2 as the primary design reference\. Use this color palette: #123456\.$/,
+    );
+    return arkPngResponse(png(128, 128));
+  });
+  const type = "animated_item";
+  const r = await call({
+    type,
+    action: "generate",
+    duration: 0.8,
+    reference,
+    playerRef,
+    palette: ["#123456"],
+    prompt: "Book",
+    out: file("book.png"),
+  });
+  assert.ok(r.ok && r.review && r.card);
+  assert.match(r.issues.join(" "), /All frames match/);
+  const f = await call({
+    type,
+    action: "finish",
+    source: r.raw,
+    out: file("again.png"),
+  });
+  assert.deepEqual(bytes(f.path), bytes(r.path));
+  assert.equal(f.animation.ticksPerFrame, 12);
+  const sheet = decodePng(bytes(f.path));
+  assert.deepEqual([sheet.width, sheet.height], [28, 136]);
+  const changed = await call({
+    type,
+    action: "finish",
+    source: r.raw,
+    size: [48, 48],
+    palette: ["#ff0000"],
+    out: file("changed.png"),
+  });
+  const resized = decodePng(bytes(changed.path));
+  assert.deepEqual([resized.width, resized.height], [48, 200]);
+  for (let i = 0; i < 4; i++)
+    assert.equal(
+      resized.rgba.readUInt32BE(4 * ((i * 50 + 24) * 48 + 24)),
+      0xff0000ff,
+    );
+  assert.equal(post.mock.callCount(), 1);
+});

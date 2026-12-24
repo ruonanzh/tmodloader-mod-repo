@@ -32,6 +32,65 @@ import { cut } from "./battle-art.ts";
 import type { Sheet } from "./art-layout.ts";
 import { overlay } from "./art-wear.ts";
 import { compareDesign } from "./concept-art-tool.ts";
+export async function animationCard(
+  root: string,
+  mod: string,
+  p: ArtParams,
+  prepared: ReturnType<typeof prepareAnimation>,
+  png: Buffer,
+  signal?: AbortSignal,
+  ref?: PngImage,
+) {
+  const {
+    animation,
+    result: { frames, table, image },
+  } = prepared;
+  const scenes = await itemCardScenes(
+    root,
+    mod,
+    p,
+    ref ?? image,
+    image,
+    signal,
+    {
+      ...table,
+      staticOriginal: !!ref && prepared.single,
+    },
+  );
+  const loop = encodeApng(
+    frames.map((frame) => ({
+      image: frame,
+      delay: [animation.ticksPerFrame, 60] as const,
+    })),
+    true,
+  );
+  const strip = newImage(
+    animation.frameWidth * frames.length,
+    animation.frameHeight,
+  );
+  frames.forEach((frame, i) =>
+    blitNearest(strip, frame, i * frame.width, 0, 1),
+  );
+  return renderArtCard(
+    p.name ?? "Terraria art",
+    ref && encodePng(ref),
+    png,
+    4,
+    {
+      animation,
+      views: [
+        {
+          name: "inventory",
+          strip: encodePng(strip),
+          loop,
+          timing: animation.ticksPerFrame + " ticks per frame at 60 ticks/s",
+        },
+      ],
+    },
+    scenes,
+  );
+}
+
 export async function runArtSheet(
   p: ArtParams,
   ctx: ArtToolContext,
@@ -93,40 +152,11 @@ export async function runArtSheet(
   const grid = prepared?.grid ?? checkStatic(original, png, p.block);
   if (!Array.isArray(grid) && grid.mixed)
     issues.push("Mixed logical pixels: " + grid.mixed);
-  if (p.delivery && animation) {
-    let html: string | undefined;
-    if (p.delivery === "item") {
-      const scenes = await itemCardScenes(root, mod, p, ref, image, signal, {
-        ...table,
-        staticOriginal: prepared?.single,
-      });
-      const loop = encodeApng(
-        frames.map((frame) => ({
-          image: frame,
-          delay: [animation.ticksPerFrame, 60] as const,
-        })),
-        true,
-      );
-      html = renderArtCard(
-        p.name ?? "Terraria art",
-        encodePng(ref),
-        png,
-        4,
-        {
-          animation,
-          views: [
-            {
-              name: "inventory",
-              strip: png,
-              loop,
-              timing:
-                animation.ticksPerFrame + " ticks per frame at 60 ticks/s",
-            },
-          ],
-        },
-        scenes,
-      );
-    }
+  if (p.delivery && prepared) {
+    const html =
+      p.delivery === "item"
+        ? await animationCard(root, mod, p, prepared, png, signal, ref)
+        : undefined;
     signal?.throwIfAborted();
     const { path, card } = publishArtwork(root, mod, out, png, html);
     return {

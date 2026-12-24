@@ -9,7 +9,7 @@ test('Static art separates paid jobs and offline operations', () => {
 })
 test('Versioned recolors use a common source and different destinations',()=>{
  for(const page of ['static','item']){
-  const colors=examples(read('2d-'+page)).filter(p=>p.action==='recolor' && p.type!=='food')
+  const colors=examples(read('2d-'+page)).filter(p=>p.action==='recolor' && p.type!=='food' && p.type!=='animated_item')
   assert.equal(colors.length,2)
   assert.equal(colors[0].source,colors[1].source)
   assert.equal(colors[0].out.replace('_v1','_v2'),colors[1].out)
@@ -82,7 +82,7 @@ test('Item art distinguishes replacements from searches for new references', () 
 })
 test('Item review covers in-game visuals and stays within art scope', () => {
   const text = read('2d-item').toLowerCase()
-  for (const term of ['inventory', 'world', 'held', 'layout and playback', 'tmodloader']) {
+  for (const term of ['inventory', 'world', 'held', 'stacked vertically', 'playback', 'tmodloader']) {
     assert.ok(text.includes(term), term)
   }
   assert.doesNotMatch(text, /\b(crafting|recipes?|stacking|locali[sz]\w*|player saves?|save files?)\b/)
@@ -101,7 +101,7 @@ test('Item generation shows only the paid generation step', () => {
   assert.ok(calls.length > 0, 'Missing image generation example')
   for (const call of calls) {
     assert.equal(call.action, 'generate')
-    assert.ok(['item','food'].includes(call.type))
+    assert.ok(['item','animated_item','food'].includes(call.type))
   }
   assert.match(generation, /\bgenerate_2d_asset\b/)
   assert.match(generation, /\bonly\b[^.]*\bexplicit(?:ly)?\b[^.]*\brequests?\b/i)
@@ -111,7 +111,7 @@ test('Item generation shows only the paid generation step', () => {
 test('Only item examples explicitly request a card',()=>{
   for (const p of examples(read('2d-item'))) {
     assert.equal(p.preview, undefined)
-    if (p.action !== 'search') assert.ok(['item','food'].includes(p.type))
+    if (p.action !== 'search') assert.ok(['item','animated_item','food'].includes(p.type))
   }
   for (const p of examples(read('2d-static'))) if(p.action!=='search') assert.equal(p.type,'image')
 })
@@ -160,7 +160,7 @@ test('All examples use public tool parameters',()=>{
 
 test('Existing item icons have a card-only example',()=>{
   const calls=examples(read('2d-item')).filter(p=>p.action==='preview')
-  assert.deepEqual(calls.map(p=>p.type).sort(),['food','item'])
+  assert.deepEqual(calls.map(p=>p.type).sort(),['animated_item','food','item'])
 })
 
 test('Vendor instructions match cached video selection and sheet previews', async () => {

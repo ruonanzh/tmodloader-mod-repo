@@ -45,7 +45,8 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | Type | Artwork |
 |---|---|
 | `image` | General artwork |
-| `item` | Item icons |
+| `item` | Static item icons |
+| `animated_item` | Animated item icons |
 | `food` | Three-row food textures |
 | `video` | Video generation and frame extraction |
 

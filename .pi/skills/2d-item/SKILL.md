@@ -52,16 +52,28 @@ Replace the example input paths with the selected PNG paths. Save outputs in the
 
 An animated icon cycles through frames stacked vertically in one PNG.
 
-For simple effects, animate a single approved icon.
-For distinct poses, use [sprite sheets](../2d-sheet/SKILL.md).
+For simple effects, animate a single icon offline.
+For distinct poses, use an existing animation sheet or follow
+[Item art generation](#item-art-generation).
 
-For a new vertical item animation, add two transparent pixel rows after each frame.
-For a reused texture, verify the layout and playback in tModLoader.
+For custom animations, see [sprite sheets](../2d-sheet/SKILL.md).
+A new vertical animation sheet needs two transparent pixel rows
+after each frame.
 
-Use `process_2d_asset` to animate one approved PNG offline.
+### Animate a static icon
+
+Example: make a crystal sparkle with `process_2d_asset`.
 
 ```json
-{"action":"animate","type":"item","source":"your_mods/star/.preview/star_v2.png","animation":"twinkle","frames":8,"duration":1,"out":"your_mods/star/.preview/star_loop.png"}
+{
+  "action": "animate",
+  "type": "item",
+  "source": "your_mods/star/.preview/star_v2.png",
+  "animation": "twinkle",
+  "frames": 8,
+  "duration": 1,
+  "out": "your_mods/star/.preview/star_loop.png"
+}
 ```
 
 | Effect | Motion | Frames | Seconds |
@@ -70,6 +82,23 @@ Use `process_2d_asset` to animate one approved PNG offline.
 | `twinkle` | Sparkles | 6 | 1.5 |
 | `pulse` | Quick beat | 6 | 0.6 |
 | `shine` | Moving highlight | 8 | 2 |
+
+### Recolor an animation sheet
+
+Example: recolor a four-frame soul animation.
+
+```json
+{
+  "action": "recolor",
+  "type": "animated_item",
+  "source": "your_mods/spirit/.preview/soul.png",
+  "mode": "hue",
+  "targetColor": "#318CFF",
+  "frames": 4,
+  "duration": 0.4,
+  "out": "your_mods/spirit/.preview/soul_v1.png"
+}
+```
 
 ## Item as food in the game
 
@@ -134,6 +163,38 @@ Example: a new magic book without a game reference.
 }
 ```
 
+### Animated item
+
+Describe the subject and one complete motion cycle.
+Identify the parts that move and the parts that stay in place.
+
+The tool generates four frames and assembles the game PNG.
+
+Example: a magic book that turns its own pages.
+
+```json
+{
+  "action": "generate",
+  "type": "animated_item",
+  "reference": "your_mods/book/.preview/spell_tome.png",
+  "prompt": "An open magic book with a violet leather cover, gold corners and glowing cyan runes. One page turns from right to left. Keep the cover in place.",
+  "out": "your_mods/book/.preview/book_v1.png"
+}
+```
+
+Example: a spirit flame without a reference.
+
+```json
+{
+  "action": "generate",
+  "type": "animated_item",
+  "prompt": "A floating blue spirit flame with a bright cyan core. The flame flickers left, rises, bends right and returns toward its starting shape.",
+  "size": [24, 28],
+  "duration": 0.6,
+  "out": "your_mods/spirit/.preview/flame_v1.png"
+}
+```
+
 ### Food
 
 Describe the food as a single subject.
@@ -176,12 +237,12 @@ A single static icon needs no animation registration.
 Register the animation in `SetStaticDefaults()`.
 Use the frame count and ticks per frame from the finished animation.
 
-For example, for an eight-frame animation with 15 ticks per frame:
+For example, for a four-frame animation with six ticks per frame:
 
 ```csharp
 public override void SetStaticDefaults()
 {
-    Main.RegisterItemAnimation(Type, new DrawAnimationVertical(15, 8));
+    Main.RegisterItemAnimation(Type, new DrawAnimationVertical(6, 4));
     ItemID.Sets.AnimatesAsSoul[Type] = true;
 }
 ```
@@ -213,7 +274,9 @@ Use `Item.DefaultToFood()` in `SetDefaults()` to configure the eating behavior a
 Before delivery, check the finished icon against the player's requested item and design.
 Direct reuse of an unchanged vanilla texture requires no Art Card.
 
-The art tools return an Art Card and a finished PNG for `item` and `food`.
+The art tools return an Art Card and a finished PNG for `item`, `animated_item` and `food`.
+
+For animated items, check playback and the loop transition.
 
 For existing artwork without a card, use `process_2d_asset`.
 
@@ -221,6 +284,18 @@ Example: an existing item icon.
 
 ```json
 {"action":"preview","type":"item","source":"your_mods/star/.preview/star_v1.png"}
+```
+
+Example: an existing animated item.
+
+```json
+{
+  "action": "preview",
+  "type": "animated_item",
+  "source": "your_mods/book/.preview/book_v1.png",
+  "frames": 4,
+  "duration": 0.4
+}
 ```
 
 Example: an existing food sheet.

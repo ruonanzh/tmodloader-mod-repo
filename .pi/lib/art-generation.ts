@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
+import { generateAnimatedItem } from "./animated-item.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
@@ -102,6 +103,7 @@ export async function runArtGeneration(
     const job = jobPath(workspace, mod, "art-", name);
 
     const food = params.delivery === "food";
+    const animated = params.delivery === "animated_item";
     const withoutReference =
       !food && params.type === "image" && !params.reference;
     const source = food
@@ -124,7 +126,7 @@ export async function runArtGeneration(
     const canvas = artCanvas(
       grid.width,
       grid.height,
-      food ? [1024, 1024] : params.canvas,
+      food || animated ? [1024, 1024] : params.canvas,
     );
     const style = withoutReference
       ? undefined
@@ -144,6 +146,13 @@ export async function runArtGeneration(
       bottom: canvas[1] - y - h,
     };
     let prompt = requireArtPrompt(params.prompt);
+    if (animated)
+      prompt +=
+        " Create a four-frame pixel art sprite sheet." +
+        " Arrange four equal frames in a 2 × 2 grid, in reading order." +
+        " Show one continuous animation loop." +
+        " Keep the same position, scale, perspective and color palette." +
+        " Transparent background. No text or grid lines.";
     if (identity)
       prompt += ` Use image ${references.length} as the primary design reference.`;
     if (palette)
@@ -209,6 +218,7 @@ export async function runArtGeneration(
           background: "transparent",
           geometry,
           masked: !!mask,
+          ...(animated ? { duration: params.duration ?? 0.4 } : {}),
           ...(withoutReference ? { withoutReference: true } : {}),
           palette,
           grid,
@@ -218,29 +228,40 @@ export async function runArtGeneration(
       finish: async (_recipe, bytes, raw) => ({
         ...metadata,
         raw,
-        ...(await finishStaticArt(
-          workspace,
-          mod,
-          {
-            modDir: params.modDir,
-            type: params.type === "image" ? "static" : params.type,
-            delivery: params.delivery,
-            reference: params.reference,
-            name: params.name,
-            action: "process",
-            itemPreview: params.itemPreview,
-            source: raw,
-            geometry,
-            block: grid.block,
-          },
-          source,
-          bytes,
-          palette,
-          mask,
-          signal,
-          job,
-          out,
-        )),
+        ...(animated
+          ? await generateAnimatedItem(
+              workspace,
+              mod,
+              params,
+              bytes,
+              geometry.size,
+              grid.block,
+              palette,
+              signal,
+            )
+          : await finishStaticArt(
+              workspace,
+              mod,
+              {
+                modDir: params.modDir,
+                type: params.type === "image" ? "static" : params.type,
+                delivery: params.delivery,
+                reference: params.reference,
+                name: params.name,
+                action: "process",
+                itemPreview: params.itemPreview,
+                source: raw,
+                geometry,
+                block: grid.block,
+              },
+              source,
+              bytes,
+              palette,
+              mask,
+              signal,
+              job,
+              out,
+            )),
       }),
       failed: (error) => ({
         ok: false,

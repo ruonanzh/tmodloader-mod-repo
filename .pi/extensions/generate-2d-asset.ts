@@ -19,9 +19,9 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate a static image, item icon, food sprite sheet or video with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item and food outputs include an HTML Art Card.",
+      "Generate images, static or animated item icons, food sprite sheets and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item and food outputs include an HTML Art Card. Animated item cards play the animation.",
     promptSnippet:
-      "Generate Terraria images, item icons, food sprite sheets and videos. Finish saved artwork offline.",
+      "Generate Terraria images, static and animated items, food sprite sheets and videos. Finish saved artwork offline.",
     promptGuidelines: [
       "Use generate_2d_asset for requested new artwork. Confirm each paid request separately.",
       "Use generate_2d_asset resume for a pending video and finish for offline processing. Never resubmit an uncertain job.",
@@ -35,6 +35,7 @@ export default function register(pi: ExtensionAPI) {
       type: Type.Union([
         Type.Literal("image"),
         Type.Literal("item"),
+        Type.Literal("animated_item"),
         Type.Literal("food"),
         Type.Literal("video"),
       ]),
@@ -47,13 +48,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Optional style PNG for image or item generation. Video requires an approved first frame. Food uses a built-in style reference.",
+            "Optional style PNG for images and items. For animated_item, use a single frame. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
           description:
-            "Optional player image as the primary design reference for image, item or food generation.",
+            "Optional player image as the primary design reference for image, item, animated_item or food generation.",
         }),
       ),
       out: Type.Optional(
@@ -70,7 +71,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in pixels. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size.",
+            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size.",
         }),
       ),
       block: Type.Optional(
@@ -107,11 +108,19 @@ export default function register(pi: ExtensionAPI) {
             "Up to 32 increasing zero-based frame indices for offline video extraction.",
         }),
       ),
+      duration: Type.Optional(
+        Type.Number({
+          exclusiveMinimum: 0,
+          description:
+            "Seconds per animated item loop. Defaults to 0.4 seconds.",
+        }),
+      ),
     }),
     async execute(_id, params, signal, _update, ctx) {
       if (
         params.type === "image" ||
         params.type === "video" ||
+        params.type === "animated_item" ||
         (!("modDir" in params) &&
           (params.type === "item" || params.type === "food"))
       ) {

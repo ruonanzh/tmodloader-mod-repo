@@ -3,6 +3,7 @@ import { readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng } from "./art-png.ts";
+import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
 import { markdownPath } from "./asset-worker.ts";
@@ -37,7 +38,7 @@ export async function processArtwork(
     action: string;
     source: string;
     out?: string;
-    type?: "image" | "item" | "food";
+    type?: "image" | "item" | "animated_item" | "food";
     crop?: number[];
     mode?: ArtParams["mode"];
     map?: object;
@@ -69,6 +70,23 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (type === "animated_item") {
+    if (action === "animate" || crop || animation || strength !== undefined)
+      throw Error("INVALID_ACTION");
+    return processAnimatedItem(
+      root,
+      mod,
+      {
+        ...input,
+        modDir,
+        type: "item_sheet",
+        reference: source,
+        crop: undefined,
+        map: map as ArtParams["map"],
+      },
+      signal,
+    );
+  }
   if (action === "preview") {
     if (type === "image") throw Error("INVALID_PREVIEW");
     if (
@@ -193,6 +211,8 @@ export async function generateArtwork(
     taskId,
     frames,
   } = input;
+  if (input.duration !== undefined && type !== "animated_item")
+    throw Error("INVALID_ACTION");
   if (type === "video") {
     const submit = action === "generate";
     if (
@@ -236,7 +256,10 @@ export async function generateArtwork(
     return result;
   }
   if (
-    (type !== "image" && type !== "item" && type !== "food") ||
+    (type !== "image" &&
+      type !== "item" &&
+      type !== "animated_item" &&
+      type !== "food") ||
     taskId ||
     frames
   )
@@ -256,6 +279,7 @@ export async function generateArtwork(
     out,
     palette,
     delivery: type === "image" ? "png" : type,
+    duration: input.duration,
     size: food ? undefined : size,
     block: food ? undefined : block,
   } as const;
@@ -278,6 +302,21 @@ export async function generateArtwork(
   } else {
     if (action !== "finish" || !source) throw Error("INVALID_ACTION");
     const job = dirname(modFile(root, mod, source, ".png"));
+    if (type === "animated_item")
+      return finishAnimatedItem(
+        root,
+        mod,
+        {
+          ...common,
+          type,
+          modDir,
+          action,
+          source,
+          reference: reference ?? "",
+          chromaKey,
+        },
+        signal,
+      );
     const saved = join(job, "original.png");
     const original =
       (!food && reference) ||

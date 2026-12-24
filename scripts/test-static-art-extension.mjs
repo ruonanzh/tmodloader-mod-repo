@@ -70,6 +70,7 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
     "chromaKey",
     "taskId",
     "frames",
+    "duration",
   ]);
   assert.deepEqual(Object.keys(local), [
     "action",

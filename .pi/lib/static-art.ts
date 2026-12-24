@@ -557,25 +557,26 @@ export function checkStatic(
     styleOk: grid.mixed === 0 && grid.visible > 0,
   };
 }
-// Fit the visible subject to whole logical cells without resampling it first.
-function fitSubject(raw: PngImage, cols: number, rows: number) {
-  let left = raw.width, top = raw.height, right = -1, bottom = -1;
-  for (let y = 0; y < raw.height; y++) {
-    for (let x = 0; x < raw.width; x++) {
-      // Match the alpha cutoff used by unfake dominant.
-      if (raw.rgba[4 * (y * raw.width + x) + 3] <= 128) continue;
+// Measure all poses in the same coordinate system so their motion survives fitting.
+export function subjectBounds(frames: PngImage[]): ArtCrop {
+  const { width, height } = frames[0];
+  let left = width, top = height, right = -1, bottom = -1;
+  for (const raw of frames) {
+    for (let i = 0; i < width * height; i++) {
+      if (raw.rgba[4 * i + 3] <= 128) continue;
+      const x = i % width, y = Math.floor(i / width);
       left = Math.min(left, x);
       top = Math.min(top, y);
       right = Math.max(right, x);
       bottom = Math.max(bottom, y);
     }
   }
-  if (right < 0) {
-    const crop: ArtCrop = [0, 0, raw.width, raw.height];
-    return { input: newImage(cols, rows), scale: 1, crop };
-  }
-  const width = right - left + 1, height = bottom - top + 1;
-  const crop: ArtCrop = [left, top, width, height];
+  return right < 0 ? [0, 0, width, height] : [left, top, right - left + 1, bottom - top + 1];
+}
+
+// Fit the visible subject to whole logical cells without resampling it first.
+function fitSubject(raw: PngImage, cols: number, rows: number, crop: ArtCrop) {
+  const [left, top, width, height] = crop;
   const scale = Math.ceil(Math.max(width / cols, height / rows));
   if (scale === 1)
     return { input: fitImage(cropPixels(raw, crop), cols, rows), scale, crop };
@@ -590,7 +591,7 @@ function fitSubject(raw: PngImage, cols: number, rows: number) {
 }
 
 export type ProcessOptions = {
-  fitSubject?: boolean;
+  fitSubject?: boolean | ArtCrop;
   method?: "dominant" | "nearest";
   block?: number;
   crop?: ArtCrop;
@@ -640,6 +641,13 @@ function fixedGrid(
   return { input: cropPixels(raw, active), scale, crop };
 }
 
+export function removeChromaKey(image: PngImage, color: string, palette: string[] = []) {
+  const { isBackground } = validateChromaKey(color, palette);
+  const b = image.rgba;
+  for (let i = 0; i < b.length; i += 4)
+    if (isBackground([b[i], b[i + 1], b[i + 2]])) b.fill(0, i, i + 4);
+}
+
 export async function processStatic(
   reference: Buffer,
   source: Buffer,
@@ -652,15 +660,10 @@ export async function processStatic(
   if (!grid.visible && !options.fitSubject) throw Error("EMPTY_REFERENCE");
   const raw = decodePng(source);
   const palette = options.palette && normalizePalette(options.palette);
-  if (options.chromaKey) {
-    const bg = validateChromaKey(options.chromaKey, palette ?? []).isBackground;
-    const b = raw.rgba;
-    for (let i = 0; i < b.length; i += 4)
-      if (bg([b[i], b[i + 1], b[i + 2]])) b.fill(0, i, i + 4);
-  }
+  if (options.chromaKey) removeChromaKey(raw, options.chromaKey, palette);
   const [ox, oy] = origin;
   const { input, scale, crop } = options.fitSubject
-    ? fitSubject(raw, cols, rows)
+    ? fitSubject(raw, cols, rows, options.fitSubject === true ? subjectBounds([raw]) : options.fitSubject)
     : fixedGrid(raw, grid, options);
 
   const mask = options.mask && decodePng(options.mask);

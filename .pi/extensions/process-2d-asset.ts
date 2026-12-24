@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor a PNG, animate an item icon or create an Art Card from an existing item or food PNG offline. Item and food outputs include an HTML Art Card. Animation also returns frame timing.",
+      "Recolor a PNG, animate a static item icon or create an Art Card from an existing item or food PNG offline. Use animated_item for an existing vertical animation sheet. Animated item cards play the animation and include frame timing.",
     promptSnippet:
       "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
@@ -24,16 +24,21 @@ export default function register(pi: ExtensionAPI) {
       ]),
       type: Type.Optional(
         Type.Union(
-          [Type.Literal("image"), Type.Literal("item"), Type.Literal("food")],
+          [
+            Type.Literal("image"),
+            Type.Literal("item"),
+            Type.Literal("animated_item"),
+            Type.Literal("food"),
+          ],
           {
             description:
-              "Use image for general artwork, item for an item icon or food for a three-row food sheet. Defaults to image.",
+              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet or food for a three-row food sheet. Defaults to image.",
           },
         ),
       ),
       source: Type.String({
         description:
-          "Project PNG or an extracted game PNG. For food, use the complete three-row PNG.",
+          "Project PNG or an extracted game PNG. For animated_item and food, use the complete sprite sheet.",
       }),
       out: Type.Optional(
         Type.String({
@@ -97,7 +102,8 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           minimum: 2,
           maximum: 64,
-          description: "Number of frames from 2 to 64.",
+          description:
+            "Number of animation frames from 2 to 64. For an existing animation sheet, use its actual frame count.",
         }),
       ),
       duration: Type.Optional(

@@ -71,7 +71,7 @@ export type ArtParams = {
   geometry?: StaticGeometry;
   recolor?: Record<string, string>;
   itemPreview?: ItemPreview;
-  delivery?: "png" | "item" | "food";
+  delivery?: "png" | "item" | "animated_item" | "food";
   mode?: "map" | "hue" | "gradient";
   map?: Record<string, string>;
   targetColor?: string;

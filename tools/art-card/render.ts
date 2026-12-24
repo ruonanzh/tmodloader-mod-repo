@@ -73,7 +73,8 @@ export function renderArtCard(
             escape(name) +
             "</h2>" +
             (loop
-              ? preview(loop, name + " loop", zoom) +
+              ? (a ? '<div class="native">' + img(loop, a.frameWidth, a.frameHeight, name + " native loop") + '</div>' : "") +
+                preview(loop, name + " loop", zoom) +
                 "<p>" +
                 escape(timing ?? "") +
                 "</p>"
