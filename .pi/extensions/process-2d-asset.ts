@@ -1,6 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { furnitureParameters } from "../lib/furniture-art.ts";
 import { artReply, processArtwork } from "../lib/art-commands.ts";
 
 const colorPattern = "^#[0-9A-Fa-f]{6}$";
@@ -11,14 +10,27 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor a PNG, animate a static item icon or create an Art Card from existing item, food, furniture or terrain block artwork offline. Animated item cards play the animation. Furniture cards let the player switch between states. Block cards show terrain connections.",
+      "Recolor PNGs and sprite sheets offline, including items, food, terrain blocks and furniture. Animate static item icons or create Art Cards from existing artwork. Block and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible generated sheet.",
     promptSnippet:
       "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
       "Use process_2d_asset for offline recoloring, item animation and Art Cards. Reuse the returned PNG for packaging.",
     ],
     parameters: Type.Object({
-      ...furnitureParameters,
+      tileSize: Type.Optional(
+        Type.Array(Type.Integer({ minimum: 1 }), {
+          minItems: 2,
+          maxItems: 2,
+          description:
+            "Required for furniture preview. Supply the width and height in world tiles. Recolor does not require tileSize.",
+        }),
+      ),
+      states: Type.Optional(
+        Type.Array(Type.String(), {
+          description:
+            "Optional. Furniture state descriptions in display order for preview.",
+        }),
+      ),
       action: Type.Union([
         Type.Literal("recolor"),
         Type.Literal("animate"),
@@ -36,13 +48,13 @@ export default function register(pi: ExtensionAPI) {
           ],
           {
             description:
-              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet, food for a three-row food sheet, furniture for a furniture tile sheet or block for a generated terrain tile sheet. Defaults to image.",
+              "Optional. Defaults to image. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets and block for terrain tile sheets.",
           },
         ),
       ),
       source: Type.String({
         description:
-          "Project PNG or an extracted game PNG. For animated_item, food, furniture and block, use the complete sprite sheet.",
+          "Project PNG or an extracted game PNG. Recolor accepts original and generated sprite sheets of any size.",
       }),
       out: Type.Optional(
         Type.String({

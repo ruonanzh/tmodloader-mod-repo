@@ -35,6 +35,59 @@ The stride is 18 by 18 and each sample is 16 by 16.
 For the first pair of chairs in Tiles_15, use the 36 by 40 region at the origin.
 The row heights are 16 and 18.
 
+## Recolor blocks and furniture
+
+Use `process_2d_asset` to recolor an existing tile sheet offline.
+Choose colors from the source PNG.
+
+Adapt these examples to the player's request.
+
+### Terrain blocks
+
+Example: change Gold Ore to green malachite.
+Replace the ore colors and keep the dirt transition colors unchanged.
+
+```json
+{
+  "action": "recolor",
+  "type": "block",
+  "source": "<Tiles_8_png>",
+  "mode": "map",
+  "map": {
+    "#7A5C0A": "#164C37",
+    "#947E18": "#237555",
+    "#B9A417": "#36A875",
+    "#B69531": "#48B889",
+    "#E7D541": "#79DCA3",
+    "#E9CF89": "#A2E9C1",
+    "#FFF9B7": "#D8FFE8"
+  },
+  "out": "your_mods/malachite/.preview/ore_v1.png"
+}
+```
+
+### Furniture
+
+Example: recolor the wooden chair to blue.
+Crop the first pair of chair sprites, including both directions.
+
+```json
+{
+  "action": "recolor",
+  "type": "furniture",
+  "source": "<Tiles_15_png>",
+  "crop": [0, 0, 36, 40],
+  "mode": "hue",
+  "targetColor": "#397AD8",
+  "out": "your_mods/home/.preview/chair_v1.png"
+}
+```
+
+For a replacement, use a mask to recolor selected pixels
+or put the edited region back into the original sheet.
+
+See [static images](../2d-static/SKILL.md) for other recolor examples.
+
 ## Terrain block generation
 
 Use AI generation only when the player explicitly requests it.
@@ -307,7 +360,8 @@ Check the inventory icon and placed artwork against the player's request.
 For blocks, check edges, corners, repeated textures and dirt transitions.
 For furniture, check each state.
 
-Share the returned Art Card and PNG links with the player.
+Share the returned PNG links with the player.
+Include the Art Card when available.
 
 ```md
 [Art Card](your_mods/home/.preview/tv_v1.modpage.html)
