@@ -1,0 +1,243 @@
+import { basename, dirname, extname, join } from "node:path";
+import { renderArtCard } from "../../tools/art-card/render.ts";
+import { decodePng, encodePng, type PngImage } from "./art-png.ts";
+import { unfakePixels } from "./art-unfake.ts";
+import {
+  artOutput,
+  getPalette,
+  modFile,
+  portablePath,
+  publishArtwork,
+  publishArtOutput,
+  readArtReference,
+  readChecked,
+  readRequired,
+} from "./art-tool-files.ts";
+import { readGenerationReceipt } from "./paid-art-job.ts";
+import { cropPixels, newImage } from "./static-art.ts";
+import { paste } from "./static-pose-tool.ts";
+
+const W = 288,
+  H = 270;
+const pixel = (a: PngImage, x: number, y: number) =>
+  a.rgba.readUInt32BE((y * a.width + x) * 4);
+
+export function blockPrompt(prompt: string) {
+  return (
+    "Create a seamless pixel art terrain texture for a Terraria-style 2D side-scrolling tilemap. " +
+    prompt +
+    "\nImage 1 is a 4 by 4 patch of connected terrain tiles. Match its pixel scale, density and side view. Draw one continuous square of the new material filling the whole image, repeatable in both directions. Use chunky square pixels with sharp edges, approximately 32 by 32 logical pixels across the entire patch. Flat lighting. No visible tile grid, gaps, margins, labels, separate sprites, sky, ground surface or scenery."
+  );
+}
+
+function template(png: Buffer) {
+  const a = decodePng(png);
+  if (a.width !== W || a.height !== H) throw Error("INVALID_LAYOUT");
+  return a;
+}
+
+// Use the three connected interior variants, without the gaps or exposed edges.
+export function blockReference(png: Buffer) {
+  const a = template(png),
+    patch = newImage(64, 64);
+  const order = [0, 1, 2, 0, 1, 2, 0, 2, 2, 0, 1, 0, 1, 2, 0, 1];
+  order.forEach((v, i) =>
+    paste(
+      patch,
+      [(i % 4) * 16, Math.floor(i / 4) * 16, 16, 16],
+      cropPixels(a, [18 * (v + 1), 18, 16, 16]),
+    ),
+  );
+  return encodePng(patch);
+}
+
+function assemble(base: PngImage, material: PngImage) {
+  const sheet = newImage(W * 4, H * 4);
+  // The first 13 × 5 cells contain the normal frames. Colors exclusive to
+  // transition frames belong to the adjoining material. Preserve them.
+  const colors = new Set<number>();
+  for (let y = 0; y < 90; y++)
+    for (let x = 0; x < 234; x++) {
+      const c = pixel(base, x, y);
+      if (c & 255) colors.add(c);
+    }
+  const brightness = (c: number) =>
+    (c >>> 24) + ((c >>> 16) & 255) + ((c >>> 8) & 255);
+  const edge = [...colors].sort((a, b) => brightness(a) - brightness(b))[0];
+  const interior = new Set<number>();
+  for (let y = 18; y < 34; y++)
+    for (let x = 18; x < 72; x++) interior.add(pixel(base, x, y));
+  const hasOutline = !interior.has(edge);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const original = pixel(base, x, y);
+      if (!(original & 255) || x % 18 >= 16 || y % 18 >= 16) continue;
+      const fixed = !colors.has(original) || (hasOutline && original === edge);
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 4; i++) {
+          const c = fixed
+            ? original
+            : pixel(material, i * 8 + ((x % 18) >> 1), j * 8 + ((y % 18) >> 1));
+          const offset = ((j * H + y) * sheet.width + i * W + x) * 4;
+          sheet.rgba.writeUInt32BE(c, offset);
+          sheet.rgba[offset + 3] = original & 255;
+        }
+    }
+  return sheet;
+}
+
+// Vanilla frame indices (16 columns) recorded from WorldGen.TileFrame.
+// Each scene reads the final PNG, including any edits made before preview.
+function scene(sheet: PngImage, rows: number[][], soil = false) {
+  const canvas = newImage(rows[0].length * 16, rows.length * 16);
+  if (soil) canvas.rgba.fill(Buffer.from([151, 107, 75, 255]));
+  rows.forEach((row, y) =>
+    row.forEach((frame, x) => {
+      if (frame < 0) return;
+      const u = (x % 4) * W + (frame % 16) * 18,
+        v = (y % 4) * H + Math.floor(frame / 16) * 18;
+      paste(
+        canvas,
+        [x * 16, y * 16, 16, 16],
+        cropPixels(sheet, [u, v, 16, 16]),
+      );
+    }),
+  );
+  return encodePng(canvas);
+}
+
+function card(
+  name: string,
+  sheet: PngImage,
+  icon?: Buffer,
+  reference?: Buffer,
+  raw?: Buffer,
+) {
+  if (sheet.width !== 4 * W || sheet.height !== 4 * H)
+    throw Error("INVALID_LAYOUT");
+  const shapes = scene(sheet, [
+    [57, -1, -1, -1, 52, 1, 2, 53, -1, 48, 1, 3, 51],
+    [-1, -1, -1, -1, 0, 17, 17, 20, -1, 16, 17, 19, 20],
+    [25, 70, 44, -1, 32, 17, 17, 20, -1, 0, 17, 17, 20],
+    [-1, -1, -1, -1, 0, 19, 18, 20, -1, 68, 33, 34, 67],
+    [6, -1, -1, -1, 66, 34, 33, 67, -1, -1, -1, -1, -1],
+    [37, -1, -1, -1, -1, -1, -1, -1, -1, 52, 3, 2, 53],
+    [64, 72, 12, -1, -1, 9, 70, 72, 70, 33, 35, 33, 65],
+  ]);
+  const dirt = scene(
+    sheet,
+    [
+      [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, 114, 105, 104, 105, 115, -1, -1, -1, -1],
+      [-1, -1, 114, 106, 161, 18, 19, 19, 128, 106, 106, 156, -1],
+      [-1, -1, 98, 81, 19, 17, 17, 19, 17, 17, 152, -1, -1],
+      [-1, -1, -1, 98, 89, 113, 17, 112, 89, 88, 131, -1, -1],
+      [-1, -1, -1, -1, -1, 130, 90, 163, -1, -1, -1, -1, -1],
+      [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+    ],
+    true,
+  );
+  const surface = scene(
+    sheet,
+    Array.from({ length: 7 }, (_, y) =>
+      Array.from({ length: 13 }, (_, x) => {
+        if (!y) return x === 0 ? 48 : x === 12 ? 49 : 1;
+        if (y === 6) return x === 0 ? 64 : x === 12 ? 65 : 33;
+        return x === 0 ? 0 : x === 12 ? 4 : 17;
+      }),
+    ),
+  );
+  return renderArtCard(
+    name,
+    raw,
+    encodePng(cropPixels(sheet, [0, 0, W, H])),
+    1,
+    undefined,
+    undefined,
+    { surface, dirt, shapes, icon, reference },
+  );
+}
+
+export async function generateBlock(
+  root: string,
+  mod: string,
+  out: string | undefined,
+  source: Buffer,
+  raw: Buffer,
+  palette?: string[],
+  signal?: AbortSignal,
+) {
+  const base = template(source);
+  const a = decodePng(raw);
+  if (a.width !== a.height || a.width % 32)
+    throw Error("INVALID_LOGICAL_SCALE");
+  const material = await unfakePixels(a, a.width / 32, palette ?? 24, signal);
+  const sheet = assemble(base, material);
+  const item = encodePng(cropPixels(sheet, [162, 54, 16, 16]));
+  const html = card(
+    out ? basename(out, extname(out)) : "Block",
+    sheet,
+    item,
+    blockReference(source),
+    raw,
+  );
+  signal?.throwIfAborted();
+  return {
+    ok: true,
+    terrain: true,
+    ...publishArtwork(root, mod, out, encodePng(sheet), html, item),
+  };
+}
+
+export function finishBlock(
+  root: string,
+  mod: string,
+  p: {
+    source: string;
+    reference?: string;
+    out?: string;
+    palette?: string | string[];
+  },
+  signal?: AbortSignal,
+) {
+  const path = modFile(root, mod, p.source, ".png"),
+    job = dirname(path);
+  const saved =
+    basename(path) === "raw.png" && basename(job).startsWith("art-");
+  const receipt = saved
+    ? (readGenerationReceipt(root, job) as { palette?: string[] } | undefined)
+    : undefined;
+  const ref = p.reference
+    ? readArtReference(root, mod, p.reference)
+    : saved && readChecked(root, join(job, "original.png"));
+  if (!ref) throw Error("INVALID_REFERENCE");
+  const out = artOutput(root, mod, { action: "process", out: p.out });
+  return generateBlock(
+    root,
+    mod,
+    out,
+    ref,
+    readRequired(root, path),
+    getPalette(root, mod, p.palette ?? receipt?.palette),
+    signal,
+  );
+}
+
+export function previewBlock(root: string, mod: string, source: string) {
+  const path = modFile(root, mod, source, ".png"),
+    name = basename(path, extname(path));
+  const sibling = join(dirname(path), name + ".item.png");
+  const icon = readChecked(root, sibling);
+  const html = card(name, decodePng(readRequired(root, path)), icon);
+  return {
+    ok: true,
+    terrain: true,
+    path: portablePath(root, path),
+    item: icon ? portablePath(root, sibling) : undefined,
+    card: publishArtOutput(
+      root,
+      join(mod, ".preview", name + ".modpage.html"),
+      Buffer.from(html),
+    ),
+  };
+}

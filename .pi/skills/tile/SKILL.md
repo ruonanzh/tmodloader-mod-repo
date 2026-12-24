@@ -80,6 +80,49 @@ Use the [recipe skill](../recipe/SKILL.md) if players should craft the placing i
 For multiple styles, verify `Item.placeStyle`, the style's texture region and the registered drop together.
 Use `GetItemDrops()` when the item or quantity depends on game state.
 
+## Continuous terrain textures
+
+For a tile sheet from [terrain block generation](../2d-tile/SKILL.md#terrain-block-generation),
+select the texture page using the world coordinates.
+
+Terraria handles neighboring tiles and exposed edges.
+
+Example: a solid volcanic rock that merges with dirt.
+
+```csharp
+using Terraria;
+using Terraria.ModLoader;
+
+namespace MyMod.Tiles;
+
+public sealed class VolcanicRock : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileSolid[Type] = true;
+        Main.tileBlockLight[Type] = true;
+        Main.tileMergeDirt[Type] = true;
+    }
+
+    public override void AnimateIndividualTile(
+        int type, int i, int j,
+        ref int frameXOffset,
+        ref int frameYOffset)
+    {
+        frameXOffset = (i % 4) * 288;
+        frameYOffset = (j % 4) * 270;
+    }
+}
+```
+
+Use `Main.tileMergeDirt` when the block should blend with dirt.
+Choose other merge rules to match the requested behavior.
+
+Keep the normal terrain framing for this layout.
+
+Check isolated blocks, connected surfaces, corners and transitions
+with neighboring materials.
+
 ## Modify an existing tile
 
 Filter each `GlobalTile` hook by tile type before applying the change.

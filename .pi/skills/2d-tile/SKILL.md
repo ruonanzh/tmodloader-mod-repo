@@ -1,6 +1,6 @@
 ---
 name: 2d-tile
-description: Create furniture artwork, design multiple states and replace Terraria tile or furniture sprites.
+description: Create terrain block textures and furniture artwork. Design multiple furniture states or replace Terraria tile sprites.
 ---
 
 # Terraria tiles and furniture
@@ -34,6 +34,59 @@ The stride is 18 by 18 and each sample is 16 by 16.
 
 For the first pair of chairs in Tiles_15, use the 36 by 40 region at the origin.
 The row heights are 16 and 18.
+
+## Terrain block generation
+
+Use AI generation only when the player explicitly requests it.
+
+Choose a vanilla block with a similar material structure.
+Use its complete 288 × 270 tile sheet as the reference.
+For grass and other special layouts, check the original drawing code.
+
+Describe the material and its surface details.
+Adapt these examples to the player's request.
+
+### Ore
+
+Example: blue crystal ore with Gold Ore as the reference.
+
+```json
+{
+  "action": "generate",
+  "type": "block",
+  "reference": "<Tiles_8_png>",
+  "prompt": "Blue crystal ore: many small angular sapphire clusters embedded in cool dark slate rock. Bright cyan, white and deep blue facets. Distribute the crystals evenly through the stone.",
+  "out": "your_mods/crystal/.preview/ore_v1.png"
+}
+```
+
+### Natural stone
+
+Example: volcanic rock with Stone Block as the reference.
+
+```json
+{
+  "action": "generate",
+  "type": "block",
+  "reference": "<Tiles_1_png>",
+  "prompt": "Volcanic rock: dark charcoal basalt with a branching network of narrow vivid orange and golden lava cracks between small rocky plates. No flames or glow outside the cracks.",
+  "out": "your_mods/volcano/.preview/lava_v1.png"
+}
+```
+
+### Bricks
+
+Example: white marble bricks with Gray Brick as the reference.
+
+```json
+{
+  "action": "generate",
+  "type": "block",
+  "reference": "<Tiles_38_png>",
+  "prompt": "White marble bricks. Pale ivory blocks with subtle silver veins and medium grey mortar. Match the exact staggered brick courses of image 1. Keep every mortar line straight and parallel.",
+  "out": "your_mods/marble/.preview/brick_v1.png"
+}
+```
 
 ## Furniture art generation
 
@@ -209,9 +262,11 @@ Example: create a new card after editing the tile sheet.
 
 ## Use the artwork in game
 
-Use the Item PNG for the placing item and the Tile PNG for the furniture.
+Use the Item PNG for the placing item and the Tile PNG for the block or furniture.
 
-Match TileObjectData to the returned footprint and frame layout.
+For generated blocks, follow [continuous terrain textures](../tile/SKILL.md#continuous-terrain-textures).
+
+For furniture, match TileObjectData to the returned footprint and frame layout.
 Select the appropriate state in the tile drawing code.
 
 For opposite directions, mirror the complete sprite before splitting it into cells.
@@ -221,7 +276,10 @@ For replacements, check the neighboring styles.
 
 ## Deliver the design card
 
-Check the inventory icon and each furniture state against the player's request.
+Check the inventory icon and placed artwork against the player's request.
+
+For blocks, check edges, corners, repeated textures and dirt transitions.
+For furniture, check each state.
 
 Share the returned Art Card and PNG links with the player.
 

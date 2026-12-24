@@ -5,6 +5,7 @@ import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng } from "./art-png.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
+import { finishBlock, previewBlock } from "./block-art.ts";
 import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
 import { markdownPath } from "./asset-worker.ts";
@@ -39,7 +40,7 @@ export async function processArtwork(
     action: string;
     source: string;
     out?: string;
-    type?: "image" | "item" | "animated_item" | "food" | "furniture";
+    type?: "image" | "item" | "animated_item" | "food" | "furniture" | "block";
     tileSize?: number[];
     states?: string[];
     crop?: number[];
@@ -73,6 +74,10 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (type === "block") {
+    if (action !== "preview") throw Error("INVALID_ACTION");
+    return previewBlock(root, mod, source);
+  }
   if (type === "furniture") {
     if (action !== "preview") throw Error("INVALID_ACTION");
     return previewFurniture(root, mod, input);
@@ -267,6 +272,7 @@ export async function generateArtwork(
       type !== "item" &&
       type !== "animated_item" &&
       type !== "furniture" &&
+      type !== "block" &&
       type !== "food") ||
     taskId ||
     frames
@@ -290,8 +296,8 @@ export async function generateArtwork(
     duration: input.duration,
     tileSize: input.tileSize,
     states: input.states,
-    size: food || type === "furniture" ? undefined : size,
-    block: food ? undefined : block,
+    size: food || type === "furniture" || type === "block" ? undefined : size,
+    block: type === "block" || food ? undefined : block,
   } as const;
   let result: Result;
   if (action === "generate") {
@@ -325,6 +331,13 @@ export async function generateArtwork(
           reference: reference ?? "",
           chromaKey,
         },
+        signal,
+      );
+    if (type === "block")
+      return finishBlock(
+        root,
+        mod,
+        { source, reference, out, palette },
         signal,
       );
     if (type === "furniture")
@@ -415,15 +428,25 @@ export async function artReply(
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
   if (png) {
-    if (details.furniture) {
-      const { width, height, columns, rows } = details.furniture as Record<
-        string,
-        number
-      >;
+    if (details.furniture || details.terrain) {
+      if (details.terrain) {
+        lines.push(
+          "Tile size: 16 × 16 pixels",
+          "Texture repeat: 4 × 4 tiles",
+          "Sheet layout: 4 × 4 pages, 288 × 270 pixels per page.",
+        );
+      } else {
+        const { width, height, columns, rows } = details.furniture as Record<
+          string,
+          number
+        >;
+        lines.push(
+          `Tile size: ${width} × ${height}`,
+          `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`,
+          "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
+        );
+      }
       lines.push(
-        `Tile size: ${width} × ${height}`,
-        `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`,
-        "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
         "",
         "[Art Card](" + markdownPath(String(details.card)) + ")",
         "",

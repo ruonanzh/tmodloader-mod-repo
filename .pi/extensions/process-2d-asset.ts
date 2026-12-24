@@ -11,7 +11,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor a PNG, animate a static item icon or create an Art Card from existing item, food or furniture artwork offline. Animated item cards play the animation. Furniture cards let the player switch between states.",
+      "Recolor a PNG, animate a static item icon or create an Art Card from existing item, food, furniture or terrain block artwork offline. Animated item cards play the animation. Furniture cards let the player switch between states. Block cards show terrain connections.",
     promptSnippet:
       "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
@@ -32,16 +32,17 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("animated_item"),
             Type.Literal("food"),
             Type.Literal("furniture"),
+            Type.Literal("block"),
           ],
           {
             description:
-              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet, food for a three-row food sheet or furniture for a furniture tile sheet. Defaults to image.",
+              "Use image for general artwork, item for a static icon, animated_item for a vertical animation sheet, food for a three-row food sheet, furniture for a furniture tile sheet or block for a generated terrain tile sheet. Defaults to image.",
           },
         ),
       ),
       source: Type.String({
         description:
-          "Project PNG or an extracted game PNG. For animated_item, food and furniture, use the complete sprite sheet.",
+          "Project PNG or an extracted game PNG. For animated_item, food, furniture and block, use the complete sprite sheet.",
       }),
       out: Type.Optional(
         Type.String({

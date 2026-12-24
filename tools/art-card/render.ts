@@ -103,6 +103,42 @@ ${rules}
 <main class="sources">${original ? source(original, "Original artwork") : ""}${source(asset, "Finished tile sheet")}</main>`;
 }
 
+type Terrain = {
+  icon?: Buffer;
+  surface: Buffer;
+  shapes: Buffer;
+  dirt: Buffer;
+  reference?: Buffer;
+};
+
+function terrainViews(
+  { icon, surface, shapes, dirt, reference }: Terrain,
+  raw: Buffer | undefined,
+  page: Buffer,
+) {
+  function panel(title: string, bytes: Buffer, width: number) {
+    const size = readPngSize(bytes);
+    return `<section><h2>${title}</h2>${img(bytes, width, Math.round((width * size.height) / size.width), title)}</section>`;
+  }
+  return `<style>
+.art-card{max-width:980px;overflow-wrap:anywhere}
+.art-card h1,.art-card h2{font-family:inherit;margin:0}.art-card h1{font-size:25px}.art-card h2{font-size:17px;margin-bottom:12px}
+.art-card .block-info{color:var(--accent);margin:4px 0 18px}
+.art-card main{margin-bottom:16px;text-align:center}
+.art-card section{border-radius:12px}
+.art-card img{max-width:100%;height:auto;margin:auto}
+.art-card .block-top{grid-template-columns:180px 1fr}
+.art-card .block-sources{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.art-card .block-sources img{image-rendering:auto}
+@container(max-width:610px){.art-card .block-top{grid-template-columns:1fr}}
+</style>
+<p class="block-info">4 × 4 repeat · 16 × 16 px per tile · Offline preview</p>
+<main class="${icon ? "block-top" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 96, 96, "Inventory icon")}<p>${img(icon, 16, 16, "Inventory icon at native size")}1×</p></section>` : ""}
+${panel("Single block / Row / Corner / Cluster", shapes, 416)}</main>
+<main>${panel("Continuous surface", surface, 416)}${panel("Dirt transition", dirt, 416)}</main>
+<main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel("Tile sheet · page 1 of 16", page, 192)}</main>`;
+}
+
 export function renderArtCard(
   name: string,
   original: Buffer | undefined,
@@ -114,7 +150,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
-  furniture?: Furniture,
+  placed?: Furniture | Terrain,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -124,6 +160,11 @@ export function renderArtCard(
       "</div>"
     );
   }
+  const placedViews =
+    placed &&
+    ("surface" in placed
+      ? terrainViews(placed, original, asset)
+      : furnitureViews(placed, original, asset));
   const a = sheet?.animation;
   const facts = a
     ? `<p>${escape(a.animation ?? "Custom")} · ${a.frames} frames · ${a.frameWidth} × ${a.frameHeight} px · ${a.gap} px gap after each frame · ${a.ticksPerFrame} ticks per frame · ${a.duration} s per loop · World drop: ${a.world ? "animated" : "static image"}</p>`
@@ -204,6 +245,6 @@ ${
 @container(max-width:500px){.art-card td img{width:112px;height:auto;max-width:100%}.art-card td img[width="156"]{width:104px}}
 `
 }
-</style><body class="art-document"><div class="art-card"><h1>${escape(name)}</h1>${furniture ? furnitureViews(furniture, original, asset) : `${facts}${itemViews(item, Boolean(original))}${review}${original && item !== undefined ? "<h2>Sprite comparison</h2>" : sheet ? "<h2>Complete sheets</h2>" : ""}<main>${original ? iconViews(original, "Original") : ""}${iconViews(asset, original ? "Proposal" : "Finished")}</main>`}
+</style><body class="art-document"><div class="art-card"><h1>${escape(name)}</h1>${placedViews ?? `${facts}${itemViews(item, Boolean(original))}${review}${original && item !== undefined ? "<h2>Sprite comparison</h2>" : sheet ? "<h2>Complete sheets</h2>" : ""}<main>${original ? iconViews(original, "Original") : ""}${iconViews(asset, original ? "Proposal" : "Finished")}</main>`}
 <label>What should change?<textarea name="feedback" rows="4"></textarea></label></div></body></html>`;
 }

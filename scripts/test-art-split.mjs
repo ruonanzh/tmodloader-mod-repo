@@ -1126,3 +1126,137 @@ test("a wide furniture canvas keeps an oversized style reference and equal state
   const style = decodePng(Buffer.from(body.image[0].split(",")[1], "base64"));
   assert.deepEqual([style.width, style.height], [w, h]);
 });
+
+test("terrain block requires a complete template before paid confirmation", async (t) => {
+  const { cwd, run, file, reference, ctx } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    assert.fail("Unexpected submission"),
+  );
+  const p = {
+    action: "generate",
+    type: "block",
+    prompt: "A mineral",
+    out: file("ore.png"),
+  };
+  await assert.rejects(run(p), /INVALID_REFERENCE/);
+  await assert.rejects(run({ ...p, reference }), /INVALID_LAYOUT/);
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("terrain block preserves the template and selects all 16 patches, including on offline replay", async (t) => {
+  const { cwd, run, ctx, bytes, file, png, reference } = await fixture(
+    t,
+    "generate",
+  );
+  useArkImageCredential(t, cwd);
+  const template = decodePng(png(288, 270));
+  const pixel = (im, x, y) => im.rgba.readUInt32BE((y * im.width + x) * 4);
+  for (let y = 0; y < 270; y++)
+    for (let x = 0; x < 288; x++) {
+      const offset = (y * 288 + x) * 4;
+      if (x % 18 >= 16 || y % 18 >= 16 || y >= 252)
+        template.rgba.writeUInt32BE(0, offset);
+    }
+  template.rgba.writeUInt32BE(0x151515ff, 0);
+  template.rgba.writeUInt32BE(0x976b4bff, 90 * 288 * 4);
+  template.rgba.writeUInt32BE(0, (54 * 288 + 162) * 4);
+  writeFileSync(join(cwd, reference), encodePng(template));
+  const raw = decodePng(png(1024, 1024));
+  for (let y = 0; y < 1024; y++)
+    for (let x = 0; x < 1024; x++)
+      raw.rgba[4 * (y * 1024 + x)] = 10 + 15 * ((x >> 8) + 4 * (y >> 8));
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(encodePng(raw)),
+  );
+  const playerRef = file("player.png");
+  writeFileSync(join(cwd, playerRef), png(64, 64));
+  const type = "block",
+    out = file("ore.png");
+  const result = await run({
+    action: "generate",
+    type,
+    reference,
+    playerRef,
+    prompt: "Blue quartz",
+    out,
+  });
+  assert.ok(result.details.ok, JSON.stringify(result.details));
+  const body = JSON.parse(post.mock.calls[0].arguments[1].body);
+  assert.equal(body.background, "opaque");
+  assert.equal(body.size, "1024x1024");
+  assert.match(body.prompt, /tilemap.*Blue quartz/s);
+  assert.match(body.prompt, /image 2 as the primary design reference/);
+  assert.equal(body.image.length, 2);
+  const style = decodePng(Buffer.from(body.image[0].split(",")[1], "base64"));
+  assert.deepEqual([style.width, style.height], [1024, 1024]);
+  assert.equal(pixel(style, 0, 0), pixel(template, 18, 18));
+  const { path, item, card, raw: source } = result.details;
+  assert.match(
+    result.content[0].text,
+    /Texture repeat: 4 × 4 tiles[\s\S]*Art Card[\s\S]*Tile PNG[\s\S]*Item PNG/,
+  );
+  assert.equal(item, file("ore.item.png"));
+  const tile = decodePng(bytes(path)),
+    icon = decodePng(bytes(item));
+  assert.deepEqual(
+    [tile.width, tile.height, icon.width, icon.height],
+    [1152, 1080, 16, 16],
+  );
+  assert.equal(pixel(icon, 0, 0), 0);
+  assert.equal(pixel(icon, 2, 2), pixel(tile, 164, 56));
+  for (let page = 0; page < 16; page++) {
+    const x = (page % 4) * 288,
+      y = Math.floor(page / 4) * 270;
+    assert.equal(
+      pixel(tile, x + 18, y + 18),
+      pixel(raw, (page % 4) * 256, Math.floor(page / 4) * 256),
+    );
+    assert.equal(pixel(tile, x, y + 90), 0x976b4bff);
+    assert.equal(pixel(tile, x + 16, y), 0);
+    assert.equal(pixel(tile, x + 10, y + 260), 0);
+  }
+  const html = bytes(card).toString();
+  for (const label of [
+    "Inventory icon",
+    "Continuous surface",
+    "Dirt transition",
+    "Generated texture",
+    "feedback",
+  ])
+    assert.ok(html.includes(label), label);
+  rmSync(join(cwd, reference));
+  const again = await run({ action: "finish", type, source, out });
+  assert.notEqual(again.details.path, path);
+  assert.deepEqual(bytes(again.details.path), bytes(path));
+  let local;
+  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+    registerTool(v) {
+      local = v;
+    },
+  });
+  // Change one internal patch after generation. The preview must read the edited sheet.
+  tile.rgba.writeUInt32BE(0xff00ffff, 4 * ((270 + 18) * tile.width + 288 + 18));
+  writeFileSync(join(cwd, path), encodePng(tile));
+  const preview = await local.execute(
+    "preview",
+    { action: "preview", type, source: path },
+    undefined,
+    undefined,
+    ctx,
+  );
+  assert.equal(preview.details.item, item);
+  assert.notEqual(preview.details.card, card);
+  const surface = bytes(preview.details.card)
+    .toString()
+    .match(
+      /<h2>Continuous surface<\/h2><img src="data:image\/png;base64,([^"]+)"/,
+    );
+  assert.ok(surface);
+  const picture = decodePng(Buffer.from(surface[1], "base64"));
+  assert.equal(pixel(picture, 16, 16), 0xff00ffff);
+  assert.equal(pixel(picture, 80, 80), 0xff00ffff);
+  assert.notEqual(pixel(picture, 32, 16), 0xff00ffff);
+  assert.equal(post.mock.callCount(), 1);
+});

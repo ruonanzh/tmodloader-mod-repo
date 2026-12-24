@@ -11,6 +11,7 @@ import {
   furniturePrompt,
   generateFurniture,
 } from "./furniture-art.ts";
+import { blockReference, blockPrompt, generateBlock } from "./block-art.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
@@ -110,6 +111,8 @@ export async function runArtGeneration(
 
     const furniture =
       params.delivery === "furniture" ? furnitureLayout(params) : undefined;
+    const terrain = params.delivery === "block";
+    if (terrain && !params.reference) throw Error("INVALID_REFERENCE");
     const food = params.delivery === "food";
     const animated = params.delivery === "animated_item";
     const withoutReference =
@@ -122,12 +125,13 @@ export async function runArtGeneration(
             readArtReference(workspace, mod, params.reference),
             params.size,
           );
+    const sample = terrain ? blockReference(source) : source;
     let grid = measureGrid(
-      source,
+      sample,
       params.block ?? (withoutReference ? 2 : undefined),
     );
     if (params.type === "image" && grid.uncertain)
-      grid = measureGrid(source, 1);
+      grid = measureGrid(sample, 1);
     validateItemPreview(params, grid.width, grid.height);
     if (!withoutReference && !grid.visible) throw Error("EMPTY_REFERENCE");
     if (grid.uncertain) throw Error("VERIFY_GRID");
@@ -136,12 +140,12 @@ export async function runArtGeneration(
       : artCanvas(
           grid.width,
           grid.height,
-          food || animated ? [1024, 1024] : params.canvas,
+          food || animated || terrain ? [1024, 1024] : params.canvas,
         );
     const styleSource =
       furniture && (grid.width > canvas[0] || grid.height > canvas[1])
-        ? fitReference(source, canvas)
-        : source;
+        ? fitReference(sample, canvas)
+        : sample;
     const style = withoutReference
       ? undefined
       : prepareStaticReference(styleSource, canvas);
@@ -160,6 +164,7 @@ export async function runArtGeneration(
       bottom: canvas[1] - y - h,
     };
     let prompt = requireArtPrompt(params.prompt);
+    if (terrain) prompt = blockPrompt(prompt);
     if (furniture) prompt += furniturePrompt(furniture, !!style);
     if (animated)
       prompt +=
@@ -230,7 +235,7 @@ export async function runArtGeneration(
           region,
           prompt,
           aspectRatio: canvas.join(":"),
-          background: "transparent",
+          background: terrain ? "opaque" : "transparent",
           geometry,
           masked: !!mask,
           ...(furniture
@@ -243,55 +248,66 @@ export async function runArtGeneration(
           margins,
         }),
       }),
-      finish: async (_recipe, bytes, raw) => ({
-        ...metadata,
-        raw,
-        ...(furniture
-          ? await generateFurniture(
-              workspace,
-              mod,
-              out,
-              bytes,
-              furniture,
-              grid.block,
-              palette,
-              signal,
-            )
-          : animated
-            ? await generateAnimatedItem(
-                workspace,
-                mod,
-                params,
-                bytes,
-                geometry.size,
-                grid.block,
-                palette,
-                signal,
-              )
-            : await finishStaticArt(
-                workspace,
-                mod,
-                {
-                  modDir: params.modDir,
-                  type: params.type === "image" ? "static" : params.type,
-                  delivery: params.delivery,
-                  reference: params.reference,
-                  name: params.name,
-                  action: "process",
-                  itemPreview: params.itemPreview,
-                  source: raw,
-                  geometry,
-                  block: grid.block,
-                },
-                source,
-                bytes,
-                palette,
-                mask,
-                signal,
-                job,
-                out,
-              )),
-      }),
+      finish: async (_recipe, bytes, raw) => {
+        let result;
+        if (terrain)
+          result = await generateBlock(
+            workspace,
+            mod,
+            out,
+            source,
+            bytes,
+            palette,
+            signal,
+          );
+        else if (furniture)
+          result = await generateFurniture(
+            workspace,
+            mod,
+            out,
+            bytes,
+            furniture,
+            grid.block,
+            palette,
+            signal,
+          );
+        else if (animated)
+          result = await generateAnimatedItem(
+            workspace,
+            mod,
+            params,
+            bytes,
+            geometry.size,
+            grid.block,
+            palette,
+            signal,
+          );
+        else
+          result = await finishStaticArt(
+            workspace,
+            mod,
+            {
+              modDir: params.modDir,
+              type: params.type === "image" ? "static" : params.type,
+              delivery: params.delivery,
+              reference: params.reference,
+              name: params.name,
+              action: "process",
+              itemPreview: params.itemPreview,
+              source: raw,
+              geometry,
+              block: grid.block,
+            },
+            source,
+            bytes,
+            palette,
+            mask,
+            signal,
+            job,
+            out,
+          );
+        return { ...metadata, raw, ...result };
+      },
       failed: (error) => ({
         ok: false,
         ...error,

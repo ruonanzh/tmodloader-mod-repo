@@ -20,9 +20,9 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate images, static or animated item icons, food, furniture and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item, food and furniture outputs include an HTML Art Card. Furniture cards let the player switch between states.",
+      "Generate images, static or animated item icons, food, furniture, terrain blocks and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Items, food, furniture and blocks include an HTML Art Card. Furniture and blocks also include an inventory icon.",
     promptSnippet:
-      "Generate Terraria images, static and animated items, food, furniture and videos. Finish saved artwork offline.",
+      "Generate Terraria images, static and animated items, food, furniture, terrain blocks and videos. Finish saved artwork offline.",
     promptGuidelines: [
       "Use generate_2d_asset for requested new artwork. Confirm each paid request separately.",
       "Use generate_2d_asset resume for a pending video and finish for offline processing. Never resubmit an uncertain job.",
@@ -40,6 +40,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("animated_item"),
         Type.Literal("food"),
         Type.Literal("furniture"),
+        Type.Literal("block"),
         Type.Literal("video"),
       ]),
       prompt: Type.Optional(
@@ -51,13 +52,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Optional style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. Video requires an approved first frame. Food uses a built-in style reference.",
+            "Optional style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. For block generation, supply a complete 288 × 270 vanilla terrain tile sheet. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
           description:
-            "Optional player image as the primary design reference for image, item, animated_item, food or furniture generation.",
+            "Optional player image as the primary design reference for image, item, animated_item, food, furniture or block generation.",
         }),
       ),
       out: Type.Optional(
@@ -74,14 +75,14 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size. Furniture uses tileSize.",
+            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size. Furniture uses tileSize. Terrain blocks use a fixed 16 × 16 tile size.",
         }),
       ),
       block: Type.Optional(
         Type.Integer({
           minimum: 1,
           description:
-            "Pixel block size. The tool detects it from the reference. Without a reference, the default is 2. Food uses 2 × 2 pixels.",
+            "Pixel block size. The tool detects it from the reference. Without a reference, the default is 2. Food and terrain blocks use 2 × 2 pixels.",
         }),
       ),
       palette: Type.Optional(
@@ -125,6 +126,7 @@ export default function register(pi: ExtensionAPI) {
         params.type === "video" ||
         params.type === "animated_item" ||
         params.type === "furniture" ||
+        params.type === "block" ||
         (!("modDir" in params) &&
           (params.type === "item" || params.type === "food"))
       ) {
