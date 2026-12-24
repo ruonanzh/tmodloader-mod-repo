@@ -366,3 +366,30 @@ test("playerRef stays image 2 with or without a text palette", async (t) => {
     assert.deepEqual(JSON.parse(bytes(result.request)).references, ["style.png", "identity.png"]);
   }
 });
+
+test("a static image fits edge content into the native grid on generation and finish", async (t) => {
+  const { cwd, reference, call, file, bytes } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  // The response has a different canvas and a wide subject touching the right edge.
+  const width = 91, height = 57;
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let y = 2; y < 18; y++)
+    rgba.fill(Buffer.from([255, 80, 0, 255]), (y * width + 59) * 4, (y + 1) * width * 4);
+  const raw = encodePng({ width, height, rgba });
+  const post = t.mock.method(globalThis, "fetch", async () => arkPngResponse(raw));
+  const first = await call({
+    action: "generate", type: "image", prompt: "Flame", reference, out: file("flame.png"),
+  });
+  assert.ok(first.ok, JSON.stringify(first));
+  assert.deepEqual(bytes(first.raw), raw);
+  const again = await call({
+    action: "finish", type: "image", source: first.raw, out: file("again.png"),
+  });
+  assert.deepEqual(bytes(again.path), bytes(first.path));
+  assert.equal(post.mock.callCount(), 1);
+  const result = decodePng(bytes(first.path));
+  assert.deepEqual([result.width, result.height], [16, 16]);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++)
+      assert.equal(result.rgba[4 * (16 * y + x) + 3], y >= 4 && y < 12 ? 255 : 0);
+});

@@ -175,6 +175,10 @@ export function fitReference(png: Buffer, size?: number[]) {
   const [width, height] = size;
   const source = decodePng(png);
   if (source.width === width && source.height === height) return png;
+  return encodePng(fitImage(source, width, height));
+}
+
+function fitImage(source: PngImage, width: number, height: number) {
   const target = newImage(width, height);
   const scale = Math.min(width / source.width, height / source.height);
   const w = Math.max(1, Math.round(source.width * scale));
@@ -193,7 +197,7 @@ export function fitReference(png: Buffer, size?: number[]) {
       );
     }
   }
-  return encodePng(target);
+  return target;
 }
 
 export function blitNearest(
@@ -548,7 +552,40 @@ export function checkStatic(
     styleOk: grid.mixed === 0 && grid.visible > 0,
   };
 }
+// Fit the visible subject to whole logical cells without resampling it first.
+function fitSubject(raw: PngImage, cols: number, rows: number) {
+  let left = raw.width, top = raw.height, right = -1, bottom = -1;
+  for (let y = 0; y < raw.height; y++) {
+    for (let x = 0; x < raw.width; x++) {
+      // Match the alpha cutoff used by unfake dominant.
+      if (raw.rgba[4 * (y * raw.width + x) + 3] <= 128) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) {
+    const crop: ArtCrop = [0, 0, raw.width, raw.height];
+    return { input: newImage(cols, rows), scale: 1, crop };
+  }
+  const width = right - left + 1, height = bottom - top + 1;
+  const crop: ArtCrop = [left, top, width, height];
+  const scale = Math.ceil(Math.max(width / cols, height / rows));
+  if (scale === 1)
+    return { input: fitImage(cropPixels(raw, crop), cols, rows), scale, crop };
+  const input = newImage(cols * scale, rows * scale);
+  const x = Math.floor((input.width - width) / 2);
+  const y = Math.floor((input.height - height) / 2);
+  for (let row = 0; row < height; row++) {
+    const start = 4 * ((top + row) * raw.width + left);
+    raw.rgba.copy(input.rgba, 4 * ((y + row) * input.width + x), start, start + width * 4);
+  }
+  return { input, scale, crop };
+}
+
 export type ProcessOptions = {
+  fitSubject?: boolean;
   method?: "dominant" | "nearest";
   block?: number;
   crop?: ArtCrop;
@@ -558,24 +595,13 @@ export type ProcessOptions = {
   recolor?: Record<string, string>;
   chromaKey?: string;
 };
-export async function processStatic(
-  reference: Buffer,
-  source: Buffer,
+
+function fixedGrid(
+  raw: PngImage,
+  grid: ReturnType<typeof measureGrid>,
   options: ProcessOptions,
-  signal?: AbortSignal,
 ) {
-  signal?.throwIfAborted();
-  const {
-    width,
-    height,
-    block,
-    visible,
-    origin,
-    logical: [cols, rows],
-    uncertain,
-  } = measureGrid(reference, options.block);
-  if (!visible) throw Error("EMPTY_REFERENCE");
-  const raw = decodePng(source);
+  const { width, height, block, uncertain, origin: [ox, oy], logical: [cols, rows] } = grid;
   const size: ArtSize = [raw.width, raw.height];
   if (
     options.geometry &&
@@ -599,7 +625,6 @@ export async function processStatic(
     throw Error(
       "VERIFY_GRID: Check the drawing code and specify block before resampling.",
     );
-  const [ox, oy] = origin;
   const active: ArtCrop = [
     crop[0] + (ox * scale) / block,
     crop[1] + (oy * scale) / block,
@@ -607,16 +632,32 @@ export async function processStatic(
     rows * scale,
   ];
   if (!validCrop(active, size)) throw Error("INVALID_GRID_ORIGIN");
-  const input = cropPixels(raw, active);
+  return { input: cropPixels(raw, active), scale, crop };
+}
+
+export async function processStatic(
+  reference: Buffer,
+  source: Buffer,
+  options: ProcessOptions,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const grid = measureGrid(reference, options.block);
+  const { width, height, block, origin, logical: [cols, rows] } = grid;
+  if (!grid.visible) throw Error("EMPTY_REFERENCE");
+  const raw = decodePng(source);
   const palette = options.palette && normalizePalette(options.palette);
-  const bg =
-    options.chromaKey &&
-    validateChromaKey(options.chromaKey, palette ?? []).isBackground;
-  if (bg)
-    for (let i = 0; i < input.rgba.length; i += 4) {
-      const b = input.rgba;
+  if (options.chromaKey) {
+    const bg = validateChromaKey(options.chromaKey, palette ?? []).isBackground;
+    const b = raw.rgba;
+    for (let i = 0; i < b.length; i += 4)
       if (bg([b[i], b[i + 1], b[i + 2]])) b.fill(0, i, i + 4);
-    }
+  }
+  const [ox, oy] = origin;
+  const { input, scale, crop } = options.fitSubject
+    ? fitSubject(raw, cols, rows)
+    : fixedGrid(raw, grid, options);
+
   const mask = options.mask && decodePng(options.mask);
   if (
     mask &&

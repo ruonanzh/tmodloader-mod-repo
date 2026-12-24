@@ -316,7 +316,12 @@ export async function finishStaticArt(
   const result =
     p.action === "process" &&
     (!cropped || palette || mask || p.chromaKey || p.recolor)
-      ? await processStatic(reference, raw, { ...fit, palette, mask }, signal)
+      ? await processStatic(reference, raw, {
+          ...fit,
+          palette,
+          mask,
+          fitSubject: !!p.delivery && !!p.source && !p.crop && !mask && !p.pose,
+        }, signal)
       : undefined;
   const png =
     p.action === "recolor"

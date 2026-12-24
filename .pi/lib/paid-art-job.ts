@@ -112,10 +112,9 @@ export async function runPaidArtJob<T extends GenerationReceipt, R>({
     for (const { name, bytes } of [...prepared.references, ...(prepared.localFiles ?? [])]) publish(workspace, join(job, name), bytes);
     publish(workspace, requestPath, receipt);
     savedRequest = true;
-    const { bytes, image } = await requestArkImage(endpoint, config.apiKey, parameters, references, signal);
+    const { bytes } = await requestArkImage(endpoint, config.apiKey, parameters, references, signal);
     publish(workspace, rawPath, bytes);
     savedRaw = portablePath(workspace, rawPath);
-    if (image.width !== size[0] || image.height !== size[1]) return fail("ARK_IMAGE_SIZE_MISMATCH", savedRaw);
     return await finish(settings, bytes, savedRaw);
   } catch (error) {
     toolFailure(error);

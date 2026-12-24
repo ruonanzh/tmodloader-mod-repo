@@ -299,3 +299,26 @@ test("static art uses the dominant color per logical block and keeps the native 
   const video = await processStatic(ref, raw, { block: 2, method: "nearest" });
   assert.deepEqual(at(decodePng(video.png), 0, 0), orange);
 });
+
+test("static palette mapping follows dominant sampling", { skip: !native }, async () => {
+  const ref = png(2, 2, () => dark);
+  // Red wins at 40%. Quantizing first would merge both dark colors into black.
+  const raw = png(10, 10, (x) => x < 4 ? [255, 0, 0, 255] : x < 7 ? dark : black);
+  const { png: result } = await processStatic(ref, raw, {
+    block: 2, palette: ["#ff0000", "#000000"],
+  });
+  assert.deepEqual(at(decodePng(result), 0, 0), [255, 0, 0, 255]);
+});
+
+test("a small cached subject can grow to fit a rectangular reference", { skip: !native }, async () => {
+  const ref = png(16, 8, () => dark);
+  const raw = png(8, 4, (x, y) => x < 2 && y < 2 ? orange : clear);
+  const result = await processStatic(ref, raw, { block: 2, fitSubject: true });
+  const check = checkStatic(ref, result.png);
+  assert.equal(check.visible, 16);
+  assert.equal(check.mixed, 0);
+  const out = decodePng(result.png);
+  assert.deepEqual(at(out, 4, 0), orange);
+  assert.deepEqual(at(out, 11, 7), orange);
+  assert.equal(at(out, 12, 7)[3], 0);
+});

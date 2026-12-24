@@ -108,7 +108,9 @@ export async function unfakePixels(
     let result = input;
     if (palette) {
       await writeFile(paletteFile, palette.join("\n") + "\n", { signal });
-      result = await quantize(result, "mapped.png");
+      // Video frames and exact color edits retain the nearest-sampling path.
+      if (method === "nearest" && scale !== 1)
+        result = await quantize(result, "mapped.png");
     }
     if (scale !== 1) {
       const reduced = join(work, "reduced.png");
@@ -124,8 +126,9 @@ export async function unfakePixels(
         "-o",
         reduced,
       ]);
-      result = palette ? await quantize(reduced, "final.png") : reduced;
+      result = reduced;
     }
+    if (palette) result = await quantize(result, "final.png");
     return decodePng(await readFile(result, { signal }));
   });
 }
