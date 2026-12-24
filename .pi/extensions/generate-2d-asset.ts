@@ -82,7 +82,10 @@ export default function register(pi: ExtensionAPI) {
       palette: Type.Optional(
         Type.Union(
           [Type.String(), Type.Array(Type.String(), { maxItems: 256 })],
-          { description: "Optional color list or project palette file." },
+          {
+            description:
+              "Optional color list or project palette file. For images, include these colors in the prompt and apply them during offline processing.",
+          },
         ),
       ),
       chromaKey: Type.Optional(

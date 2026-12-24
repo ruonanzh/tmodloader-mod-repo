@@ -149,12 +149,13 @@ function restoreRecipe(
     );
   const { width, height } = readPngSize(reference);
   if (
-    !Array.isArray(recipe.palette) ||
-    !recipe.palette.length ||
-    recipe.palette.length > 256 ||
-    !recipe.palette.every(
-      (c) => typeof c === "string" && /^#[a-f0-9]{6}$/i.test(c),
-    ) ||
+    (recipe.palette !== undefined &&
+      (!Array.isArray(recipe.palette) ||
+        !recipe.palette.length ||
+        recipe.palette.length > 256 ||
+        !recipe.palette.every(
+          (c) => typeof c === "string" && /^#[a-f0-9]{6}$/i.test(c),
+        ))) ||
     !Number.isSafeInteger(recipe.grid?.block) ||
     (recipe.masked !== undefined && typeof recipe.masked !== "boolean") ||
     !isDeepStrictEqual(

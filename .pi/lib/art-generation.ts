@@ -5,9 +5,7 @@ import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
 import { decodePng } from "./art-png.ts";
-import { unfakeVisiblePalette } from "./art-unfake.ts";
 import {
-  createPaletteSwatch,
   fitReference,
   prepareStaticReference,
   measureGrid,
@@ -112,19 +110,11 @@ export async function runArtGeneration(
     if (grid.uncertain) throw Error("VERIFY_GRID");
     const canvas = artCanvas(grid.width, grid.height, params.canvas);
     const { png, geometry } = prepareStaticReference(source, canvas);
-    const palette =
-      getPalette(workspace, mod, params.palette) ??
-      (params.type === "image"
-        ? await unfakeVisiblePalette(decodePng(source), signal)
-        : undefined);
-    if (!palette || palette.length > 256) throw new Error("PALETTE_REQUIRED");
+    const palette = getPalette(workspace, mod, params.palette);
+    if (palette && palette.length > 256) throw new Error("PALETTE_REQUIRED");
     const references = [{ name: "style.png", bytes: png }];
     const identity = readPlayerReference(workspace, mod, params.playerRef);
     if (params.pose && identity) references.push(identity);
-    references.push({
-      name: "palette.png",
-      bytes: createPaletteSwatch(palette),
-    });
     const [x, y, w, h] = geometry.crop;
     const margins = {
       left: x,
@@ -134,9 +124,8 @@ export async function runArtGeneration(
     };
     let prompt =
       requireArtPrompt(params.prompt) +
-      " Match the framing, pixel scale and shading of image 1. Use the palette in image " +
-      references.length +
-      ".";
+      " Match the framing, pixel scale and shading of image 1.";
+    if (palette) prompt += " Use this color palette: " + palette.join(", ") + ".";
     prompt +=
       " Native grid " +
       grid.block +

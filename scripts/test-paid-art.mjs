@@ -58,7 +58,8 @@ test("paid image stores numbered references and blocks repeat billing", async (t
     );
   const post = t.mock.method(globalThis, "fetch", async (_, init) => {
     const body = JSON.parse(init.body);
-    assert.equal(body.image.length, 3);
+    assert.equal(body.image.length, 2);
+    assert.match(body.prompt, /Use this color palette: #ffffff\./);
     const [width, height] = body.size.split("x").map(Number);
     return arkPngResponse(
       encodePng({ width, height, rgba: Buffer.alloc(width * height * 4, 255) }),
@@ -106,11 +107,7 @@ test("paid image stores numbered references and blocks repeat billing", async (t
   const result2 = await call(pose);
   assert.deepEqual(result2.geometry.canvas, [1440, 896]);
   const receipt = JSON.parse(readFileSync(join(cwd, result2.request)));
-  assert.deepEqual(receipt.references, [
-    "style.png",
-    "identity.png",
-    "palette.png",
-  ]);
+  assert.deepEqual(receipt.references, ["style.png", "identity.png"]);
   assert.equal(receipt.recipe.grid.block, 2);
   assert.doesNotMatch(
     readFileSync(join(cwd, result.request), "utf8"),

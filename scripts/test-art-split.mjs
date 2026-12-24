@@ -214,15 +214,16 @@ test("offline edits chain by output path in the bound project", async (t) => {
   );
 });
 
-test("image generation derives size and palette, then finishes the cached raw offline", async (t) => {
-  const { ctx, cwd, reference, call, file, png, bytes } = await fixture(
+test("image generation keeps new colors and finishes the cached raw offline", async (t) => {
+  const { ctx, cwd, reference, call, file, bytes } = await fixture(
     t,
     "generate",
   );
   useArkImageCredential(t, cwd);
   const network = t.mock.method(globalThis, "fetch", async (_, init) => {
     const [w, h] = JSON.parse(init.body).size.split("x").map(Number);
-    return arkPngResponse(png(w, h));
+    const rgba = Buffer.alloc(w * h * 4, Buffer.from([255, 0, 0, 255]));
+    return arkPngResponse(encodePng({ width: w, height: h, rgba }));
   });
   const args = {
     action: "generate",
@@ -238,6 +239,12 @@ test("image generation derives size and palette, then finishes the cached raw of
   assert.equal(first.card, undefined);
   assert.equal(first.preview, undefined);
   assert.equal(decodePng(bytes(first.path)).width, 32);
+  const body = JSON.parse(network.mock.calls[0].arguments[1].body);
+  assert.equal(body.image.length, 1);
+  assert.doesNotMatch(body.prompt, /palette/i);
+  assert.equal(JSON.parse(bytes(first.request)).recipe.palette, undefined);
+  const color = (path) => decodePng(bytes(path)).rgba.toString("hex", 0, 4);
+  assert.equal(color(first.path), "ff0000ff");
   const again = await call({
     action: "finish",
     type: "image",
@@ -252,7 +259,20 @@ test("image generation derives size and palette, then finishes the cached raw of
     bytes(again.card).toString().includes(bytes(again.path).toString("base64")),
   );
   assert.equal((await call(args)).code, "OUTPUT_EXISTS");
-  const item = await call({ ...args, preview: "item", out: file("item.png") });
+  const blue = ["#204080"];
+  const remapped = await call({
+    action: "finish", type: "image", source: first.raw,
+    palette: blue, out: file("remapped.png"),
+  });
+  assert.equal(color(remapped.path), "204080ff");
+  const item = await call({
+    ...args, preview: "item", out: file("item.png"), palette: blue,
+  });
+  const tinted = JSON.parse(network.mock.calls[1].arguments[1].body);
+  assert.equal(tinted.image.length, 1);
+  assert.match(tinted.prompt, /Use this color palette: #204080\./);
+  assert.deepEqual(JSON.parse(bytes(item.request)).recipe.palette, blue);
+  assert.equal(color(item.path), "204080ff");
   assert.equal(item.card, file("item.modpage.html"));
   assert.equal(item.preview, undefined);
   assert.ok(
@@ -315,4 +335,32 @@ test("a video resumes by task ID and reuses its downloaded MP4", async (t) => {
   assert.deepEqual(selected.frames, [1, 6, 9], JSON.stringify(selected));
   assert.equal(network.mock.callCount(), 3);
   assert.equal(ctx.ui.confirm.mock.callCount(), 1);
+});
+
+test("playerRef stays image 2 with or without a text palette", async (t) => {
+  const { cwd, reference, call, file, png, bytes } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const playerRef = file("design.png");
+  writeFileSync(join(cwd, playerRef), png(42, 42));
+  const palette = file("colors.txt");
+  writeFileSync(join(cwd, palette), "#ff0000\n#204080\n");
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return arkPngResponse(png(1024, 1024));
+  });
+  for (const colors of [undefined, palette]) {
+    const result = await call({
+      action: "generate", type: "image", reference, playerRef,
+      palette: colors, prompt: "Star", out: file("star" + requests.length + ".png"),
+    });
+    assert.ok(result.ok, JSON.stringify(result));
+    const body = requests.at(-1);
+    assert.equal(body.image.length, 2);
+    assert.equal(body.image[1], "data:image/png;base64," + bytes(playerRef).toString("base64"));
+    assert.match(body.prompt, /Preserve the character design in image 2\./);
+    assert.deepEqual(JSON.parse(bytes(result.request)).references, ["style.png", "identity.png"]);
+    if (colors) assert.match(body.prompt, /Use this color palette: #ff0000, #204080\./);
+    else assert.doesNotMatch(body.prompt, /palette/i);
+  }
 });
