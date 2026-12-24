@@ -72,12 +72,11 @@ test('Item art distinguishes replacements from searches for new references', () 
   assert.ok(reference)
   assert.match(reference, /change the appearance of an existing item, use that item's original texture as the visual reference/)
   assert.match(reference, /prefer a similar vanilla item/)
-  assert.match(reference, /up to 10 candidates ranked by name relevance/)
   assert.match(reference, /higher `score` means a closer name match/)
-  assert.deepEqual(examples(reference), [
-    {action: 'search', source: 'vanilla', type: 'Item', query: 'roast duck wrap'}
-  ])
-  assert.match(reference, /Preview promising candidates together/)
+  const calls = examples(reference)
+  assert.ok(calls.some(p=>p.action==='search' && p.query))
+  assert.ok(calls.some(p=>p.action==='preview' && p.keys?.length>1))
+  assert.ok(calls.some(p=>p.action==='extract' && p.key))
   assert.match(reference, /generate the icon without a reference/)
 })
 test('Item review covers in-game visuals and stays within art scope', () => {
@@ -111,7 +110,7 @@ test('Item generation shows only the paid generation step', () => {
 test('Only item examples explicitly request a card',()=>{
   for (const p of examples(read('2d-item'))) {
     assert.equal(p.preview, undefined)
-    if (p.action !== 'search') assert.ok(['item','animated_item','food'].includes(p.type))
+    if (!['search','extract'].includes(p.action) && !p.keys) assert.ok(['item','animated_item','food'].includes(p.type))
   }
   for (const p of examples(read('2d-static'))) if(p.action!=='search') assert.equal(p.type,'image')
 })
@@ -153,7 +152,7 @@ test('All examples use public tool parameters',()=>{
  const tools={}
  for(const load of [register,processArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
  for(const call of pages.flatMap(name=>examples(read('2d-'+name)))){
-  const fields=tools[['search','extract'].includes(call.action)?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
+  const fields=tools[['search','extract','batch'].includes(call.action)||call.keys?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)
@@ -166,7 +165,7 @@ test('All examples use public tool parameters',()=>{
 })
 
 test('Existing item icons have a card-only example',()=>{
-  const calls=examples(read('2d-item')).filter(p=>p.action==='preview')
+  const calls=examples(read('2d-item')).filter(p=>p.action==='preview' && !p.keys)
   assert.deepEqual(calls.map(p=>p.type).sort(),['animated_item','food','item'])
 })
 

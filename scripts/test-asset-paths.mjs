@@ -83,7 +83,9 @@ for (const [name, assemblyPath, contentPath] of [
     assert.equal("page" in result, false);
     assert.deepEqual(result.items[0].names, ["Dirt Block"]);
     assert.equal(result.items[0].score, 100);
-    assert.equal(result.items[0].path, image);
+    assert.equal(result.items[0].key, "Images/Item_2");
+    assert.equal(result.items[0].source, "vanilla");
+    assert.ok(!("path" in result.items[0] || "id" in result.items[0]));
     assert.deepEqual(result.items[0].size, { width: 16, height: 16 });
   });
 }

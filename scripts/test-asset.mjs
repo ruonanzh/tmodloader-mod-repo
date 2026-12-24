@@ -107,3 +107,29 @@ test("chat preview targets preserve spaces, parentheses, hashes and percent sign
       ")",
   );
 });
+
+test("asset selection uses keys without an ID lookup", async () => {
+  const { default: register } =
+    await import("../.pi/extensions/find-game-asset.ts");
+  let tool;
+  register({
+    registerTool(value) {
+      tool = value;
+    },
+  });
+  const fields = tool.parameters.properties ?? tool.parameters;
+  assert.ok(!("id" in fields) && !("ids" in fields));
+  for (const action of ["preview", "info", "extract", "batch"]) {
+    await assert.rejects(
+      tool.execute("", { action }),
+      /INVALID_SELECTION: .*key/i,
+    );
+  }
+  await assert.rejects(
+    tool.execute("", {
+      action: "preview",
+      keys: Array(13).fill("Images/Item_1"),
+    }),
+    /INVALID_SELECTION/,
+  );
+});

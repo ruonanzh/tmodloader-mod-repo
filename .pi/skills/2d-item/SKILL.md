@@ -19,16 +19,31 @@ When the player wants to change the appearance of an existing item, use that ite
 
 For a new item, prefer a similar vanilla item as a reference for its appearance and dimensions.
 Use `find_game_asset` to find candidates.
-Search returns up to 10 candidates ranked by name relevance.
 A higher `score` means a closer name match.
 
-For example, to find a reference for a roast duck wrap:
+Example: find a reference for a roast duck wrap.
 
 ```json
 {"action":"search","source":"vanilla","type":"Item","query":"roast duck wrap"}
 ```
 
-Preview promising candidates together and choose the closest visual reference.
+Example: compare the Ice Sickle and Death Sickle.
+
+```json
+{
+  "action": "preview",
+  "source": "vanilla",
+  "keys": ["Images/Item_1306", "Images/Item_1327"]
+}
+```
+
+Example: extract a known item texture.
+
+```json
+{"action":"extract","source":"vanilla","key":"Images/Item_1306"}
+```
+
+Choose the closest visual reference.
 If none are suitable, you can generate the icon without a reference.
 
 ## Item with a static icon

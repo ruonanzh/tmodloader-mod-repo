@@ -68,27 +68,32 @@ test(
     assert(localized, "Dirt Block must have a Chinese alias in this build");
     for (const q of [localized, "Dirt Block", "2"])
       assert((await search(q)).some((r) => r.key === "Images/Item_2"));
-    assert((await search("Images/Acc_neck_6"))[0].caseMismatch);
+    const [neck] = await search("Images/Acc_neck_6");
+    assert((await call("info", { key: neck.key })).item.caseMismatch);
     assert.equal((await search("Images/Item_1543 (1)")).length, 0);
     const key = "Images/Inventory_Back";
-    const rows = (await search(key)).filter((r) => r.key === key);
-    assert.deepEqual(rows.map((r) => r.source).sort(), [
-      "2448259079",
-      "vanilla",
-    ]);
-    const originals = rows.map((r) => hash(r.path));
-    const ids = rows.map((r) => r.id);
-    const preview = await call("preview", { ids });
     assert.deepEqual(
-      preview.items.map((r) => r.id),
-      ids,
+      (await search(key)).map((r) => r.source),
+      ["vanilla"],
     );
-    assert(preview.scales.every((s) => s > 1));
-    for (const r of rows) {
-      const item = (await call("info", { id: r.id })).item;
-      assert.equal(item.path, r.path);
-      const out = (await call("extract", { id: r.id })).item;
-      assert.equal(dirname(out.png), join(cwd, ".preview", "terraria-assets-v1"));
+    const rows = [];
+    const originals = [];
+    for (const source of ["vanilla", "2448259079"]) {
+      const [candidate] = (await call("search", { source, query: key })).items;
+      assert.equal(candidate.source, source);
+      const r = (await call("info", { source, key })).item;
+      rows.push(r);
+      originals.push(hash(r.path));
+      const preview = await call("preview", { source, keys: [key] });
+      assert.equal(preview.items[0].key, key);
+      assert.equal(preview.items[0].source, source);
+      assert(preview.scales.every((s) => s > 1));
+      const out = (await call("extract", { source, key })).item;
+      assert.equal(out.path, r.path);
+      assert.equal(
+        dirname(out.png),
+        join(cwd, ".preview", "terraria-assets-v1"),
+      );
       assert(out.cacheHit);
       assert.equal(out.sha256, hash(out.png));
       assert.deepEqual(out.size, { width: 52, height: 52 });

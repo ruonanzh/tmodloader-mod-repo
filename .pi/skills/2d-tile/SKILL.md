@@ -55,6 +55,20 @@ Example: Stone Block has TileID 1.
 Use the returned `item.png` path as the reference for a 288 × 270 tile sheet.
 For grass and other special layouts, check the original drawing code.
 
+Example: extract several ore tile sheets together.
+
+```json
+{
+  "action": "batch",
+  "source": "vanilla",
+  "keys": [
+    "Images/Tiles_6",
+    "Images/Tiles_7",
+    "Images/Tiles_8"
+  ]
+}
+```
+
 Describe the material and its surface details.
 Adapt these examples to the player's request.
 

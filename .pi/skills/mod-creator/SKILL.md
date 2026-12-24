@@ -121,11 +121,11 @@ Prefer similar vanilla textures as references when available. Check the tModLoad
 
 | Question | Tool and arguments |
 |---|---|
-| Where is the original texture? | `find_game_asset` with `{"action":"search","query":"Images/Inventory_Back"}` |
+| Where is the original texture? | `find_game_asset` with `{"action":"extract","source":"vanilla","key":"Images/Inventory_Back"}` |
 | How does the game check its size? | `inspect_game_api` with `{"action":"decompile","target":"Terraria.GameContent.VanillaContentValidator"}` |
 | Which code assigns the validator? | `inspect_game_code` with `{"action":"search","target":"VanillaContentValidator"}` |
-| Which previews belong together? | Use `find_game_asset` with `action=preview` and the returned IDs. |
-| Which texture should the mod reference? | Check the source, path, dimensions and case before extraction. |
+| How can I compare textures? | `find_game_asset` with `{"action":"preview","source":"vanilla","keys":["Images/Item_1306","Images/Item_1327"]}` |
+| How can I check a texture? | `find_game_asset` with `{"action":"info","source":"vanilla","key":"Images/Item_1306"}` |
 
 Distinguish vanilla results from Workshop results. A preview can be enlarged. Check the original dimensions before reusing a texture. Check the exact `tableKey` and `caseMismatch` before claiming the game enforces a size. A matching filename alone cannot establish a table entry.
 

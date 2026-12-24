@@ -124,10 +124,25 @@ test(
       }
     }
     const initial = digest();
-    assert.equal((await call({ action: "search", query: key })).total, 2);
+    const found = await call({ action: "search", query: key });
+    assert.equal(found.total, 1);
+    assert.equal(found.items[0].source, "vanilla");
+    assert.deepEqual(
+      Object.keys(found.items[0])
+        .filter((k) => found.items[0][k] !== undefined)
+        .sort(),
+      ["key", "score", "size", "source"],
+    );
+    const pack = await call({ action: "search", query: key, source: "1" });
+    assert.equal(pack.total, 1);
+    assert.equal(pack.items[0].source, "1");
+    assert.deepEqual(pack.items[0].size, { width: 1, height: 1 });
+    assert.equal(
+      (await call({ action: "search", query: key, source: "2" })).total,
+      0,
+    );
     const batch = await call({
       action: "batch",
-      source: "vanilla",
       keys: ["Images/Bad", "Images/Missing", "Images/Header", key],
     });
     console.log(batch);
@@ -142,13 +157,14 @@ test(
       first = await extract("1");
     assert((await extract("1")).cacheHit);
     for (const action of ["info", "extract"]) {
-      const single = await call({ action, id: vanilla.id });
+      const single = await call({ action, key });
+      assert.ok(!("id" in single.item));
       assert.equal(single.status, "PASS");
       assert.equal(single.item.png, vanilla.png);
       assert.equal(single.item.path, vanilla.path);
-      const missing = await call({ action, id: Number.MAX_SAFE_INTEGER });
+      const missing = await call({ action, key: "Images/Missing" });
       assert.equal(missing.status, "FAIL");
-      assert.equal(missing.item.missing, Number.MAX_SAFE_INTEGER);
+      assert.equal(missing.item.missing, "Images/Missing");
       assert(missing.next);
       for (const field of ["items", "success", "missing", "failed"]) {
         assert(!(field in single));
@@ -167,7 +183,25 @@ test(
     const updated = digest();
     assert.notEqual((await extract("1")).png, first.png);
     assert.equal((await extract("vanilla")).png, vanilla.png);
-    const preview = () => call({ action: "preview", ids: [vanilla.id] });
+    const preview = () => call({ action: "preview", keys: [key] });
+    const partial = await call({
+      action: "preview",
+      keys: ["Images/Missing", key],
+    });
+    assert.equal(partial.status, "PARTIAL");
+    assert.equal(partial.items[0].missing, "Images/Missing");
+    assert.equal(partial.items[1].key, key);
+    assert.notEqual(
+      partial.preview,
+      (await call({ action: "preview", keys: [key, "Images/Missing"] }))
+        .preview,
+    );
+    const packPreview = await call({
+      action: "preview",
+      source: "1",
+      keys: [key],
+    });
+    assert.equal(packPreview.items[0].source, "1");
     const root = join(cwd, ".preview");
     const cache = join(root, "terraria-assets-v1");
     assert.equal(batch.manifest, join(cache, basename(batch.manifest)));
@@ -198,7 +232,7 @@ test(
     assert.equal((await preview()).preview, sheet);
     assert.deepEqual(
       readdirSync(cache).sort(),
-      [...files, basename(sheet)].sort(),
+      [...new Set([...files, basename(sheet)])].sort(),
     );
     assert(!existsSync(join(cwd, "your_mods")));
     assert.equal(digest(), updated);

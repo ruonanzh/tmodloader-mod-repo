@@ -35,7 +35,6 @@ type Row = {
   version: unknown;
   key: string;
   path: string;
-  id: number;
 };
 const rows: Row[] = [];
 function scan(root: string, source: string, version: unknown) {
@@ -49,9 +48,7 @@ function scan(root: string, source: string, version: unknown) {
         file.isFile() &&
         (source === "vanilla" ? /\.xnb$/i : /\.png$/i).test(name)
       ) {
-        const id = parseInt(hash(source + "/" + name).slice(0, 12), 16);
         rows.push({
-          id,
           key: name.slice(0, -4),
           path: join(path, file.name),
           source,
@@ -65,7 +62,12 @@ function scan(root: string, source: string, version: unknown) {
 async function run() {
   const content =
     gameDir && gameAssembly && vanillaContentDir(gameDir, gameAssembly);
-  if (!content || !gameAssembly || !dir(content) || !dir(join(content, "Images")))
+  if (
+    !content ||
+    !gameAssembly ||
+    !dir(content) ||
+    !dir(join(content, "Images"))
+  )
     return {
       status: "FAIL",
       reason: "Game images unavailable.",
@@ -75,28 +77,29 @@ async function run() {
   const lower = new Map(
     [...dimensions.keys()].map((k) => [k.toLowerCase(), k]),
   );
-  scan(content, "vanilla", gameBuild);
-  if (workshopDir && basename(workshopDir) === "105600" && dir(workshopDir)) {
-    for (const source of readdirSync(workshopDir)) {
-      if (!/^\d{1,20}$/.test(source)) continue;
-      const root = join(workshopDir, source);
-      if (!dir(root)) continue;
+  const source = p.source ?? "vanilla";
+  if (source === "vanilla") {
+    scan(content, source, gameBuild);
+  } else if (
+    workshopDir &&
+    basename(workshopDir) === "105600" &&
+    /^\d{1,20}$/.test(source) &&
+    dir(workshopDir)
+  ) {
+    const root = join(workshopDir, source);
+    if (dir(root)) {
       try {
-        if (json(join(root, "workshop.json")).ContentType !== "ResourcePack")
-          continue;
-        scan(
-          join(root, "Content"),
-          source,
-          json(join(root, "pack.json")).Version,
-        );
+        if (json(join(root, "workshop.json")).ContentType === "ResourcePack")
+          scan(
+            join(root, "Content"),
+            source,
+            json(join(root, "pack.json")).Version,
+          );
       } catch {
-        continue;
+        // An unavailable or incomplete pack has no usable assets.
       }
     }
   }
-  if (new Set(rows.map((r) => r.id)).size !== rows.length)
-    throw Error("Candidate collision. Check duplicate sources.");
-  const selected = rows.filter((r) => !p.source || r.source === p.source);
   function describe(r: Row) {
     const tableKey = dimensions.has(r.key)
       ? r.key
@@ -116,15 +119,20 @@ async function run() {
       caseMismatch: !!tableKey && tableKey !== r.key,
     };
   }
-  const byId = (id: number) => selected.find((r) => r.id === id);
-  const byKey = (key: string) => selected.find((r) => r.key === key);
+  const byKey = (key: string) => rows.find((r) => r.key === key);
   if (p.action === "search") {
-    const matches = searchAssets(selected, aliases, p.query ?? "", p.type);
+    const matches = searchAssets(rows, aliases, p.query ?? "", p.type);
     return {
       status: "PASS",
       gameBuild,
       total: matches.length,
-      items: matches.map((r) => ({ ...describe(r), names: aliases[r.key] })),
+      items: matches.map((r) => ({
+        source: r.source,
+        key: r.key,
+        score: r.score,
+        size: describe(r).size,
+        names: aliases[r.key],
+      })),
       message: matches.length
         ? undefined
         : "No file found in this build and source selection.",
@@ -132,17 +140,16 @@ async function run() {
   }
   const batch = p.action === "batch";
   const preview = p.action === "preview";
-  const targets: (Row | undefined)[] = batch
-    ? p.keys
-      ? p.keys.map(byKey)
-      : selected.filter(
+  const targets: (Row | undefined)[] =
+    batch && !p.keys
+      ? rows.filter(
           (r) =>
             basename(r.key).split("_")[0].toLowerCase() ===
             p.type.toLowerCase(),
         )
-    : preview
-      ? p.ids.map(byId)
-      : [p.id ? byId(p.id) : byKey(p.key)];
+      : batch || preview
+        ? p.keys.map(byKey)
+        : [byKey(p.key)];
   const cache = assetCacheDir(cwd);
   for (const path of [dirname(cache), cache]) {
     mkdirSync(path, { recursive: true });
@@ -228,7 +235,7 @@ async function run() {
     for (const [i, r] of targets.entries()) {
       if (!r) {
         missing++;
-        items.push({ missing: p.keys?.[i] ?? p.ids?.[i] ?? p.key ?? p.id });
+        items.push({ missing: p.keys?.[i] ?? p.key });
         continue;
       }
       try {
@@ -265,11 +272,7 @@ async function run() {
     const manifest = join(cache, randomUUID() + ".json");
     publish(
       manifest,
-      JSON.stringify(
-        { ...result, source: p.source, gameBuild, items },
-        null,
-        2,
-      ),
+      JSON.stringify({ ...result, source, gameBuild, items }, null, 2),
     );
     return {
       ...result,
@@ -278,7 +281,11 @@ async function run() {
     };
   }
   if (preview && success) {
-    const { scales, bytes } = sheet(items.filter((x) => x.png));
+    const { scales, bytes } = sheet(
+      items.flatMap((x, i) =>
+        x.png ? [{ source, png: x.png, position: i + 1 }] : [],
+      ),
+    );
     const path = join(cache, "preview-" + hash(bytes) + ".png");
     publish(path, bytes);
     return {

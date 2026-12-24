@@ -9,8 +9,24 @@ Follow [2D art](../2d-art/SKILL.md) for approval, integration and validation.
 
 ## Measure the original
 
-Use `find_game_asset` to search by key or name. Preview the returned IDs for selection only.
-Check the source and extract the original size PNG. Measure and sample colors from that PNG.
+Use `find_game_asset` to compare or extract original textures.
+Search by name when the resource key is unknown.
+
+Example: compare three ore tile sheets.
+
+```json
+{
+  "action": "preview",
+  "source": "vanilla",
+  "keys": [
+    "Images/Tiles_6",
+    "Images/Tiles_7",
+    "Images/Tiles_8"
+  ]
+}
+```
+
+Measure and sample colors from the original-size PNG.
 Use `inspect_game_api` and `inspect_game_code` to verify the loading key, registration and draw calls.
 Record the canvas, sampled rectangles, grid origin, pixel block size, anchor, flips, layers and related files.
 For sheets, map each state to its frame, stride and visible area. Never infer frame count from aspect ratio.

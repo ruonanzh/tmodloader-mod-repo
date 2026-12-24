@@ -31,7 +31,9 @@ const glyphs: Record<string, string> = {
   "/": "11244",
   ".": "00002",
 };
-export function sheet(rows: { id: number; source: string; png: string }[]) {
+export function sheet(
+  rows: { position: number; source: string; png: string }[],
+) {
   const cols = Math.min(rows.length, 3),
     width = cols * 330,
     height = Math.ceil(rows.length / cols) * 248;
@@ -48,7 +50,7 @@ export function sheet(rows: { id: number; source: string; png: string }[]) {
       x += 8;
     }
   }
-  const scales = rows.map(({ id, source, png }, i) => {
+  const scales = rows.map(({ position, source, png }, i) => {
     const image = decodePng(readFileSync(png)),
       w = image.width,
       h = image.height;
@@ -59,7 +61,7 @@ export function sheet(rows: { id: number; source: string; png: string }[]) {
     label(
       left + 10,
       top + 6,
-      "#" + id + " " + (source === "vanilla" ? "V" : "W" + source),
+      "#" + position + " " + (source === "vanilla" ? "V" : "W" + source),
     );
     label(left + 10, top + 228, w + "x" + h + "  x" + Number(scale.toFixed(5)));
     const dw = Math.max(1, Math.floor(w * scale)),
