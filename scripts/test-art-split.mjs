@@ -241,7 +241,7 @@ test("image generation keeps new colors and finishes the cached raw offline", as
   assert.equal(decodePng(bytes(first.path)).width, 32);
   const body = JSON.parse(network.mock.calls[0].arguments[1].body);
   assert.equal(body.image.length, 1);
-  assert.doesNotMatch(body.prompt, /palette/i);
+  assert.equal(body.prompt, args.prompt);
   assert.equal(JSON.parse(bytes(first.request)).recipe.palette, undefined);
   const color = (path) => decodePng(bytes(path)).rgba.toString("hex", 0, 4);
   assert.equal(color(first.path), "ff0000ff");
@@ -270,7 +270,7 @@ test("image generation keeps new colors and finishes the cached raw offline", as
   });
   const tinted = JSON.parse(network.mock.calls[1].arguments[1].body);
   assert.equal(tinted.image.length, 1);
-  assert.match(tinted.prompt, /Use this color palette: #204080\./);
+  assert.equal(tinted.prompt, args.prompt + " Use this color palette: #204080.");
   assert.deepEqual(JSON.parse(bytes(item.request)).recipe.palette, blue);
   assert.equal(color(item.path), "204080ff");
   assert.equal(item.card, file("item.modpage.html"));
@@ -358,9 +358,11 @@ test("playerRef stays image 2 with or without a text palette", async (t) => {
     const body = requests.at(-1);
     assert.equal(body.image.length, 2);
     assert.equal(body.image[1], "data:image/png;base64," + bytes(playerRef).toString("base64"));
-    assert.match(body.prompt, /Preserve the character design in image 2\./);
+    assert.equal(
+      body.prompt,
+      "Star Use image 2 as the primary design reference." +
+        (colors ? " Use this color palette: #ff0000, #204080." : ""),
+    );
     assert.deepEqual(JSON.parse(bytes(result.request)).references, ["style.png", "identity.png"]);
-    if (colors) assert.match(body.prompt, /Use this color palette: #ff0000, #204080\./);
-    else assert.doesNotMatch(body.prompt, /palette/i);
   }
 });

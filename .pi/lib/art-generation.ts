@@ -114,7 +114,7 @@ export async function runArtGeneration(
     if (palette && palette.length > 256) throw new Error("PALETTE_REQUIRED");
     const references = [{ name: "style.png", bytes: png }];
     const identity = readPlayerReference(workspace, mod, params.playerRef);
-    if (params.pose && identity) references.push(identity);
+    if (identity) references.push(identity);
     const [x, y, w, h] = geometry.crop;
     const margins = {
       left: x,
@@ -122,24 +122,10 @@ export async function runArtGeneration(
       right: canvas[0] - x - w,
       bottom: canvas[1] - y - h,
     };
-    let prompt =
-      requireArtPrompt(params.prompt) +
-      " Match the framing, pixel scale and shading of image 1.";
+    let prompt = requireArtPrompt(params.prompt);
+    if (identity) prompt += " Use image 2 as the primary design reference.";
     if (palette) prompt += " Use this color palette: " + palette.join(", ") + ".";
-    prompt +=
-      " Native grid " +
-      grid.block +
-      "x" +
-      grid.block +
-      " pixels. Draw each block " +
-      geometry.scale * grid.block +
-      " pixels wide. Preserve transparent margins (left, top, right, bottom): " +
-      Object.values(margins).join(", ") +
-      ".";
-    if (params.pose)
-      prompt +=
-        " Side view. Keep the baseline and frame spacing." +
-        (identity ? " Preserve the approved design in image 2." : "");
+    if (params.pose) prompt += " Side view. Keep the baseline and frame spacing.";
     let mask: Buffer | undefined;
     if (params.mask) {
       mask = readRequired(
@@ -160,11 +146,6 @@ export async function runArtGeneration(
         bytes: prepareStaticReference(mask, canvas).png,
       });
       prompt += " Image " + references.length + " is the edit mask.";
-    }
-    if (!params.pose && identity) {
-      references.push(identity);
-      prompt +=
-        " Preserve the character design in image " + references.length + ".";
     }
     const metadata = {
       geometry,
