@@ -30,6 +30,9 @@ test("extracted references stay inside the current workspace cache", (t) => {
     const path = join(cache, stem + ".png");
     writeFileSync(path, "fixture");
     assert.equal(readArtReference(root, mod, path).toString(), "fixture");
+    const local = ".preview/terraria-assets-v1/" + stem + ".png";
+    assert.equal(readArtReference(root, mod, local).toString(), "fixture");
+    assert.throws(() => readArtReference(root, mod, "other/" + stem + ".png"));
   }
 });
 

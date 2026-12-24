@@ -74,14 +74,6 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
-  if (type === "block") {
-    if (action !== "preview") throw Error("INVALID_ACTION");
-    return previewBlock(root, mod, source);
-  }
-  if (type === "furniture") {
-    if (action !== "preview") throw Error("INVALID_ACTION");
-    return previewFurniture(root, mod, input);
-  }
   if (type === "animated_item") {
     if (action === "animate" || crop || animation || strength !== undefined)
       throw Error("INVALID_ACTION");
@@ -100,6 +92,8 @@ export async function processArtwork(
     );
   }
   if (action === "preview") {
+    if (type === "block") return previewBlock(root, mod, source);
+    if (type === "furniture") return previewFurniture(root, mod, input);
     if (type === "image") throw Error("INVALID_PREVIEW");
     if (
       Object.entries(input).some(

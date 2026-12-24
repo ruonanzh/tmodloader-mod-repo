@@ -1307,3 +1307,60 @@ test("terrain block preserves the template and selects all 16 patches, including
   assert.notEqual(pixel(picture, 32, 16), 0xff00ffff);
   assert.equal(post.mock.callCount(), 1);
 });
+
+for (const [type, w, h] of [
+  ["block", 288, 270],
+  ["furniture", 36, 40],
+]) {
+  test(
+    type + " recolors existing sheets without generation or preview metadata",
+    async (t) => {
+      const { cwd, file, reference, run, bytes, png } = await fixture(
+        t,
+        "process",
+      );
+      const sheet = decodePng(png(w, h));
+      for (let y = 0; y < h; y++)
+        sheet.rgba.fill(0, 4 * (y * w + 16), 4 * (y * w + 18));
+      const original = encodePng(sheet);
+      writeFileSync(join(cwd, reference), original);
+      const mask = file("mask.png");
+      const selection = decodePng(original);
+      selection.rgba.fill(0, 4 * w);
+      writeFileSync(join(cwd, mask), encodePng(selection));
+      for (const options of [
+        { mode: "map", map: { "#204080": "#886633" } },
+        { mode: "hue", targetColor: "#30DD80" },
+        { mode: "gradient", gradient: ["#0E3B2C", "#D8FFE8"] },
+      ]) {
+        const out = file(options.mode + ".png");
+        const result = await run({
+          action: "recolor",
+          type,
+          source: reference,
+          out,
+          mask,
+          ...options,
+        });
+        assert.ok(result.details.ok);
+        assert.equal(result.details.path, out);
+        assert.equal(result.details.card, undefined);
+        const image = decodePng(bytes(out));
+        assert.deepEqual([image.width, image.height], [w, h]);
+        assert.notDeepEqual(
+          image.rgba.subarray(0, 3),
+          sheet.rgba.subarray(0, 3),
+        );
+        assert.deepEqual(
+          image.rgba.subarray(4 * w),
+          sheet.rgba.subarray(4 * w),
+        );
+        assert.deepEqual(
+          image.rgba.subarray(64, 72),
+          sheet.rgba.subarray(64, 72),
+        );
+        assert.deepEqual(bytes(reference), original);
+      }
+    },
+  );
+}

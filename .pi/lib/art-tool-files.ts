@@ -35,12 +35,11 @@ export function readArtReference(
   input: string,
 ) {
   const cache = assetCacheDir(workspace);
-  if (
-    isAbsolute(input) &&
-    dirname(resolve(input)) === cache &&
-    isExtractedPng(basename(input))
-  )
-    return readRequired(workspace, resolve(input));
+  const file = isAbsolute(input)
+    ? resolve(input)
+    : join(workspace, ...pathParts(input));
+  if (dirname(file) === cache && isExtractedPng(basename(file)))
+    return readRequired(workspace, file);
   return readRequired(workspace, modFile(workspace, mod, input, ".png"));
 }
 import { enlargePng, normalizePalette } from "./static-art.ts";
