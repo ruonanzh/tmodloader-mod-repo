@@ -101,6 +101,71 @@ Example: a television and a storage cabinet.
 }
 ```
 
+### States with different footprints
+
+When states occupy different numbers of tiles, generate the views
+together. Split the raw PNG and finish each view at its own tile size.
+
+Example: a dark wooden door with blue crystal trim.
+
+A closed Terraria door shows its narrow edge and occupies 1 × 3 tiles.
+An open door shows its front and occupies 2 × 3 tiles.
+
+Generate both views with `generate_2d_asset`.
+
+```json
+{
+  "action": "generate",
+  "type": "furniture",
+  "tileSize": [2, 3],
+  "prompt": "Two orthographic views of ONE dark walnut door slab edged with bright sapphire blue crystal. Chunky Terraria pixel art, simple bold shapes, cyan highlights. A single brass knob halfway up. No frame, no wall, no floor, no cast shadow. Both views stand upright at exactly the same height and baseline. Only the viewing angle changes.",
+  "states": [
+    "Closed door in a side-scrolling world: exact edge-on profile. Show ONLY the very thin vertical blue-edged wooden strip with a brass knob sticking out on each side. Width one eighth of height. No front face visible.",
+    "Open door in a side-scrolling world: full flat front elevation of the same rectangular wooden slab, two thirds as wide as tall. Bright blue crystalline trim all around, a large blue diamond inset in upper half, dark timber panels. Brass knob at the RIGHT edge. No perspective."
+  ],
+  "out": "your_mods/lab/.preview/Sapphire.png"
+}
+```
+
+Split the returned raw PNG into two equal columns.
+Use the [PNG helpers](../2d-sheet/SKILL.md).
+
+```js
+import { cut } from "./.pi/lib/battle-art.ts";
+
+const w = Math.floor(raw.width / 2);
+const closed = cut(raw, [0, 0, w, raw.height]);
+const open = cut(raw, [w, 0, w, raw.height]);
+```
+
+Save each view as a PNG. Finish both views offline.
+
+```json
+{
+  "action": "finish",
+  "type": "furniture",
+  "source": "<closed_raw_png>",
+  "tileSize": [1, 3],
+  "out": "your_mods/lab/.preview/Shut.png"
+}
+```
+
+```json
+{
+  "action": "finish",
+  "type": "furniture",
+  "source": "<open_raw_png>",
+  "tileSize": [2, 3],
+  "out": "your_mods/lab/.preview/Swing.png"
+}
+```
+
+For the vanilla door layout, repeat the closed sprite in three
+columns. Mirror the open sprite for the opposite direction.
+Use the open door icon for the placing item.
+
+See [tiles](../tile/SKILL.md) for placement and interaction.
+
 ## Adjust individual states
 
 Switch between states in the Art Card.
