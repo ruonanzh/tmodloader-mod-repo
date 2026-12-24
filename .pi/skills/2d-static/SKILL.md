@@ -1,40 +1,153 @@
 ---
 name: 2d-static
-description: Recolor an existing PNG or create and finish a new static image.
+description: Find a visual reference, recolor a PNG or generate a static Terraria image from game art and an optional player image.
 ---
 
-# Terraria static images
+# Static images
 
 Follow [2D art](../2d-art/SKILL.md) for approval, integration and validation.
+For inventory icons, also follow [item art](../2d-item/SKILL.md).
 
-## Choose a reference
+Adapt the examples to the player's request and the bound project.
 
-Use `find_game_asset` to search by key or name. Preview the returned IDs for selection only.
-Check the source and extract the original size PNG. Measure and sample colors from that PNG.
-Use `inspect_game_api` and `inspect_game_code` to verify the installed build, loading key, registration and draw calls.
-Record the canvas, sampled rectangles, grid origin, pixel block size, anchor, flips, layers and related files.
-If the grid is mixed or uncertain, verify the pixel size in the drawing code. Set `block` to the verified integer before generation or resampling.
+## Find a reference
 
-## Recolor offline
+For a replacement, use the original texture.
 
-Use `process_2d_asset`. Use `map` for exact colors, `hue` to preserve shading or `gradient` for a new color ramp.
-Use a same-size PNG mask to select pixels. Use `crop` for a single rectangle.
-Replace the example paths and colors with the bound project and the selected original.
+For new artwork, search for similar vanilla images with `find_game_asset`.
+Compare the candidates by shape, pixel density and material.
+The colors can differ from the requested design.
+
+Example: find a reference for a flaming longsword.
 
 ```json
-{"action":"recolor","source":"your_mods/mint/.preview/original.png","mode":"map","map":{"#3F4197":"#7BE7BE"},"out":"your_mods/mint/.preview/slot_v1.png"}
+{"action":"search","source":"vanilla","type":"Item","query":"Volcano"}
+```
+
+Compare the blade, crossguard and grip.
+Extract the selected PNG at its original size.
+
+For a reference from a [sprite sheet](../2d-sheet/SKILL.md), select the relevant frame.
+
+Check the drawing code if the texture layout or pixel size is unclear.
+
+AI-generated images can lose detail when the longest side is 30 pixels or less.
+For small images, prefer a simple silhouette, clear contrast and a few large details.
+Consider recoloring a similar vanilla image.
+
+## Recolor an image
+
+Use `process_2d_asset` for offline recoloring.
+Use `map` for exact colors, `hue` to preserve shading or `gradient` for a color ramp.
+Use a mask for selected pixels.
+
+Example: two flame colors for the same sword.
+
+```json
+{
+  "action": "recolor",
+  "source": "your_mods/flame/.preview/volcano.png",
+  "mode": "hue",
+  "targetColor": "#FF4500",
+  "out": "your_mods/flame/.preview/sword_v1.png"
+}
 ```
 
 ```json
-{"action":"recolor","source":"your_mods/mint/.preview/original.png","mode":"map","map":{"#3F4197":"#45C99A"},"out":"your_mods/mint/.preview/slot_v2.png"}
+{
+  "action": "recolor",
+  "source": "your_mods/flame/.preview/volcano.png",
+  "mode": "hue",
+  "targetColor": "#7B42FF",
+  "out": "your_mods/flame/.preview/sword_v2.png"
+}
 ```
 
-## Generate a new static image
+## Generate a static image
 
-Use `generate_2d_asset` after design approval. Confirm each paid request separately.
-Describe the subject and pose. Use `reference` for style and `playerRef` for the player's design.
-Keep the approved inputs, raw PNG and request record. Use the actual returned output path.
+Use `generate_2d_asset` only when the player explicitly requests AI generation.
+Confirm each paid request separately.
 
-To process the cached PNG offline, use the returned raw path as `source`. Keep the matching reference.
+Describe the subject, shape, materials and colors.
+Use the game reference for the visual style and pixel scale.
 
-Review the result at native size. Check shading, silhouette, transparency, pixel scale and unchanged regions.
+### Game reference
+
+Example: a flaming longsword with an obsidian crossguard.
+
+```json
+{
+  "action": "generate",
+  "type": "image",
+  "reference": "your_mods/flame/.preview/volcano.png",
+  "prompt": "A flaming longsword with a white-hot blade, curling orange and crimson flames along both edges, a dark obsidian crossguard set with a glowing ruby, and a black leather grip.",
+  "out": "your_mods/flame/.preview/sword_v3.png"
+}
+```
+
+### Player reference
+
+Use the player's image as the primary design reference.
+
+Example: a flaming longsword based on the player's drawing.
+
+```json
+{
+  "action": "generate",
+  "type": "image",
+  "reference": "your_mods/flame/.preview/volcano.png",
+  "playerRef": "your_mods/flame/.preview/player_sword.png",
+  "prompt": "A flaming longsword with a white-hot blade and red flames.",
+  "out": "your_mods/flame/.preview/sword_v4.png"
+}
+```
+
+### Specific colors
+
+Supply a palette only when the design requires specific colors.
+
+Example: a flaming longsword with a limited color palette.
+
+```json
+{
+  "action": "generate",
+  "type": "image",
+  "reference": "your_mods/flame/.preview/volcano.png",
+  "prompt": "A flaming longsword with a red blade, golden flames and a dark grip.",
+  "palette": [
+    "#241820",
+    "#641828",
+    "#C43822",
+    "#F87820",
+    "#FFD85C",
+    "#FFFAC8"
+  ],
+  "out": "your_mods/flame/.preview/sword_v5.png"
+}
+```
+
+## Process a saved image
+
+Use `generate_2d_asset` to process the cached PNG offline.
+
+Example: change the flame colors of a generated sword to purple.
+
+```json
+{
+  "action": "finish",
+  "type": "image",
+  "source": "your_mods/flame/.preview/art-<job_id>/raw.png",
+  "palette": [
+    "#18142A",
+    "#34205C",
+    "#6233A3",
+    "#975BE0",
+    "#CF9FFF",
+    "#F6E8FF"
+  ],
+  "out": "your_mods/flame/.preview/sword_v6.png"
+}
+```
+
+Use the returned file paths.
+Check the finished image at native size.
