@@ -5,6 +5,7 @@ import { readGenerationReceipt } from "./paid-art-job.ts";
 import { dirname, join } from "node:path";
 import { writeGpl } from "./art-gpl.ts";
 import { artCanvas } from "./art-generation.ts";
+import { foodCard, foodSheet } from "./food-art.ts";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { itemCardScenes, validateItemPreview } from "./art-item-preview.ts";
 import type { ItemPreview } from "./item-scenes.ts";
@@ -69,7 +70,7 @@ export type ArtParams = {
   geometry?: StaticGeometry;
   recolor?: Record<string, string>;
   itemPreview?: ItemPreview;
-  delivery?: "png" | "item";
+  delivery?: "png" | "item" | "food";
   mode?: "map" | "hue" | "gradient";
   map?: Record<string, string>;
   targetColor?: string;
@@ -309,6 +310,14 @@ export async function finishStaticArt(
   reservedJob?: string,
   out?: string,
 ) {
+  if (p.delivery === "food") {
+    const sheet = p.action === "recolor"
+      ? recolorStatic(reference, { mode: p.mode, map: p.map, targetColor: p.targetColor, gradient: p.gradient, mask }, signal)
+      : await foodSheet(raw, palette, p.chromaKey, signal);
+    const html = await foodCard(workspace, mod, out ?? "Food", sheet, signal);
+    signal?.throwIfAborted();
+    return { ok: true, ...publishArtwork(workspace, mod, out, sheet, html) };
+  }
   const grid = measureGrid(reference, p.block);
   // A reference crop is already at native size. Only a separate source needs fitting.
   const cropped = !p.source && p.crop;

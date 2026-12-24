@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   mkdtempSync,
+  realpathSync,
   mkdirSync,
   readdirSync,
   rmSync,
@@ -73,16 +74,22 @@ for (const action of ["recolor", "animate"]) {
       out: file("star.png"),
       ...options,
     };
+    if (action === "animate") request.type = "item";
     const plain = await run(request);
-    assert.equal(plain.content.length, 1);
-    assert.equal(plain.details.card, undefined);
-    assert.equal(plain.details.preview, undefined);
-    assert.match(plain.content[0].text, /^PASS\nPNG: .*star\.png/);
-    assert.deepEqual(readdirSync(join(cwd, file(""))).sort(), [
-      "ref.png",
-      "star.png",
-    ]);
-    const item = await run({ ...request, preview: "item" });
+    if (action === "recolor") {
+      assert.equal(plain.content.length, 1);
+      assert.equal(plain.details.card, undefined);
+      assert.equal(plain.details.preview, undefined);
+      assert.match(plain.content[0].text, /^PASS\nPNG: .*star\.png/);
+      assert.deepEqual(readdirSync(join(cwd, file(""))).sort(), [
+        "ref.png",
+        "star.png",
+      ]);
+    } else {
+      assert.ok(plain.details.card);
+      await assert.rejects(run({ ...request, type: "food" }), /INVALID_ACTION/);
+    }
+    const item = await run({ ...request, type: "item" });
     const png = item.details.output ?? item.details.path;
     assert.notEqual(png, request.out);
     assert.deepEqual(bytes(png), bytes(request.out));
@@ -102,7 +109,10 @@ for (const action of ["recolor", "animate"]) {
       assert.match(item.content[0].text, /Frames: 6\nTicks per frame: 10/);
       assert.match(html, /loop/);
     }
-    assert.equal(readdirSync(join(cwd, file(""))).length, 4);
+    assert.equal(
+      readdirSync(join(cwd, file(""))).length,
+      action === "animate" ? 5 : 4,
+    );
   });
 }
 
@@ -117,16 +127,15 @@ test("an existing card stays intact and a packaged PNG keeps its card outside th
     out: target,
     mode: "hue",
     targetColor: "#6789ab",
-    preview: "item",
+    type: "item",
   };
   const result = await call(params);
   assert.equal(result.path, target);
   assert.equal(bytes(previous).toString(), "prior card");
   assert.match(result.card, /\.preview\/Item_75_[\da-f-]{36}\.modpage\.html$/);
-  assert.deepEqual(
-    readdirSync(join(cwd, "your_mods/Star/src/Star/Items")),
-    ["Item_75.png"],
-  );
+  assert.deepEqual(readdirSync(join(cwd, "your_mods/Star/src/Star/Items")), [
+    "Item_75.png",
+  ]);
 });
 
 test("preview publishes only the card and links the existing PNG", async (t) => {
@@ -136,7 +145,7 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
   const original = png(22, 30);
   mkdirSync(join(cwd, "your_mods/Star/src/Star"), { recursive: true });
   writeFileSync(join(cwd, source), original);
-  const input = { action: "preview", source, preview: "item" };
+  const input = { action: "preview", source, type: "item" };
   const { details, content } = await run(input);
   assert.equal(details.path, source);
   assert.equal(details.card, file("Red (A)#1.modpage.html"));
@@ -172,10 +181,7 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
     run({ ...input, source: "your_mods/Other/icon.png" }),
     /INVALID_PATH/,
   );
-  await assert.rejects(
-    run({ ...input, preview: undefined }),
-    /INVALID_PREVIEW/,
-  );
+  await assert.rejects(run({ ...input, type: undefined }), /INVALID_PREVIEW/);
   for (const action of ["recolor", "animate"])
     await assert.rejects(run({ action, source }), /INVALID_PATH/);
 });
@@ -197,6 +203,7 @@ test("offline edits chain by output path in the bound project", async (t) => {
   assert.notEqual(second.path, first.path);
   const loop = await call({
     action: "animate",
+    type: "item",
     source: first.path,
     out: file("v2.png"),
     animation: "twinkle",
@@ -247,8 +254,7 @@ test("image generation keeps new colors and finishes the cached raw offline", as
   assert.equal(color(first.path), "ff0000ff");
   const again = await call({
     action: "finish",
-    type: "image",
-    preview: "item",
+    type: "item",
     reference,
     source: first.raw,
     out: file("next.png"),
@@ -261,16 +267,25 @@ test("image generation keeps new colors and finishes the cached raw offline", as
   assert.equal((await call(args)).code, "OUTPUT_EXISTS");
   const blue = ["#204080"];
   const remapped = await call({
-    action: "finish", type: "image", source: first.raw,
-    palette: blue, out: file("remapped.png"),
+    action: "finish",
+    type: "image",
+    source: first.raw,
+    palette: blue,
+    out: file("remapped.png"),
   });
   assert.equal(color(remapped.path), "204080ff");
   const item = await call({
-    ...args, preview: "item", out: file("item.png"), palette: blue,
+    ...args,
+    type: "item",
+    out: file("item.png"),
+    palette: blue,
   });
   const tinted = JSON.parse(network.mock.calls[1].arguments[1].body);
   assert.equal(tinted.image.length, 1);
-  assert.equal(tinted.prompt, args.prompt + " Use this color palette: #204080.");
+  assert.equal(
+    tinted.prompt,
+    args.prompt + " Use this color palette: #204080.",
+  );
   assert.deepEqual(JSON.parse(bytes(item.request)).recipe.palette, blue);
   assert.equal(color(item.path), "204080ff");
   assert.equal(item.card, file("item.modpage.html"));
@@ -306,7 +321,10 @@ test("a video resumes by task ID and reuses its downloaded MP4", async (t) => {
     prompt: "Walk",
     out: file("walk.mp4"),
   };
-  await assert.rejects(call({ ...args, preview: "item" }), /INVALID_PREVIEW/);
+  await assert.rejects(
+    call({ ...args, size: [32, 32] }),
+    /INVALID_VIDEO_OPTIONS/,
+  );
   assert.equal(network.mock.callCount(), 0);
   const first = await call(args);
   assert.equal(first.taskId, "clip-id", JSON.stringify(first));
@@ -338,7 +356,10 @@ test("a video resumes by task ID and reuses its downloaded MP4", async (t) => {
 });
 
 test("playerRef stays image 2 with or without a text palette", async (t) => {
-  const { cwd, reference, call, file, png, bytes } = await fixture(t, "generate");
+  const { cwd, reference, call, file, png, bytes } = await fixture(
+    t,
+    "generate",
+  );
   useArkImageCredential(t, cwd);
   const playerRef = file("design.png");
   writeFileSync(join(cwd, playerRef), png(42, 42));
@@ -351,19 +372,30 @@ test("playerRef stays image 2 with or without a text palette", async (t) => {
   });
   for (const colors of [undefined, palette]) {
     const result = await call({
-      action: "generate", type: "image", reference, playerRef,
-      palette: colors, prompt: "Star", out: file("star" + requests.length + ".png"),
+      action: "generate",
+      type: "image",
+      reference,
+      playerRef,
+      palette: colors,
+      prompt: "Star",
+      out: file("star" + requests.length + ".png"),
     });
     assert.ok(result.ok, JSON.stringify(result));
     const body = requests.at(-1);
     assert.equal(body.image.length, 2);
-    assert.equal(body.image[1], "data:image/png;base64," + bytes(playerRef).toString("base64"));
+    assert.equal(
+      body.image[1],
+      "data:image/png;base64," + bytes(playerRef).toString("base64"),
+    );
     assert.equal(
       body.prompt,
       "Star Use image 2 as the primary design reference." +
         (colors ? " Use this color palette: #ff0000, #204080." : ""),
     );
-    assert.deepEqual(JSON.parse(bytes(result.request)).references, ["style.png", "identity.png"]);
+    assert.deepEqual(JSON.parse(bytes(result.request)).references, [
+      "style.png",
+      "identity.png",
+    ]);
   }
 });
 
@@ -371,19 +403,33 @@ test("a static image fits edge content into the native grid on generation and fi
   const { cwd, reference, call, file, bytes } = await fixture(t, "generate");
   useArkImageCredential(t, cwd);
   // The response has a different canvas and a wide subject touching the right edge.
-  const width = 91, height = 57;
+  const width = 91,
+    height = 57;
   const rgba = Buffer.alloc(width * height * 4);
   for (let y = 2; y < 18; y++)
-    rgba.fill(Buffer.from([255, 80, 0, 255]), (y * width + 59) * 4, (y + 1) * width * 4);
+    rgba.fill(
+      Buffer.from([255, 80, 0, 255]),
+      (y * width + 59) * 4,
+      (y + 1) * width * 4,
+    );
   const raw = encodePng({ width, height, rgba });
-  const post = t.mock.method(globalThis, "fetch", async () => arkPngResponse(raw));
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(raw),
+  );
   const first = await call({
-    action: "generate", type: "image", prompt: "Flame", reference, out: file("flame.png"),
+    action: "generate",
+    type: "image",
+    prompt: "Flame",
+    reference,
+    out: file("flame.png"),
   });
   assert.ok(first.ok, JSON.stringify(first));
   assert.deepEqual(bytes(first.raw), raw);
   const again = await call({
-    action: "finish", type: "image", source: first.raw, out: file("again.png"),
+    action: "finish",
+    type: "image",
+    source: first.raw,
+    out: file("again.png"),
   });
   assert.deepEqual(bytes(again.path), bytes(first.path));
   assert.equal(post.mock.callCount(), 1);
@@ -391,5 +437,110 @@ test("a static image fits edge content into the native grid on generation and fi
   assert.deepEqual([result.width, result.height], [16, 16]);
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++)
-      assert.equal(result.rgba[4 * (16 * y + x) + 3], y >= 4 && y < 12 ? 255 : 0);
+      assert.equal(
+        result.rgba[4 * (16 * y + x) + 3],
+        y >= 4 && y < 12 ? 255 : 0,
+      );
+});
+
+test("food uses one local reference, fits three rows and finishes offline", async (t) => {
+  const { cwd, reference, file, bytes, run, call } = await fixture(
+    t,
+    "generate",
+  );
+  useArkImageCredential(t, cwd);
+  const cache = join(cwd, ".preview/terraria-assets-v1");
+  mkdirSync(cache, { recursive: true });
+  mkdirSync(join(cwd, "tools"));
+  const duck = join(cache, "Item_4032_12345678.png");
+  const pixels = Buffer.alloc(28 * 72 * 4);
+  pixels.fill(Buffer.from([200, 20, 40, 255]), 0, 28 * 22 * 4);
+  pixels.fill(255, 28 * 24 * 4);
+  writeFileSync(duck, encodePng({ width: 28, height: 72, rgba: pixels }));
+  writeFileSync(
+    join(cwd, "tools/find-game-asset-worker.ts"),
+    `
+    import { workerData, parentPort } from "node:worker_threads";
+    parentPort.postMessage(workerData.params.key === "Images/Item_4032"
+      ? { item: { png: ${JSON.stringify(realpathSync(duck))} } } : {});
+  `,
+  );
+  const post = t.mock.method(globalThis, "fetch", async (_, init) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.size, "1024x1024");
+    assert.equal(body.image.length, 2);
+    assert.match(body.prompt, /primary design reference/);
+    const style = decodePng(Buffer.from(body.image[0].split(",")[1], "base64"));
+    assert.equal(style.rgba.readUInt32BE(4 * (512 * 1024 + 512)), 0xc81428ff);
+    const raw = Buffer.alloc(160 * 96 * 4, Buffer.from([55, 140, 80, 255]));
+    return arkPngResponse(encodePng({ width: 160, height: 96, rgba: raw }));
+  });
+  const { details: food, content } = await run({
+    action: "generate",
+    type: "food",
+    prompt: "Pear",
+    playerRef: reference,
+    reference: "ignored.png",
+    size: [64, 96],
+    block: 1,
+    out: file("pear.png"),
+  });
+  assert.ok(food.ok, JSON.stringify(food));
+  assert.match(content[0].text, /NOTE: Food uses the built-in style reference/);
+  assert.match(content[0].text, /NOTE: Food uses a 40 × 126 PNG/);
+  assert.match(content[0].text, /\[Art Card\].*\n\n\[Finished PNG\]/);
+  const sheet = decodePng(bytes(food.path));
+  assert.deepEqual([sheet.width, sheet.height], [40, 126]);
+  const ranges = [];
+  for (let row = 0; row < 3; row++) {
+    const x = [],
+      y = [];
+    for (let j = 0; j < 42; j++)
+      for (let i = 0; i < 40; i++)
+        if (sheet.rgba[4 * ((row * 42 + j) * 40 + i) + 3]) {
+          x.push(i);
+          y.push(j);
+        }
+    ranges.push([
+      Math.min(...x),
+      Math.min(...y),
+      Math.max(...x),
+      Math.max(...y),
+    ]);
+  }
+  assert.deepEqual(ranges, [
+    [0, 8, 39, 31],
+    [10, 14, 29, 25],
+    [10, 26, 29, 37],
+  ]);
+  const again = await call({
+    action: "finish",
+    type: "food",
+    source: food.raw,
+    out: file("again.png"),
+  });
+  assert.deepEqual(bytes(again.path), bytes(food.path));
+  assert.ok(again.card);
+  assert.equal(post.mock.callCount(), 1);
+});
+
+test("existing food keeps its layout and supports card-only delivery", async (t) => {
+  const { cwd, file, call, bytes, png } = await fixture(t, "process");
+  const source = file("apple.png");
+  writeFileSync(join(cwd, source), png(24, 84));
+  const r = await call({
+    action: "recolor",
+    type: "food",
+    source,
+    mode: "hue",
+    targetColor: "#783CFF",
+    out: file("purple.png"),
+  });
+  const sheet = decodePng(bytes(r.path));
+  assert.deepEqual([sheet.width, sheet.height], [24, 84]);
+  const card = await call({ action: "preview", type: "food", source: r.path });
+  assert.notEqual(card.card, r.card);
+  for (const path of [r.card, card.card])
+    assert.match(bytes(path).toString(), /<h2>Plated<\/h2>/);
+  assert.deepEqual(bytes(card.path), bytes(r.path));
 });

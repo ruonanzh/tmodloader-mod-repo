@@ -9,6 +9,7 @@ export type ItemStage = {
   slot: PngImage;
   world: PngImage;
   player: PngImage;
+  platter?: PngImage;
   groundY: number;
   hand: [number, number];
 };
@@ -115,13 +116,15 @@ export async function loadItemStage(
   workspace: string,
   mod: string,
   signal?: AbortSignal,
+  food = false,
 ): Promise<ItemStage | undefined> {
   try {
+    const requested = food ? [...keys, "Images/Tiles_520"] : keys;
     const { manifest, success } = await runAssetWorker<{
       manifest: string;
       success: number;
     }>(
-      { cwd: workspace, params: { action: "batch", source: "vanilla", keys } },
+      { cwd: workspace, params: { action: "batch", source: "vanilla", keys: requested } },
       signal,
     );
     if (
@@ -135,13 +138,20 @@ export async function loadItemStage(
     const data = readRequired(workspace, manifest).toString("utf8");
     await unlink(manifest).catch(() => undefined);
     signal?.throwIfAborted();
-    if (success !== keys.length) return;
+    if (success < keys.length) return;
     const { items } = JSON.parse(data);
-    return render(
+    const stage = render(
       keys.map((_, i) =>
         decodePng(readArtReference(workspace, mod, items[i].png)),
       ),
     );
+    const plate = items[keys.length]?.png;
+    if (food && plate) {
+      const texture = decodePng(readArtReference(workspace, mod, plate));
+      stage.platter = { ...stage.world, rgba: Buffer.from(stage.world.rgba) };
+      paint(stage.platter, cropPixels(texture, [18, 0, 16, 16]), 48, stage.groundY - 16);
+    }
+    return stage;
   } catch {
     signal?.throwIfAborted();
     return undefined;

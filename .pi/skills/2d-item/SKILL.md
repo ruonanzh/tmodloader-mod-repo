@@ -40,11 +40,11 @@ For a single icon from a sheet, crop the verified frame before changing its hue.
 Replace the example input paths with the selected PNG paths. Save outputs in the bound project.
 
 ```json
-{"action":"recolor","preview":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#3366FF","out":"your_mods/star/.preview/star_v1.png"}
+{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#3366FF","out":"your_mods/star/.preview/star_v1.png"}
 ```
 
 ```json
-{"action":"recolor","preview":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#9933FF","out":"your_mods/star/.preview/star_v2.png"}
+{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#9933FF","out":"your_mods/star/.preview/star_v2.png"}
 ```
 
 ## Item with an animated icon
@@ -60,7 +60,7 @@ For a reused texture, verify the layout and playback in tModLoader.
 Use `process_2d_asset` to animate one approved PNG offline.
 
 ```json
-{"action":"animate","preview":"item","source":"your_mods/star/.preview/star_v2.png","animation":"twinkle","frames":8,"duration":1,"out":"your_mods/star/.preview/star_loop.png"}
+{"action":"animate","type":"item","source":"your_mods/star/.preview/star_v2.png","animation":"twinkle","frames":8,"duration":1,"out":"your_mods/star/.preview/star_loop.png"}
 ```
 
 | Effect | Motion | Frames | Seconds |
@@ -82,21 +82,70 @@ The rows do not play in sequence.
 | Middle | In the player's hand | Full row |
 | Bottom | On a food platter | Full row |
 
+Use `process_2d_asset` to recolor an existing food sheet.
+Keep all three rows together.
+
+Example: recolor a vanilla apple.
+
+```json
+{
+  "action": "recolor",
+  "type": "food",
+  "source": "your_mods/apple/.preview/apple.png",
+  "mode": "hue",
+  "targetColor": "#783CFF",
+  "out": "your_mods/apple/.preview/apple_v1.png"
+}
+```
+
+For custom layouts, see [sprite sheets](../2d-sheet/SKILL.md).
+
 ## Item art generation
 
-Use AI-generated artwork only when the player explicitly requests AI image generation.
-
-Follow [static images](../2d-static/SKILL.md) for AI-generated artwork.
+Use AI-generated artwork only when the player explicitly requests it.
 Call `generate_2d_asset` after paid confirmation.
+
+### Item icon
+
+Follow [static images](../2d-static/SKILL.md) for reference selection.
+
+Example: a flaming longsword.
 
 ```json
 {
   "action": "generate",
-  "type": "image",
-  "preview": "item",
+  "type": "item",
   "reference": "your_mods/flame/.preview/volcano.png",
   "prompt": "A flaming longsword with a white-hot blade, curling orange and crimson flames along both edges, a dark obsidian crossguard set with a glowing ruby, and a black leather grip.",
   "out": "your_mods/flame/.preview/sword_v3.png"
+}
+```
+
+### Food
+
+Describe the food as a single subject.
+The tool supplies the style reference and creates all three rows.
+
+Example: a blueberry burger.
+
+```json
+{
+  "action": "generate",
+  "type": "food",
+  "prompt": "A double cheeseburger with blueberry cream, fresh blueberries and golden sesame buns.",
+  "out": "your_mods/burger/.preview/burger_v1.png"
+}
+```
+
+Example: a strawberry cake based on the player's design.
+
+```json
+{
+  "action": "generate",
+  "type": "food",
+  "playerRef": "your_mods/cake/.preview/player_design.png",
+  "prompt": "A slice of strawberry shortcake with fresh cream.",
+  "out": "your_mods/cake/.preview/cake_v1.png"
 }
 ```
 
@@ -130,6 +179,7 @@ Omit the second line if the player wants a static ground sprite.
 
 ### Food
 
+For generated food, use the finished three-row PNG directly.
 For a three-row food texture, register the three states in `SetStaticDefaults()`.
 
 ```csharp
@@ -150,12 +200,20 @@ Use `Item.DefaultToFood()` in `SetDefaults()` to configure the eating behavior a
 Before delivery, check the finished icon against the player's requested item and design.
 Direct reuse of an unchanged vanilla texture requires no Art Card.
 
-Set `"preview":"item"` when generating, finishing, recoloring or animating an item icon.
-The art tool returns the finished PNG and its HTML Art Card.
-For an existing custom icon without a card, call `process_2d_asset` on the finished PNG.
+The art tools return an Art Card and a finished PNG for `item` and `food`.
+
+For existing artwork without a card, use `process_2d_asset`.
+
+Example: an existing item icon.
 
 ```json
-{"action":"preview","source":"your_mods/star/.preview/star_v1.png","preview":"item"}
+{"action":"preview","type":"item","source":"your_mods/star/.preview/star_v1.png"}
+```
+
+Example: an existing food sheet.
+
+```json
+{"action":"preview","type":"food","source":"your_mods/burger/.preview/burger_v1.png"}
 ```
 
 Check the finished icon and Art Card against the player's requested design.

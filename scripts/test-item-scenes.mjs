@@ -139,3 +139,16 @@ test("held animation uses one grip across moving frames", () => {
     assert.equal(pixel(bytes, frames[0] === 0 ? 70 : 66, 38), 0xffffffff);
   }
 });
+
+test("the platter draws the complete bottom food row at its bottom-center anchor", () => {
+  const food = newImage(4, 18);
+  food.rgba.writeUInt32BE(0xff0000ff, 4 * (17 * 4 + 1));
+  const s = composeItemScenes(
+    { ...stage, platter: newImage(112, 80) },
+    food, food, {},
+    { ...layout("item_sheet", { template: "food" }, 4, 18), template: "food" },
+  );
+  assert.equal(pixel(s.plate.finished, 55, stage.groundY + 1), 0xff0000ff);
+  assert.equal(pixel(s.world.finished, 55, stage.groundY + 1), 0);
+  assert.equal(pixel(s.slot.finished, 25, 27), 0);
+});

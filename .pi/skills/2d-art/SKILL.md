@@ -38,8 +38,17 @@ Use [sprite sheets](../2d-sheet/SKILL.md) for multiple frames, layers or fixed s
 
 ## Choose a tool
 
-Use `find_game_asset` with `action=extract` to extract originals. Pass `item.png` directly as `source` for recoloring or `reference` for image generation. Use `process_2d_asset` for offline recoloring and item animation.
-Use `generate_2d_asset` for requested AI artwork, offline finishing of generated files and video recovery.
+Use `find_game_asset` to extract game textures.
+Use `process_2d_asset` for offline recoloring, item animation and Art Cards.
+Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
+
+| Type | Artwork |
+|---|---|
+| `image` | General artwork |
+| `item` | Item icons |
+| `food` | Three-row food textures |
+| `video` | Video generation and frame extraction |
+
 For custom layouts, use local scripts with the PNG helpers in [sprite sheets](../2d-sheet/SKILL.md).
 Use the same selected PNG for scene previews and packaging.
 

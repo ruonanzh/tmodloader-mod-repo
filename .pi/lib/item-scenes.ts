@@ -13,6 +13,7 @@ export type ScenePair = { original: Buffer; finished: Buffer };
 export type ItemScenes = {
   slot: ScenePair;
   world: ScenePair;
+  plate?: ScenePair;
   right?: ScenePair;
   left?: ScenePair;
   held: "shown" | "hidden" | "pending";
@@ -22,7 +23,7 @@ type Table = ReturnType<typeof layout> & {
   template?: string;
   staticOriginal?: boolean;
 };
-type View = "inventory" | "world" | "held";
+type View = "inventory" | "world" | "held" | "plate";
 
 // AOTA's mountScroll with source-over extended to translucent backgrounds.
 function overlay(dst: Buffer, d: number, src: Buffer, i: number) {
@@ -62,6 +63,13 @@ function defaultGrip(source: PngImage, cells: ArtCrop[]): [number, number] {
   return [Math.min(left + 2, right), top + Math.round((bottom - top) * 0.6)];
 }
 
+function sceneBase(stage: ItemStage, view: View) {
+  if (view === "inventory") return stage.slot;
+  if (view === "held") return stage.player;
+  if (view === "plate" && stage.platter) return stage.platter;
+  return stage.world;
+}
+
 function mount(
   stage: ItemStage,
   view: View,
@@ -70,12 +78,7 @@ function mount(
   grip?: [number, number],
   mirror = false,
 ) {
-  const base =
-    view === "inventory"
-      ? stage.slot
-      : view === "world"
-        ? stage.world
-        : stage.player;
+  const base = sceneBase(stage, view);
   const { width, height } = base;
   const rgba = Buffer.from(base.rgba);
   const [sx, sy, w, h] = cell;
@@ -85,6 +88,7 @@ function mount(
   let x0 = Math.floor((width - dw) / 2),
     y0 = Math.floor((height - dh) / 2);
   if (view === "world") y0 = stage.groundY - dh;
+  if (view === "plate") y0 = stage.groundY + 2 - dh;
   if (view === "held" && grip) {
     const [gx, gy] = grip;
     if (
@@ -158,15 +162,14 @@ export function composeItemScenes(
           table && !staticOriginal
             ? [...table.cells[index]]
             : [0, 0, source.width, source.height];
-        if (table?.template === "food" && view !== "held") cell[3] -= 2;
+        if (
+          table?.template === "food" &&
+          (view === "inventory" || view === "world")
+        )
+          cell[3] -= 2;
         if (!validCrop(cell, [source.width, source.height]))
           throw Error("INVALID_ITEM_FRAME");
-        const base =
-          view === "inventory"
-            ? stage.slot
-            : view === "world"
-              ? stage.world
-              : stage.player;
+        const base = sceneBase(stage, view);
         pixels += base.width * base.height + cell[2] * cell[3];
         if (pixels > MAX_IMAGE_PIXELS) throw Error("STATE_PREVIEW_TOO_LARGE");
         return cell;
@@ -211,5 +214,7 @@ export function composeItemScenes(
   const hands = options.held
     ? { right: pair("held"), left: pair("held", true) }
     : {};
-  return { slot, world, ...hands, held, clipped };
+  const plate =
+    table?.template === "food" && stage.platter ? pair("plate") : undefined;
+  return { slot, world, ...hands, plate, held, clipped };
 }

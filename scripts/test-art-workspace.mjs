@@ -52,14 +52,13 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.equal(Object.hasOwn(referenceParams, "identity"), false);
     assert.deepEqual(
       referenceParams.type.anyOf.map((v) => v.const),
-      ["image", "video"],
+      ["image", "item", "food", "video"],
     );
     assert.deepEqual(
       referenceParams.action.anyOf.map((v) => v.const),
       ["generate", "finish", "resume"],
     );
-    assert.equal(Object.keys(referenceParams).length, 14);
-    assert.equal(referenceParams.preview.const, "item");
+    assert.ok(!Object.hasOwn(referenceParams, "preview"));
     const local = definitions.find(
       (t) => t.name === "process_2d_asset",
     ).parameters;
@@ -69,7 +68,8 @@ test("the trusted workspace exposes direct art tools without loading project art
     );
     assert.deepEqual(local.required, ["action", "source"]);
     assert.equal(Object.keys(local.properties).length, 14);
-    assert.equal(local.properties.preview.const, "item");
+    assert.ok(!Object.hasOwn(local.properties, "preview"));
+    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "food"]);
     const registered = definitions.map((tool) => tool.name);
     assert.equal(registered.includes("subagent"), false);
     assert.deepEqual(

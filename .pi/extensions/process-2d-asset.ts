@@ -10,10 +10,11 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      'Recolor a PNG or animate a single item icon offline. Returns the finished PNG path. Animation also returns frame timing. Use preview with `preview="item"` to create an HTML Art Card from an existing project PNG.',
-    promptSnippet: "Recolor PNGs or create item animations offline.",
+      "Recolor a PNG, animate an item icon or create an Art Card from an existing item or food PNG offline. Item and food outputs include an HTML Art Card. Animation also returns frame timing.",
+    promptSnippet:
+      "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
-      "Use process_2d_asset for local recoloring and item animation. Reuse the returned PNG for packaging.",
+      "Use process_2d_asset for offline recoloring, item animation and Art Cards. Reuse the returned PNG for packaging.",
     ],
     parameters: Type.Object({
       action: Type.Union([
@@ -21,15 +22,18 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("animate"),
         Type.Literal("preview"),
       ]),
-      preview: Type.Optional(
-        Type.Literal("item", {
-          description:
-            "Set item to generate an HTML Art Card for an inventory icon.",
-        }),
+      type: Type.Optional(
+        Type.Union(
+          [Type.Literal("image"), Type.Literal("item"), Type.Literal("food")],
+          {
+            description:
+              "Use image for general artwork, item for an item icon or food for a three-row food sheet. Defaults to image.",
+          },
+        ),
       ),
       source: Type.String({
         description:
-          "Project PNG or the extracted PNG returned by find_game_asset.",
+          "Project PNG or an extracted game PNG. For food, use the complete three-row PNG.",
       }),
       out: Type.Optional(
         Type.String({

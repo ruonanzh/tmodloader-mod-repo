@@ -19,9 +19,9 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate an image or video with Ark after paid confirmation. Finish a saved job offline or resume a submitted video. Returns file paths and task information.",
+      "Generate a static image, item icon, food sprite sheet or video with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Item and food outputs include an HTML Art Card.",
     promptSnippet:
-      "Generate Terraria images and videos or finish saved artwork.",
+      "Generate Terraria images, item icons, food sprite sheets and videos. Finish saved artwork offline.",
     promptGuidelines: [
       "Use generate_2d_asset for requested new artwork. Confirm each paid request separately.",
       "Use generate_2d_asset resume for a pending video and finish for offline processing. Never resubmit an uncertain job.",
@@ -32,13 +32,12 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("finish"),
         Type.Literal("resume"),
       ]),
-      type: Type.Union([Type.Literal("image"), Type.Literal("video")]),
-      preview: Type.Optional(
-        Type.Literal("item", {
-          description:
-            "Set item to generate an HTML Art Card for an inventory icon.",
-        }),
-      ),
+      type: Type.Union([
+        Type.Literal("image"),
+        Type.Literal("item"),
+        Type.Literal("food"),
+        Type.Literal("video"),
+      ]),
       prompt: Type.Optional(
         Type.String({
           description:
@@ -48,12 +47,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Style PNG for an image or approved first frame for a video. Use a project path or an extracted PNG.",
+            "Style PNG for image or item generation. Use the approved first frame for video. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
-          description: "Optional player reference image for image generation.",
+          description:
+            "Optional player image as the primary design reference for image, item or food generation.",
         }),
       ),
       out: Type.Optional(
@@ -70,13 +70,14 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target image width and height in pixels. Defaults to the reference size.",
+            "Target width and height in pixels. Defaults to the reference size. Food uses a fixed size.",
         }),
       ),
       block: Type.Optional(
         Type.Integer({
           minimum: 1,
-          description: "Pixel block size. Omit for automatic detection.",
+          description:
+            "Pixel block size. The tool detects it automatically unless specified. Food uses 2 × 2 pixels.",
         }),
       ),
       palette: Type.Optional(
@@ -108,7 +109,12 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      if (params.type === "image" || params.type === "video") {
+      if (
+        params.type === "image" ||
+        params.type === "video" ||
+        (!("modDir" in params) &&
+          (params.type === "item" || params.type === "food"))
+      ) {
         return artReply(params.out, () =>
           generateArtwork(params, ctx, pi, signal),
         );

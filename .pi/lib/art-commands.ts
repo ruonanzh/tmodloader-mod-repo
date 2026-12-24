@@ -3,6 +3,7 @@ import { readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng } from "./art-png.ts";
+import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
 import { markdownPath } from "./asset-worker.ts";
 import { runArtGeneration } from "./art-generation.ts";
@@ -22,7 +23,7 @@ import {
   type ArtToolContext,
 } from "./art-tool-files.ts";
 
-type Command = Partial<ArtParams> & { action: string; preview?: "item" };
+type Command = Partial<ArtParams> & { action: string };
 type Result = Record<string, unknown>;
 
 function binding(ctx: ArtToolContext) {
@@ -36,7 +37,7 @@ export async function processArtwork(
     action: string;
     source: string;
     out?: string;
-    preview?: "item";
+    type?: "image" | "item" | "food";
     crop?: number[];
     mode?: ArtParams["mode"];
     map?: object;
@@ -67,36 +68,36 @@ export async function processArtwork(
     duration,
     strength,
   } = input;
+  const type = input.type ?? "image";
   if (action === "preview") {
-    if (input.preview !== "item") throw Error("INVALID_PREVIEW");
+    if (type === "image") throw Error("INVALID_PREVIEW");
     if (
       Object.entries(input).some(
         ([key, value]) =>
-          value !== undefined && !["action", "source", "preview"].includes(key),
+          value !== undefined && !["action", "source", "type"].includes(key),
       )
     )
       throw Error("INVALID_ACTION");
     signal?.throwIfAborted();
     const path = modFile(root, mod, source, ".png");
     const bytes = readRequired(root, path);
-    const image = decodePng(bytes);
-    const scenes = await itemCardScenes(
-      root,
-      mod,
-      {
-        action,
-        modDir,
-        reference: source,
-        type: "static",
-        itemPreview: {},
-      },
-      image,
-      image,
-      signal,
-    );
-    signal?.throwIfAborted();
     const name = basename(path, extname(path));
-    const html = renderArtCard(name, undefined, bytes, 4, undefined, scenes);
+    let html: string;
+    if (type === "food") {
+      html = await foodCard(root, mod, path, bytes, signal);
+    } else {
+      const image = decodePng(bytes);
+      const scenes = await itemCardScenes(
+        root,
+        mod,
+        { action, modDir, reference: source, type: "static", itemPreview: {} },
+        image,
+        image,
+        signal,
+      );
+      html = renderArtCard(name, undefined, bytes, 4, undefined, scenes);
+    }
+    signal?.throwIfAborted();
     const card = publishArtOutput(
       root,
       join(mod, ".preview", name + ".modpage.html"),
@@ -112,7 +113,7 @@ export async function processArtwork(
     reference: source,
     out,
     type: "static",
-    delivery: input.preview ?? "png",
+    delivery: type === "image" ? "png" : type,
     crop: crop as ArtParams["crop"],
   };
   if (action === "recolor") {
@@ -136,7 +137,15 @@ export async function processArtwork(
       signal,
     );
   }
-  if (action !== "animate" || mode || map || targetColor || gradient || mask)
+  if (
+    action !== "animate" ||
+    type !== "item" ||
+    mode ||
+    map ||
+    targetColor ||
+    gradient ||
+    mask
+  )
     throw Error("INVALID_ACTION");
   return runArtSheet(
     { ...base, type: "item_sheet", animation, frames, duration, strength },
@@ -185,10 +194,6 @@ export async function generateArtwork(
     frames,
   } = input;
   if (type === "video") {
-    if (input.preview !== undefined)
-      throw Error(
-        "INVALID_PREVIEW: Use preview=item for image generation or finishing.",
-      );
     const submit = action === "generate";
     if (
       !["generate", "resume", "finish"].includes(action) ||
@@ -230,20 +235,39 @@ export async function generateArtwork(
     delete result.preview;
     return result;
   }
-  if (type !== "image" || taskId || frames) throw Error("INVALID_ACTION");
+  if (
+    (type !== "image" && type !== "item" && type !== "food") ||
+    taskId ||
+    frames
+  )
+    throw Error("INVALID_ACTION");
+  const food = type === "food";
+  const notes: string[] = [];
+  if (food && reference !== undefined)
+    notes.push(
+      "NOTE: Food uses the built-in style reference. The supplied reference was ignored.",
+    );
+  if (food && (size !== undefined || block !== undefined))
+    notes.push(
+      "NOTE: Food uses a 40 × 126 PNG with 2 × 2 pixel blocks. The supplied size or block was ignored.",
+    );
+  const common = {
+    modDir,
+    out,
+    palette,
+    delivery: type === "image" ? "png" : type,
+    size: food ? undefined : size,
+    block: food ? undefined : block,
+  } as const;
+  let result: Result;
   if (action === "generate") {
-    if (!reference || !out || source) throw Error("INVALID_PATH");
-    return runArtGeneration(
+    if ((!food && !reference) || !out || source) throw Error("INVALID_PATH");
+    result = await runArtGeneration(
       {
-        modDir,
+        ...common,
         action,
-        type,
-        reference,
-        delivery: input.preview ?? "png",
-        out,
-        block,
-        palette,
-        size,
+        type: "image",
+        reference: food ? "" : (reference ?? ""),
         prompt,
         playerRef,
       },
@@ -251,27 +275,26 @@ export async function generateArtwork(
       pi,
       signal,
     );
+  } else {
+    if (action !== "finish" || !source) throw Error("INVALID_ACTION");
+    const job = dirname(modFile(root, mod, source, ".png"));
+    const original =
+      (!food && reference) || portablePath(root, join(job, "original.png"));
+    result = await runStaticArtTool(
+      {
+        ...common,
+        action: "process",
+        type: "static",
+        reference: original,
+        source,
+        chromaKey,
+      },
+      ctx,
+      signal,
+    );
   }
-  if (action !== "finish" || !source) throw Error("INVALID_ACTION");
-  const job = dirname(modFile(root, mod, source, ".png"));
-  const original = reference ?? portablePath(root, join(job, "original.png"));
-  return runStaticArtTool(
-    {
-      modDir,
-      action: "process",
-      type: "static",
-      reference: original,
-      delivery: input.preview ?? "png",
-      source,
-      out,
-      block,
-      palette,
-      chromaKey,
-      size,
-    },
-    ctx,
-    signal,
-  );
+  if (notes.length) result.notes = notes;
+  return result;
 }
 
 function recovery(code: string, d: Result) {
@@ -359,6 +382,7 @@ export async function artReply(
     output !== out.replaceAll("\\", "/")
   )
     text += "\nNOTE: OUTPUT_CONFLICT. Renamed to " + output + ".";
+  if (Array.isArray(details.notes)) text += "\n" + details.notes.join("\n");
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
   return { content: [{ type: "text" as const, text }], details };

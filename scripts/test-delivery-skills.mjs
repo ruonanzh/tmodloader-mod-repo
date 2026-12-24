@@ -45,7 +45,7 @@ test("Delivery traces final textures and excludes unused alternatives", () => {
   assert.match(art, /only the files returned for the selected design/);
   const page = section("mod-page", "Finished mod summary");
   assert.match(page, /Embed each final preview as an image data URL/);
-  for (const name of ["2d-static", "2d-art", "mod-creator", "mod-page"])
+  for (const name of ["2d-static", "mod-creator", "mod-page"])
     assert.doesNotMatch(skill(name), /Art Card|design_card_path|"preview":"item"/i);
 });
 
@@ -79,7 +79,7 @@ test("the item skill connects vanilla extraction, food and bound cards", () => {
 test("item art delegates local effects and uses actual frame timing", () => {
   const art = skill("2d-item");
   assert.match(art, /process_2d_asset/);
-  assert.match(art, /"preview"\s*:\s*"item"/);
+  assert.match(art, /"type"\s*:\s*"item"/);
   const blocks = [...art.matchAll(/```csharp\r?\n([\s\S]*?)```/g)];
   const animation = blocks.map((match) => match[1]).find((code) =>
     /ItemID\.Sets\.AnimatesAsSoul\[Type\]\s*=\s*true/.test(code),

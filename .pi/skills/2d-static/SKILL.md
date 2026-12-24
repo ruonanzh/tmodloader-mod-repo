@@ -6,7 +6,7 @@ description: Find a visual reference, recolor a PNG or generate a static Terrari
 # Static images
 
 Follow [2D art](../2d-art/SKILL.md) for approval, integration and validation.
-For inventory icons, also follow [item art](../2d-item/SKILL.md).
+For item icons and food textures, follow [item art](../2d-item/SKILL.md).
 
 Adapt the examples to the player's request and the bound project.
 
@@ -46,6 +46,7 @@ Example: two flame colors for the same sword.
 ```json
 {
   "action": "recolor",
+  "type": "image",
   "source": "your_mods/flame/.preview/volcano.png",
   "mode": "hue",
   "targetColor": "#FF4500",
@@ -56,6 +57,7 @@ Example: two flame colors for the same sword.
 ```json
 {
   "action": "recolor",
+  "type": "image",
   "source": "your_mods/flame/.preview/volcano.png",
   "mode": "hue",
   "targetColor": "#7B42FF",

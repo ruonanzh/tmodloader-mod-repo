@@ -27,6 +27,7 @@ function itemViews(item: ItemScenes | null | undefined, compare: boolean) {
 <h2>Item preview</h2><p>Offline simulation. Appearance in Terraria may differ.</p>
 <table><thead><tr><td></td>${compare ? '<th scope="col">Original</th><th scope="col">Proposal</th>' : '<th scope="col">Finished</th>'}</tr></thead>
 <tbody>${row(item.slot, "Inventory slot", 3)}${row(item.world, "World drop")}
+${item.plate ? row(item.plate, "Food platter") : ""}
 ${shown ? row(right, "Held item · Facing right") + row(left, "Held item · Facing left") : ""}
 </tbody></table>
 ${shown ? "" : item.held === "hidden" ? "<p>This item is hidden while in use.</p>" : "<p>Held preview pending. Check the pose in Terraria.</p>"}

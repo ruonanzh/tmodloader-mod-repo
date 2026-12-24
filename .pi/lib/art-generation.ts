@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
+import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
   fitReference,
@@ -98,17 +99,17 @@ export async function runArtGeneration(
       params.name ?? (out && createHash("sha256").update(out).digest("hex"));
     const job = jobPath(workspace, mod, "art-", name);
 
-    const source = fitReference(
-      readArtReference(workspace, mod, params.reference),
-      params.size,
-    );
+    const food = params.delivery === "food";
+    const source = food
+      ? await foodReference(workspace, mod, signal)
+      : fitReference(readArtReference(workspace, mod, params.reference), params.size);
     let grid = measureGrid(source, params.block);
     if (params.type === "image" && grid.uncertain)
       grid = measureGrid(source, 1);
     validateItemPreview(params, grid.width, grid.height);
     if (!grid.visible) throw Error("EMPTY_REFERENCE");
     if (grid.uncertain) throw Error("VERIFY_GRID");
-    const canvas = artCanvas(grid.width, grid.height, params.canvas);
+    const canvas = artCanvas(grid.width, grid.height, food ? [1024, 1024] : params.canvas);
     const { png, geometry } = prepareStaticReference(source, canvas);
     const palette = getPalette(workspace, mod, params.palette);
     if (palette && palette.length > 256) throw new Error("PALETTE_REQUIRED");

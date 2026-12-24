@@ -59,7 +59,6 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
   assert.deepEqual(Object.keys(gen), [
     "action",
     "type",
-    "preview",
     "prompt",
     "reference",
     "playerRef",
@@ -74,7 +73,7 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
   ]);
   assert.deepEqual(Object.keys(local), [
     "action",
-    "preview",
+    "type",
     "source",
     "out",
     "crop",
