@@ -21,7 +21,7 @@ viewing angle and silhouette.
 Use the inventory icon or one complete furniture sprite.
 The material and colors can differ from the requested design.
 
-If no suitable reference is available, generate from the prompt.
+For furniture without a suitable reference, generate from the prompt.
 
 ## Replace existing artwork
 
@@ -39,8 +39,20 @@ The row heights are 16 and 18.
 
 Use AI generation only when the player explicitly requests it.
 
-Choose a vanilla block with a similar material structure.
-Use its complete 288 × 270 tile sheet as the reference.
+Find a vanilla block with a similar material structure in [tiles.tsv](../../../docs/game-data/tiles.tsv).
+Use its TileID to extract the complete tile sheet with `find_game_asset`.
+
+Example: Stone Block has TileID 1.
+
+```json
+{
+  "action": "extract",
+  "source": "vanilla",
+  "key": "Images/Tiles_1"
+}
+```
+
+Use the returned `item.png` path as the reference for a 288 × 270 tile sheet.
 For grass and other special layouts, check the original drawing code.
 
 Describe the material and its surface details.

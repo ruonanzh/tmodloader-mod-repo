@@ -123,6 +123,13 @@ test('Sheet scripts preserve gaps and check real sampling',()=>{
  const text=read('2d-sheet')
  for(const term of ['stride','22 by 24','two gap rows','decodePng','encodePng','assemble','back to front']) assert.ok(text.includes(term),term)
 })
+test('Terrain block example extracts a vanilla tile sheet by key',()=>{
+ const calls=examples(read('2d-tile'))
+ const sample=calls.find(p=>p.action==='extract')
+ assert.equal(sample?.source,'vanilla')
+ assert.match(sample.key,/^Images\/Tiles_\d+$/)
+ assert.ok(calls.some(p=>p.reference==='<'+sample.key.slice(7)+'_png>'))
+})
 test('Tile and chair layouts retain their distinct strides and heights',()=>{
  const text=read('2d-tile')
  assert.match(text,/16 columns and 15 rows/)
@@ -146,7 +153,7 @@ test('All examples use public tool parameters',()=>{
  const tools={}
  for(const load of [register,processArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
  for(const call of pages.flatMap(name=>examples(read('2d-'+name)))){
-  const fields=tools[call.action==='search'?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
+  const fields=tools[['search','extract'].includes(call.action)?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)

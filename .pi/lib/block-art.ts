@@ -30,9 +30,15 @@ export function blockPrompt(prompt: string) {
   );
 }
 
+export const missingBlockReference =
+  "INVALID_REFERENCE: Supply a terrain tile sheet as reference.";
+
 function template(png: Buffer) {
   const a = decodePng(png);
-  if (a.width !== W || a.height !== H) throw Error("INVALID_LAYOUT");
+  if (a.width !== W || a.height !== H)
+    throw Error(
+      `INVALID_LAYOUT: Expected a ${W} x ${H} terrain tile sheet. Received ${a.width} x ${a.height}.`,
+    );
   return a;
 }
 
@@ -114,7 +120,9 @@ function card(
   raw?: Buffer,
 ) {
   if (sheet.width !== 4 * W || sheet.height !== 4 * H)
-    throw Error("INVALID_LAYOUT");
+    throw Error(
+      `INVALID_LAYOUT: Expected a ${4 * W} x ${4 * H} generated terrain tile sheet. Received ${sheet.width} x ${sheet.height}.`,
+    );
   const shapes = scene(sheet, [
     [57, -1, -1, -1, 52, 1, 2, 53, -1, 48, 1, 3, 51],
     [-1, -1, -1, -1, 0, 17, 17, 20, -1, 16, 17, 19, 20],
@@ -158,6 +166,22 @@ function card(
   );
 }
 
+// Keep the entire repeat unit. Padding or cropping would break the seam.
+function samplingSquare(source: PngImage) {
+  const { width, height } = source;
+  if (width === height && width % 32 === 0) return source;
+  const side = Math.max(1, Math.round(Math.sqrt(width * height) / 32)) * 32;
+  const square = newImage(side, side);
+  for (let y = 0; y < side; y++) {
+    const sy = Math.floor(((y + 0.5) * height) / side);
+    for (let x = 0; x < side; x++) {
+      const sx = Math.floor(((x + 0.5) * width) / side);
+      square.rgba.writeUInt32BE(pixel(source, sx, sy), 4 * (y * side + x));
+    }
+  }
+  return square;
+}
+
 export async function generateBlock(
   root: string,
   mod: string,
@@ -168,9 +192,7 @@ export async function generateBlock(
   signal?: AbortSignal,
 ) {
   const base = template(source);
-  const a = decodePng(raw);
-  if (a.width !== a.height || a.width % 32)
-    throw Error("INVALID_LOGICAL_SCALE");
+  const a = samplingSquare(decodePng(raw));
   const material = await unfakePixels(a, a.width / 32, palette ?? 24, signal);
   const sheet = assemble(base, material);
   const item = encodePng(cropPixels(sheet, [162, 54, 16, 16]));
@@ -210,7 +232,7 @@ export function finishBlock(
   const ref = p.reference
     ? readArtReference(root, mod, p.reference)
     : saved && readChecked(root, join(job, "original.png"));
-  if (!ref) throw Error("INVALID_REFERENCE");
+  if (!ref) throw Error(missingBlockReference);
   const out = artOutput(root, mod, { action: "process", out: p.out });
   return generateBlock(
     root,

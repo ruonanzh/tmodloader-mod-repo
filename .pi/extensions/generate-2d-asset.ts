@@ -52,7 +52,7 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Optional style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. For block generation, supply a complete 288 × 270 vanilla terrain tile sheet. Video requires an approved first frame. Food uses a built-in style reference.",
+            "Optional. Style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(

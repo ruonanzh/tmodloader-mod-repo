@@ -1139,10 +1139,57 @@ test("terrain block requires a complete template before paid confirmation", asyn
     prompt: "A mineral",
     out: file("ore.png"),
   };
-  await assert.rejects(run(p), /INVALID_REFERENCE/);
-  await assert.rejects(run({ ...p, reference }), /INVALID_LAYOUT/);
+  await assert.rejects(run(p), /INVALID_REFERENCE: .*tile sheet.*reference/);
+  await assert.rejects(
+    run({ ...p, reference }),
+    /INVALID_LAYOUT: .*288 x 270.*16 x 16/,
+  );
   assert.equal(ctx.ui.confirm.mock.callCount(), 0);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("terrain block explains missing or wrong templates on offline finish", async (t) => {
+  const { cwd, run, file, reference, png } = await fixture(t, "generate");
+  const source = file("material.png");
+  const p = { action: "finish", type: "block", source, out: file("tile.png") };
+  writeFileSync(join(cwd, source), png(32, 32));
+  await assert.rejects(run(p), /INVALID_REFERENCE: .*tile sheet.*reference/);
+  await assert.rejects(
+    run({ ...p, reference }),
+    /INVALID_LAYOUT: .*288 x 270.*16 x 16/,
+  );
+});
+
+test("terrain block finishes non-grid and rectangular materials without losing the edges", async (t) => {
+  const { cwd, run, bytes, file, reference, png } = await fixture(
+    t,
+    "generate",
+  );
+  const source = file("material.png");
+  const p = { action: "finish", type: "block", source, out: file("tile.png") };
+  writeFileSync(join(cwd, reference), png(288, 270));
+  for (const [w, h] of [
+    [1000, 1000],
+    [96, 64],
+    [21, 31],
+  ]) {
+    const a = decodePng(png(w, h));
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        a.rgba[4 * (y * w + x)] =
+          20 + (x >= w / 2 ? 100 : 0) + (y >= h / 2 ? 50 : 0);
+    const raw = encodePng(a);
+    writeFileSync(join(cwd, source), raw);
+    const { details } = await run({ ...p, reference });
+    assert.ok(details.ok);
+    const sheet = decodePng(bytes(details.path));
+    const at = (x, y) => sheet.rgba[4 * (y * sheet.width + x)];
+    assert.deepEqual(
+      [at(18, 18), at(918, 18), at(18, 842), at(918, 842)],
+      [20, 120, 70, 170],
+    );
+    assert.deepEqual(bytes(source), raw);
+  }
 });
 
 test("terrain block preserves the template and selects all 16 patches, including on offline replay", async (t) => {

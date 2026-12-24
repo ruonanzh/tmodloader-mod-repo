@@ -11,7 +11,12 @@ import {
   furniturePrompt,
   generateFurniture,
 } from "./furniture-art.ts";
-import { blockReference, blockPrompt, generateBlock } from "./block-art.ts";
+import {
+  blockReference,
+  blockPrompt,
+  generateBlock,
+  missingBlockReference,
+} from "./block-art.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
@@ -112,7 +117,7 @@ export async function runArtGeneration(
     const furniture =
       params.delivery === "furniture" ? furnitureLayout(params) : undefined;
     const terrain = params.delivery === "block";
-    if (terrain && !params.reference) throw Error("INVALID_REFERENCE");
+    if (terrain && !params.reference) throw Error(missingBlockReference);
     const food = params.delivery === "food";
     const animated = params.delivery === "animated_item";
     const withoutReference =
@@ -316,6 +321,12 @@ export async function runArtGeneration(
     });
   } catch (error) {
     toolFailure(error);
+    if (
+      params.delivery === "block" &&
+      error instanceof Error &&
+      /^INVALID_(REFERENCE|LAYOUT):/.test(error.message)
+    )
+      throw error;
     return { ok: false, code: failureCode(error, "INVALID_ART_INPUT", signal) };
   }
 }
