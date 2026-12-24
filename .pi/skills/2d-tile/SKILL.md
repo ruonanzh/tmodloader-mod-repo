@@ -15,7 +15,12 @@ Check the placing item, tile registration, direction, anchor and style.
 Use [tile object data](../../../docs/game-data/tile-objects.json)
 to find a similar footprint and frame layout.
 
-For new furniture, use a similar inventory icon or one complete furniture sprite as a style reference.
+For new furniture, prefer a vanilla sprite with a similar
+viewing angle and silhouette.
+
+Use the inventory icon or one complete furniture sprite.
+The material and colors can differ from the requested design.
+
 If no suitable reference is available, generate from the prompt.
 
 ## Replace existing artwork
@@ -34,9 +39,11 @@ The row heights are 16 and 18.
 
 Use AI generation only when the player explicitly requests it.
 
-Choose the footprint in world tiles.
+Set `tileSize` to the furniture footprint in world tiles.
 Describe the complete piece of furniture as one object.
-Use states for distinct appearances.
+Use `states` for distinct appearances.
+
+For small furniture, keep the silhouette simple and use a few large details.
 
 Adapt these examples to the player's request.
 

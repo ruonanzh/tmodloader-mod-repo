@@ -925,12 +925,18 @@ test("furniture generates a tile sheet, matching icon and selectable states, the
   assert.equal(fetch.mock.callCount(), 1);
 });
 
-test("single furniture defaults to two tiles square and can refresh a card without an icon", async (t) => {
+test("furniture requires tileSize for an uncached PNG and can refresh a card without an icon", async (t) => {
   const { cwd, file, run, bytes, png, ctx } = await fixture(t, "generate");
   const source = file("raw.png"),
     type = "furniture";
   writeFileSync(join(cwd, source), png(72, 72));
+  await assert.rejects(
+    run({ action: "finish", type, source }),
+    /INVALID_TILE_SIZE.*tileSize/,
+  );
+  const tileSize = [2, 2];
   const { details } = await run({
+    tileSize,
     type,
     source,
     action: "finish",
@@ -946,9 +952,19 @@ test("single furniture defaults to two tiles square and can refresh a card witho
     },
   });
   rmSync(join(cwd, details.item));
+  await assert.rejects(
+    tool.execute(
+      "preview",
+      { action: "preview", type, source: details.path },
+      undefined,
+      undefined,
+      ctx,
+    ),
+    /INVALID_TILE_SIZE.*tileSize/,
+  );
   const preview = await tool.execute(
     "preview",
-    { action: "preview", type, source: details.path },
+    { action: "preview", type, source: details.path, tileSize },
     undefined,
     undefined,
     ctx,
@@ -968,6 +984,7 @@ test("furniture uses one baseline for all states when the art is wider than its 
   const { details } = await run({
     action: "finish",
     type: "furniture",
+    tileSize: [2, 2],
     states: ["A", "B"],
     source,
     out: file("sheet.png"),
@@ -977,4 +994,101 @@ test("furniture uses one baseline for all states when the art is wider than its 
   assert.equal(alpha(42, 33), 255);
   assert.equal(alpha(6, 33), 0);
   assert.equal(alpha(6, 29), 255);
+});
+
+test("furniture rejects missing dimensions before confirmation or submission", async (t) => {
+  const { cwd, run, ctx, file } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const post = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("Unexpected submission");
+  });
+  await assert.rejects(
+    run({
+      type: "furniture",
+      action: "generate",
+      prompt: "A desk",
+      out: file("desk.png"),
+    }),
+    /INVALID_TILE_SIZE: Supply tileSize as \[width, height\] in world tiles/,
+  );
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+  assert.equal(post.mock.callCount(), 0);
+});
+
+test("furniture sizes the Ark canvas by footprint and states and distinguishes style and player images", async (t) => {
+  const { cwd, file, reference, run, png } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(png(128, 128)),
+  );
+  for (const [i, [tileSize, count, style, player, size]] of [
+    [[2, 1], 1, true, false, "1536x768"],
+    [[1, 2], 1, false, false, "768x1536"],
+    [[2, 4], 2, false, true, "1024x1024"],
+    [[5, 4], 4, true, true, "1200x960"],
+    [[8, 1], 1, false, false, null],
+  ].entries()) {
+    const states =
+      count === 1
+        ? undefined
+        : Array.from({ length: count }, (_, j) => "state " + j);
+    const result = await run({
+      type: "furniture",
+      action: "generate",
+      prompt: "A cabinet",
+      tileSize,
+      states,
+      reference: style ? reference : undefined,
+      playerRef: player ? reference : undefined,
+      out: file("cabinet" + i + ".png"),
+    });
+    assert.ok(result.details.ok, JSON.stringify(result.details));
+    const body = JSON.parse(post.mock.calls[i].arguments[1].body);
+    if (size) assert.equal(body.size, size);
+    const [w, h] = body.size.split("x").map(Number);
+    assert.ok(w * h >= 921600 && w * h <= 4194304);
+    if (!size) assert.equal(w / h, 8);
+    assert.equal(body.image?.length ?? 0, Number(style) + Number(player));
+    assert.doesNotMatch(body.prompt, /width-to-height ratio/);
+    assert.ok(
+      body.prompt.includes(
+        style
+          ? "Match the viewing angle, pixel art style and shading of image 1."
+          : "Use a front-facing 2D pixel art style for a side-scrolling game.",
+      ),
+    );
+    if (player)
+      assert.ok(
+        body.prompt.includes(
+          "Use image " + (style ? 2 : 1) + " as the primary design reference.",
+        ),
+      );
+    else assert.doesNotMatch(body.prompt, /primary design reference/);
+  }
+});
+
+test("a wide furniture canvas keeps an oversized style reference and equal state cells", async (t) => {
+  const { cwd, file, run, png, reference } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  writeFileSync(join(cwd, reference), png(512, 512));
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(png(192, 128)),
+  );
+  const result = await run({
+    action: "generate",
+    type: "furniture",
+    prompt: "Long shelf",
+    tileSize: [12, 1],
+    states: ["A", "B", "C", "D", "E"],
+    reference,
+    out: file("shelf.png"),
+  });
+  assert.ok(result.details.ok, JSON.stringify(result.details));
+  const body = JSON.parse(post.mock.calls[0].arguments[1].body);
+  const [w, h] = body.size.split("x").map(Number);
+  assert.ok(w / h <= 16 && w / h > 15);
+  assert.equal(w % 3, 0);
+  assert.equal(h % 2, 0);
+  const style = decodePng(Buffer.from(body.image[0].split(",")[1], "base64"));
+  assert.deepEqual([style.width, style.height], [w, h]);
 });

@@ -358,6 +358,8 @@ export async function generateArtwork(
 }
 
 function recovery(code: string, d: Result) {
+  if (code === "INVALID_TILE_SIZE")
+    return "Supply tileSize as [width, height] in world tiles.";
   if (code === "VIDEO_TASK_PENDING" || code === "VIDEO_RESUME_REQUIRED")
     return "Use generate_2d_asset with action=resume and the saved task ID. Do not submit again.";
   if (code === "VIDEO_SUBMIT_UNCERTAIN")
@@ -384,6 +386,7 @@ export async function artReply(
     const code = error instanceof Error ? error.message : "INVALID_ART_INPUT";
     if (
       ![
+        "INVALID_TILE_SIZE",
         "NO_BOUND_MOD",
         "HELPER_READ_ONLY",
         "INPUT_NOT_FOUND",

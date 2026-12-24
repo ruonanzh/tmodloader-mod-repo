@@ -29,7 +29,7 @@ export const furnitureParameters = {
       minItems: 2,
       maxItems: 2,
       description:
-        "Furniture width and height in world tiles. Defaults to [2, 2].",
+        "Required for furniture. Supply the width and height in world tiles. For offline finishing, the tool can reuse the saved tileSize.",
     }),
   ),
   states: Type.Optional(
@@ -41,26 +41,47 @@ export const furnitureParameters = {
 };
 type Options = { tileSize?: number[]; states?: string[] };
 export function furnitureLayout(p: Options) {
-  const [width, height] = p.tileSize ?? [2, 2];
+  if (
+    p.tileSize?.length !== 2 ||
+    !p.tileSize.every((n) => Number.isSafeInteger(n) && n > 0)
+  )
+    throw Error("INVALID_TILE_SIZE");
+  const [width, height] = p.tileSize;
   const states = p.states?.length ? p.states : [""];
   const columns = Math.ceil(Math.sqrt(states.length));
   const rows = Math.ceil(states.length / columns);
   return { width, height, columns, rows, states };
 }
 type Layout = ReturnType<typeof furnitureLayout>;
-export function furniturePrompt({
+// Aim for one megapixel. Round up the short side in 64 px steps.
+// Limit only the Ark canvas ratio, never the footprint in the game.
+export function furnitureCanvas({
   width,
   height,
   columns,
   rows,
-  states,
-}: Layout) {
-  const ratio = width + ":" + height;
+}: Layout): [number, number] {
+  const w = width * columns,
+    h = height * rows;
+  const ratio = Math.min(16, Math.max(w, h) / Math.min(w, h));
+  const short = Math.ceil(16 / Math.sqrt(ratio)) * 64;
+  const [across, down] = w >= h ? [columns, rows] : [rows, columns];
+  const shortSide = Math.ceil(short / down) * down;
+  const longSide = Math.floor((shortSide * ratio) / across) * across;
+  return w >= h ? [longSide, shortSide] : [shortSide, longSide];
+}
+
+export function furniturePrompt(
+  { columns, rows, states }: Layout,
+  hasReference: boolean,
+) {
+  const guidance = hasReference
+    ? "\n\nMatch the viewing angle, pixel art style and shading of image 1."
+    : "\n\nUse a front-facing 2D pixel art style for a side-scrolling game.";
   if (states.length === 1)
     return (
-      "\n\nDraw one complete furniture sprite with a " +
-      ratio +
-      " width-to-height ratio." +
+      guidance +
+      "\n\nDraw one complete furniture sprite." +
       (states[0] ? " " + states[0] : "") +
       "\nUse a transparent background. No text, grid lines or scenery."
     );
@@ -71,14 +92,13 @@ export function furniturePrompt({
   if (states.length < columns * rows)
     descriptions.push("Leave unused cells transparent.");
   return (
+    guidance +
     "\n\nCreate a " +
     columns +
     " × " +
     rows +
     " sprite sheet in equal cells.\n" +
-    "Each complete sprite has a " +
-    ratio +
-    " width-to-height ratio.\nCenter each sprite at the same position within its cell.\n\n" +
+    "Center each sprite at the same position within its cell.\n\n" +
     descriptions.join("\n") +
     "\n\nKeep the size, position, perspective and colors consistent.\nChange only the parts described in each state.\nUse a transparent background. No text, grid lines or scenery."
   );

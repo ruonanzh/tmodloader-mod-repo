@@ -6,6 +6,7 @@ import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
 import { generateAnimatedItem } from "./animated-item.ts";
 import {
+  furnitureCanvas,
   furnitureLayout,
   furniturePrompt,
   generateFurniture,
@@ -130,14 +131,20 @@ export async function runArtGeneration(
     validateItemPreview(params, grid.width, grid.height);
     if (!withoutReference && !grid.visible) throw Error("EMPTY_REFERENCE");
     if (grid.uncertain) throw Error("VERIFY_GRID");
-    const canvas = artCanvas(
-      grid.width,
-      grid.height,
-      food || animated || furniture ? [1024, 1024] : params.canvas,
-    );
+    const canvas = furniture
+      ? furnitureCanvas(furniture)
+      : artCanvas(
+          grid.width,
+          grid.height,
+          food || animated ? [1024, 1024] : params.canvas,
+        );
+    const styleSource =
+      furniture && (grid.width > canvas[0] || grid.height > canvas[1])
+        ? fitReference(source, canvas)
+        : source;
     const style = withoutReference
       ? undefined
-      : prepareStaticReference(source, canvas);
+      : prepareStaticReference(styleSource, canvas);
     const geometry =
       style?.geometry ?? referenceGeometry([grid.width, grid.height], canvas);
     const palette = getPalette(workspace, mod, params.palette);
@@ -153,7 +160,7 @@ export async function runArtGeneration(
       bottom: canvas[1] - y - h,
     };
     let prompt = requireArtPrompt(params.prompt);
-    if (furniture) prompt += furniturePrompt(furniture);
+    if (furniture) prompt += furniturePrompt(furniture, !!style);
     if (animated)
       prompt +=
         " Create a four-frame pixel art sprite sheet." +
