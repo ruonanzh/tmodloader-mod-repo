@@ -173,7 +173,7 @@ export async function generateFurniture(
   // Resolve soft edges before dominant sampling takes the median alpha.
   for (const { rgba } of cells) {
     for (let i = 3; i < rgba.length; i += 4)
-      rgba[i] = rgba[i] > 128 ? 255 : 0;
+      rgba[i] = rgba[i] > 100 ? 255 : 0;
   }
   const fitSubject = subjectBounds(cells);
   const sheet = newImage(width * 18 * columns, height * 18 * rows);

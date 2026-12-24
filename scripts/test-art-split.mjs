@@ -978,13 +978,16 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
 test("furniture ignores soft alpha differences on a half-covered edge but keeps a solid detail", async (t) => {
   const { cwd, file, run, bytes, png } = await fixture(t, "generate");
   const raw = decodePng(png(32, 32));
-  // Each 4 × 4 sample is half covered except for one solid tab on the left.
+  // Each 4 × 4 sample starts half covered except for one solid tab on the left.
   for (let y = 0; y < 4; y++) {
     for (let x = 4; x < 32; x++) {
       const high = x >= 12 && x < 16;
       raw.rgba[4 * (y * 32 + x) + 3] = y < 2 ? 48 : high ? 216 : 202;
     }
   }
+  // One extra edge pixel above the cutoff tips a tied sample into visibility.
+  raw.rgba[4 * 20 + 3] = 100;
+  raw.rgba[4 * 24 + 3] = 101;
   const source = file("soft.png");
   writeFileSync(join(cwd, source), encodePng(raw));
   const { details } = await run({
@@ -996,7 +999,7 @@ test("furniture ignores soft alpha differences on a half-covered edge but keeps 
   });
   const { width, rgba } = decodePng(bytes(details.path));
   for (let x = 0; x < 16; x++) {
-    assert.equal(rgba[4 * x + 3], x < 2 ? 255 : 0);
+    assert.equal(rgba[4 * x + 3], x < 2 || x === 12 || x === 13 ? 255 : 0);
     assert.equal(rgba[4 * (2 * width + x) + 3], 255);
   }
   assert.deepEqual(bytes(source), encodePng(raw));
