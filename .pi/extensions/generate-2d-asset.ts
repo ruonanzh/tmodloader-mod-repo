@@ -86,7 +86,7 @@ export default function register(pi: ExtensionAPI) {
           [Type.String(), Type.Array(Type.String(), { maxItems: 256 })],
           {
             description:
-              "Optional color list or project palette file. For images, include these colors in the prompt and apply them during offline processing.",
+              "Optional color list or project palette file. The tool includes these colors in the image prompt and applies them during offline processing. For animated_item and food, a supplied palette replaces the automatic palette and outline treatment.",
           },
         ),
       ),

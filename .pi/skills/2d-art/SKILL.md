@@ -13,7 +13,7 @@ appearance during playtesting.
 
 Use `process_2d_asset` with `action=recolor`.
 Preserve the original dimensions, transparency and frame layout.
-For animated sprites, apply a consistent palette across all frames.
+For animated sprites, keep colors consistent across frames.
 
 Use AI image generation only when the player explicitly requests it.
 

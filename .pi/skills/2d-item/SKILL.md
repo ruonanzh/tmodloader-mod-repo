@@ -135,6 +135,10 @@ For custom layouts, see [sprite sheets](../2d-sheet/SKILL.md).
 Use AI-generated artwork only when the player explicitly requests it.
 Call `generate_2d_asset` after paid confirmation.
 
+For animated items and food, the tool automatically applies
+a shared 24-color palette and colored outlines.
+Supply a palette only when the design requires specific colors.
+
 ### Item icon
 
 Follow [static images](../2d-static/SKILL.md) for reference selection.
@@ -167,6 +171,9 @@ Example: a new magic book without a game reference.
 
 Describe the subject and one complete motion cycle.
 Identify the parts that move and the parts that stay in place.
+
+Use a similar vanilla item as a reference when available.
+A single frame is sufficient.
 
 The tool generates four frames and assembles the game PNG.
 
