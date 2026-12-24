@@ -975,7 +975,34 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
   assert.match(preview.content[0].text, /Tile PNG/);
 });
 
-test("furniture uses one baseline for all states when the art is wider than its footprint", async (t) => {
+test("furniture ignores soft alpha differences on a half-covered edge but keeps a solid detail", async (t) => {
+  const { cwd, file, run, bytes, png } = await fixture(t, "generate");
+  const raw = decodePng(png(32, 32));
+  // Each 4 × 4 sample is half covered except for one solid tab on the left.
+  for (let y = 0; y < 4; y++) {
+    for (let x = 4; x < 32; x++) {
+      const high = x >= 12 && x < 16;
+      raw.rgba[4 * (y * 32 + x) + 3] = y < 2 ? 48 : high ? 216 : 202;
+    }
+  }
+  const source = file("soft.png");
+  writeFileSync(join(cwd, source), encodePng(raw));
+  const { details } = await run({
+    action: "finish",
+    type: "furniture",
+    tileSize: [1, 1],
+    source,
+    out: file("result.png"),
+  });
+  const { width, rgba } = decodePng(bytes(details.path));
+  for (let x = 0; x < 16; x++) {
+    assert.equal(rgba[4 * x + 3], x < 2 ? 255 : 0);
+    assert.equal(rgba[4 * (2 * width + x) + 3], 255);
+  }
+  assert.deepEqual(bytes(source), encodePng(raw));
+});
+
+test("furniture grounds each state after fitting at a shared scale", async (t) => {
   const { cwd, file, run, bytes, png } = await fixture(t, "generate");
   const raw = decodePng(png(160, 40));
   for (let y = 30; y < 40; y++) raw.rgba.fill(0, y * 640, y * 640 + 320);
@@ -992,8 +1019,12 @@ test("furniture uses one baseline for all states when the art is wider than its 
   const { width, rgba } = decodePng(bytes(details.path));
   const alpha = (x, y) => rgba[4 * (x + y * width) + 3];
   assert.equal(alpha(42, 33), 255);
-  assert.equal(alpha(6, 33), 0);
-  assert.equal(alpha(6, 29), 255);
+  assert.equal(alpha(6, 33), 255);
+  // The shorter state stays 12 pixels high. The taller one stays 16.
+  assert.equal(alpha(6, 21), 0);
+  assert.equal(alpha(6, 22), 255);
+  assert.equal(alpha(42, 18), 255);
+  assert.equal(alpha(6, 34), 0);
 });
 
 test("furniture rejects missing dimensions before confirmation or submission", async (t) => {

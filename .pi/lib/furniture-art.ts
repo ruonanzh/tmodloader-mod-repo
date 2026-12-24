@@ -170,6 +170,11 @@ export async function generateFurniture(
   const cells = states.map((_, i) =>
     cropPixels(page, [(i % columns) * w, Math.floor(i / columns) * h, w, h]),
   );
+  // Resolve soft edges before dominant sampling takes the median alpha.
+  for (const { rgba } of cells) {
+    for (let i = 3; i < rgba.length; i += 4)
+      rgba[i] = rgba[i] > 128 ? 255 : 0;
+  }
   const fitSubject = subjectBounds(cells);
   const sheet = newImage(width * 18 * columns, height * 18 * rows);
   const target = staticTarget([width * 16, height * 16]);
@@ -189,10 +194,10 @@ export async function generateFurniture(
     await styleFrames(frames, block, signal);
     await styleFrames([icon], block, signal);
   }
-  // Move the entire set together so moving parts keep their relative offsets.
-  const [, top, , visibleHeight] = subjectBounds(frames);
-  const shift = (height * 16 - top - visibleHeight) * width * 16 * 4;
+  // Keep the shared scale, then ground each finished sprite before adding tile gaps.
   frames.forEach((frame, i) => {
+    const [, top, , visibleHeight] = subjectBounds([frame]);
+    const shift = (frame.height - top - visibleHeight) * frame.width * 4;
     if (shift) frame.rgba.copyWithin(shift, 0).fill(0, 0, shift);
     transfer(sheet, frame, layout, i, true);
   });
