@@ -68,11 +68,16 @@ test('Item art explains shared textures', () => {
   assert.match(shared, /all three places/)
   assert.doesNotMatch(shared, /SKILL[.]md|[.]cs\b/)
 })
+test('Image generation separates vanilla style from player design', () => {
+  const art = read('2d-art')
+  assert.match(art, /only vanilla Terraria textures\s+as the style reference/i)
+  assert.match(art, /`playerRef`.*player/i)
+})
 test('Item art distinguishes replacements from searches for new references', () => {
   const reference = read('2d-item').split('## Find a reference')[1]?.split('\n## ')[0]
   assert.ok(reference)
-  assert.match(reference, /change the appearance of an existing item, use that item's original texture as the visual reference/)
-  assert.match(reference, /prefer a similar vanilla item/)
+  assert.match(reference, /existing item.*original texture/i)
+  assert.match(reference, /vanilla item.*`reference`/i)
   assert.match(reference, /higher `score` means a closer name match/)
   const calls = examples(reference)
   assert.ok(calls.some(p=>p.action==='search' && p.query))

@@ -12,9 +12,9 @@ Adapt the examples to the player's request and the bound project.
 
 ## Find a reference
 
-For a replacement, use the original texture.
+For a replacement, check the original texture for dimensions and layout.
 
-For new artwork, prefer a similar vanilla image when available.
+For AI generation, use only a vanilla Terraria texture as `reference`.
 Use `find_game_asset` to compare candidates by shape, pixel density and material.
 
 The colors can differ from the requested design.
@@ -73,7 +73,7 @@ Use `generate_2d_asset` only when the player explicitly requests AI generation.
 Confirm each paid request separately.
 
 Describe the subject, shape, materials and colors.
-Use a game reference for the visual style and pixel scale when available.
+Use a vanilla texture for the visual style and pixel scale when available.
 
 The tool automatically fits the visible subject to the target image and preserves its aspect ratio.
 
@@ -118,8 +118,8 @@ Example: use the default 32 × 32 size.
 
 ### Player reference
 
-Use the player's image as the primary design reference.
-You can also supply a game reference for the visual style.
+Pass the player's image as `playerRef` for the design.
+You can also supply a vanilla texture as `reference` for the style.
 
 Example: a flaming longsword based on the player's drawing.
 

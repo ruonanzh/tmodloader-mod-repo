@@ -52,13 +52,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "Optional. Style PNG for images, items and furniture. For animated_item or furniture, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food uses a built-in style reference.",
+            "For image generation, use only vanilla Terraria textures as style references. The PNG is optional for image, item, animated_item and furniture. For animated_item or furniture, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food uses a built-in style reference.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
           description:
-            "Optional player image as the primary design reference for image, item, animated_item, food, furniture or block generation.",
+            "Optional image supplied by the player as the primary design reference for image, item, animated_item, food, furniture or block generation.",
         }),
       ),
       out: Type.Optional(

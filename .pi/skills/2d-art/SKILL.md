@@ -59,9 +59,11 @@ Use the same selected PNG for scene previews and packaging.
 
 Follow the proposal and confirmation rules in mod-creator.
 
-Use existing game textures or player-supplied images as references.
+For image generation, use only vanilla Terraria textures
+as the style reference (`reference`).
+Use `playerRef` for images supplied by the player.
 Do not draw or generate reference images.
-If no suitable reference is available, use the prompt alone
+If no suitable vanilla texture is available, generate from the prompt
 when the tool supports it.
 
 After confirmation, create the artwork in the bound project's

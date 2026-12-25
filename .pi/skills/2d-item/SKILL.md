@@ -15,9 +15,10 @@ Replacing that texture can change how the item looks in all three places.
 
 ## Find a reference
 
-When the player wants to change the appearance of an existing item, use that item's original texture as the visual reference for the new artwork.
+For an existing item, check its original texture for dimensions and frame layout.
 
-For a new item, prefer a similar vanilla item as a reference for its appearance and dimensions.
+For AI generation, use only a vanilla item's texture as `reference`.
+Choose an item with a similar shape and size.
 Use `find_game_asset` to find candidates.
 A higher `score` means a closer name match.
 
@@ -43,7 +44,7 @@ Example: extract a known item texture.
 {"action":"extract","source":"vanilla","key":"Images/Item_1306"}
 ```
 
-Choose the closest visual reference.
+Choose the closest vanilla texture.
 If none are suitable, you can generate the icon without a reference.
 
 ## Item with a static icon
