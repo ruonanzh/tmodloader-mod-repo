@@ -1,6 +1,6 @@
 ---
 name: 2d-tile
-description: Create terrain block textures and furniture artwork. Design multiple furniture states or replace Terraria tile sprites.
+description: Create terrain block textures, background walls and furniture artwork. Design multiple furniture states or replace Terraria tile sprites.
 ---
 
 # Terraria tiles and furniture
@@ -187,6 +187,29 @@ Example: cherry blossom grass on dirt.
 
 See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 
+## Background walls
+
+Use `wall` for a background wall. For AI generation, describe one repeat unit.
+The tool supplies the gray brick reference.
+
+Example: generate a crystal wall.
+
+```json
+{"action":"generate","type":"wall","prompt":"Dark sapphire crystal with a branching cyan vein.","out":"your_mods/crystal/.preview/wall_v1.png"}
+```
+
+Example: recolor a [Gray Brick Wall](../../../docs/game-data/walls.tsv) offline.
+
+```json
+{"action":"recolor","type":"wall","source":"<Wall_5_png>","mode":"gradient","gradient":["#10091C","#8855CC","#F1DCFF"],"out":"your_mods/crystal/.preview/brick_v1.png"}
+```
+
+Example: preview an edited generated wall sheet.
+
+```json
+{"action":"preview","type":"wall","source":"your_mods/crystal/.preview/wall_v1.png"}
+```
+
 ## Furniture art generation
 
 Use AI generation only when the player explicitly requests it.
@@ -363,6 +386,8 @@ Example: create a new card after editing the tile sheet.
 
 Use the Item PNG for the placing item and the Tile PNG for the block, grass or furniture.
 
+Use the Wall PNG for the [background wall](../tile/SKILL.md#background-walls) and the Item PNG for the placing item.
+
 For generated blocks and grass, follow [continuous terrain textures](../tile/SKILL.md#continuous-terrain-textures).
 
 For furniture, match TileObjectData to the returned footprint and frame layout.
@@ -378,6 +403,7 @@ For replacements, check the neighboring styles.
 Check the inventory icon and placed artwork against the player's request.
 
 For blocks and grass, check edges, corners, repeated textures and dirt transitions.
+For walls, check the repeated pattern, corners and window openings.
 For furniture, check each state.
 
 Share the returned PNG links with the player.

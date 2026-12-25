@@ -1311,6 +1311,7 @@ test("terrain block preserves the template and selects all 16 patches, including
 for (const [type, w, h] of [
   ["block", 288, 270],
   ["grass", 288, 396],
+  ["wall", 468, 180],
   ["furniture", 36, 40],
 ]) {
   test(
@@ -1365,3 +1366,115 @@ for (const [type, w, h] of [
     },
   );
 }
+
+test("wall uses the built-in reference, publishes four native variants and replays offline", async (t) => {
+  const { cwd, ctx, file, run, png, bytes, reference } = await fixture(
+    t,
+    "generate",
+  );
+  useArkImageCredential(t, cwd);
+  const cache = join(cwd, ".preview/terraria-assets-v1");
+  mkdirSync(cache, { recursive: true });
+  mkdirSync(join(cwd, "tools"));
+  writeFileSync(join(cache, "Wall_5_12345678.png"), png(468, 180));
+  const mask = decodePng(png(468, 252));
+  mask.rgba.writeUInt32BE(0, 4 * (108 * 468 + 324));
+  writeFileSync(join(cache, "Wall_224_12345678.png"), encodePng(mask));
+  writeFileSync(
+    join(cwd, "tools/find-game-asset-worker.ts"),
+    `
+    import {workerData,parentPort} from "node:worker_threads";
+    const p=workerData.params;
+    parentPort.postMessage(p.action==="extract" && p.source==="vanilla" ? {item:{png:".preview/terraria-assets-v1/"+p.key.slice(7)+"_12345678.png"}} : {});
+  `,
+  );
+  const raw = decodePng(png(32, 32));
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 32; x++)
+      raw.rgba[4 * (y * 32 + x)] = 20 + 60 * ((x >> 4) + 2 * (y >> 4));
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(encodePng(raw)),
+  );
+  const type = "wall",
+    out = file("wall.png");
+  const first = await run({
+    action: "generate",
+    type,
+    prompt: "One blue crystal.",
+    out,
+    reference: "ignored.png",
+    playerRef: reference,
+  });
+  assert.ok(first.details.ok, JSON.stringify(first.details));
+  const body = JSON.parse(post.mock.calls[0].arguments[1].body);
+  assert.equal(body.size, "1024x1024");
+  assert.equal(body.background, "opaque");
+  assert.equal(body.image.length, 2);
+  assert.match(
+    body.prompt,
+    /One blue crystal[.]\s+Single repeat unit[.].*image 2 as the primary design reference/s,
+  );
+  assert.match(
+    first.content[0].text,
+    /NOTE: Walls use the built-in style reference/,
+  );
+  const { path, item, card, raw: source } = first.details;
+  const sheet = decodePng(bytes(path)),
+    icon = decodePng(bytes(item));
+  assert.deepEqual(
+    [sheet.width, sheet.height, icon.width, icon.height],
+    [468, 252, 32, 32],
+  );
+  assert.equal(icon.rgba[3], 0);
+  for (const [variant, [x, y]] of [
+    [1, 1],
+    [2, 1],
+    [3, 1],
+    [2, 5],
+  ].entries())
+    assert.equal(
+      sheet.rgba[((36 * y + 8) * 468 + 36 * x + 8) * 4],
+      20 + 60 * variant,
+    );
+  assert.match(
+    bytes(card).toString(),
+    /Wall connections.*Window opening.*Wall sheet · 468 × 252/s,
+  );
+  rmSync(join(cwd, "tools"), { recursive: true });
+  const replay = await run({ type, action: "finish", source, out });
+  assert.notEqual(replay.details.path, path);
+  assert.deepEqual(bytes(replay.details.path), bytes(path));
+  assert.equal(post.mock.callCount(), 1);
+  let local;
+  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+    registerTool: (v) => (local = v),
+  });
+  // In the continuous scene, (0,0) has neighbors to the right and below (frame 39).
+  sheet.rgba.writeUInt32BE(0x00ddffff, 4 * ((108 + 8) * 468 + 8));
+  writeFileSync(join(cwd, path), encodePng(sheet));
+  const preview = await local.execute(
+    "wall",
+    { type, action: "preview", source: path },
+    undefined,
+    undefined,
+    ctx,
+  );
+  const view = bytes(preview.details.card)
+    .toString()
+    .match(
+      /<h2>Continuous surface<\/h2><img src="data:image\/png;base64,([^"]+)"/,
+    );
+  assert.ok(view);
+  const surface = decodePng(Buffer.from(view[1], "base64"));
+  assert.equal(
+    surface.rgba.readUInt32BE(4 * (8 * surface.width + 8)),
+    0x00ddffff,
+  );
+  assert.notEqual(preview.details.card, card);
+  assert.equal(preview.details.item, item);
+  for (const r of [first, replay, preview])
+    assert.match(
+      r.content[0].text,
+      /2 × 2 wall cells.*468 × 252.*Art Card.*Wall PNG.*Item PNG/s,
+    );
+});

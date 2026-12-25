@@ -16,8 +16,10 @@ import {
   blockPrompt,
   generateBlock,
   generateGrass,
+  generateWall,
   missingBlockReference,
 } from "./block-art.ts";
+import { loadWall } from "./wall-art.ts";
 import { loadGrass } from "./grass-art.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
@@ -120,16 +122,19 @@ export async function runArtGeneration(
       params.delivery === "furniture" ? furnitureLayout(params) : undefined;
     const terrain = params.delivery === "block";
     if (terrain && !params.reference) throw Error(missingBlockReference);
-    const grass =
-      params.delivery === "grass"
+    const grass = params.delivery === "grass";
+    const wall = params.delivery === "wall";
+    const builtin = wall
+      ? await loadWall(workspace, mod, signal)
+      : grass
         ? await loadGrass(workspace, mod, signal)
         : undefined;
     const food = params.delivery === "food";
     const animated = params.delivery === "animated_item";
     const withoutReference =
-      !food && !grass && params.type === "image" && !params.reference;
-    const source = grass
-      ? grass.source
+      !food && !builtin && params.type === "image" && !params.reference;
+    const source = builtin
+      ? builtin.source
       : food
         ? await foodReference(workspace, mod, signal)
         : withoutReference
@@ -138,7 +143,8 @@ export async function runArtGeneration(
               readArtReference(workspace, mod, params.reference),
               params.size,
             );
-    const sample = grass?.sample ?? (terrain ? blockReference(source) : source);
+    const sample =
+      builtin?.sample ?? (terrain ? blockReference(source) : source);
     let grid = measureGrid(
       sample,
       params.block ?? (withoutReference ? 2 : undefined),
@@ -155,7 +161,7 @@ export async function runArtGeneration(
           grid.height,
           grass
             ? [1536, 768]
-            : food || animated || terrain
+            : food || animated || terrain || wall
               ? [1024, 1024]
               : params.canvas,
         );
@@ -182,6 +188,8 @@ export async function runArtGeneration(
     };
     let prompt = requireArtPrompt(params.prompt);
     if (terrain) prompt = blockPrompt(prompt);
+    if (wall)
+      prompt = `Seamless pixel art texture tile for a Terraria background wall.\n\n${prompt}\n\nSingle repeat unit. Orthographic front view.\nMatch the pixel art style of image 1.`;
     if (grass)
       prompt +=
         " Redesign the green grass in image 1. Keep the brown dirt below. Side view, chunky pixel art on a 32 by 16 logical pixel grid. Match the reference scale and placement. One continuous horizontal, seamlessly repeating strip all the way from left to right. Keep the air above transparent. No trees, sky, isolated objects or text.";
@@ -255,7 +263,7 @@ export async function runArtGeneration(
           region,
           prompt,
           aspectRatio: canvas.join(":"),
-          background: terrain ? "opaque" : "transparent",
+          background: terrain || wall ? "opaque" : "transparent",
           geometry,
           masked: !!mask,
           ...(furniture
@@ -270,8 +278,8 @@ export async function runArtGeneration(
       }),
       finish: async (_recipe, bytes, raw) => {
         let result;
-        if (grass)
-          result = await generateGrass(
+        if (grass || wall)
+          result = await (wall ? generateWall : generateGrass)(
             workspace,
             mod,
             out,

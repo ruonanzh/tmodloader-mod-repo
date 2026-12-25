@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor PNGs and sprite sheets offline, including items, food, terrain blocks, grass and furniture. Animate static item icons or create Art Cards from existing artwork. Block, grass and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible generated sheet.",
+      "Recolor PNGs and sprite sheets offline, including items, food, terrain blocks, grass, walls and furniture. Animate static item icons or create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible generated sheet.",
     promptSnippet:
       "Recolor PNGs, animate item icons or create Art Cards offline.",
     promptGuidelines: [
@@ -46,10 +46,11 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("furniture"),
             Type.Literal("block"),
             Type.Literal("grass"),
+            Type.Literal("wall"),
           ],
           {
             description:
-              "Optional. Defaults to image. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets and grass for grass sheets.",
+              "Optional. Defaults to image. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets.",
           },
         ),
       ),

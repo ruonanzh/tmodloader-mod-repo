@@ -104,6 +104,7 @@ ${rules}
 }
 
 type Terrain = {
+  wall?: boolean;
   icon?: Buffer;
   surface: Buffer;
   shapes: Buffer;
@@ -112,7 +113,7 @@ type Terrain = {
 };
 
 function terrainViews(
-  { icon, surface, shapes, dirt, reference }: Terrain,
+  { icon, surface, shapes, dirt, reference, wall }: Terrain,
   raw: Buffer | undefined,
   page: Buffer,
 ) {
@@ -132,11 +133,11 @@ function terrainViews(
 .art-card .block-sources img{image-rendering:auto}
 @container(max-width:610px){.art-card .block-top{grid-template-columns:1fr}}
 </style>
-<p class="block-info">4 × 4 repeat · 16 × 16 px per tile · Offline preview</p>
-<main class="${icon ? "block-top" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 96, 96, "Inventory icon")}<p>${img(icon, 16, 16, "Inventory icon at native size")}1×</p></section>` : ""}
-${panel("Tile connections", shapes, 416)}</main>
-<main>${panel("Continuous surface", surface, 416)}${panel("Dirt transition", dirt, 416)}</main>
-<main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel("Tile sheet · page 1 of 16", page, 192)}</main>`;
+<p class="block-info">${wall ? "2 × 2 repeat · 16 × 16 px per wall cell" : "4 × 4 repeat · 16 × 16 px per tile"} · Offline preview</p>
+<main class="${icon ? "block-top" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 96, 96, "Inventory icon")}<p>${img(icon, wall ? 32 : 16, wall ? 32 : 16, "Inventory icon at native size")}1×</p></section>` : ""}
+${panel(wall ? "Wall connections" : "Tile connections", shapes, 416)}</main>
+<main>${panel("Continuous surface", surface, 416)}${panel(wall ? "Window opening" : "Dirt transition", dirt, 416)}</main>
+<main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel(wall ? "Wall sheet · 468 × 252" : "Tile sheet · page 1 of 16", page, 192)}</main>`;
 }
 
 export function renderArtCard(

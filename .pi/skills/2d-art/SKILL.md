@@ -24,7 +24,7 @@ For a specification question, give the resource key, pixel dimensions and a matc
 Choose by what the player sees. Check the drawing code if ownership is unclear.
 
 - [Items](../2d-item/SKILL.md) for new or changed items, including items that reuse game art.
-- [Tiles and furniture](../2d-tile/SKILL.md) for terrain blocks, grass and furniture. Generation also creates the inventory icon.
+- [Tiles and furniture](../2d-tile/SKILL.md) for terrain blocks, grass, background walls and furniture. Generation also creates the inventory icon.
 - [Enemies and critters](../2d-npc/SKILL.md) for poses shared across animation states.
 - [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, heads, variants and walk cycles.
 - [Projectiles](../2d-projectile/SKILL.md) for following pets and rotating sprites drawn as projectiles.
@@ -51,6 +51,7 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | `furniture` | Furniture with one or more states and an inventory icon |
 | `block` | Terrain blocks with continuous textures and an inventory icon |
 | `grass` | Grass on dirt with a built-in vanilla reference and an inventory icon |
+| `wall` | Background walls with a built-in gray brick reference and an inventory icon |
 | `video` | Video generation and frame extraction |
 
 For custom layouts, use local scripts with the PNG helpers in [sprite sheets](../2d-sheet/SKILL.md).

@@ -1,6 +1,7 @@
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
+import { loadWall, wallIcon, wallSheet, wallViews } from "./wall-art.ts";
 import { grassSheet, loadGrass } from "./grass-art.ts";
 import { unfakePixels } from "./art-unfake.ts";
 import {
@@ -158,7 +159,14 @@ function card(
   icon?: Buffer,
   reference?: Buffer,
   raw?: Buffer,
+  wall = false,
 ) {
+  if (wall)
+    return renderArtCard(name, raw, encodePng(sheet), 1, undefined, undefined, {
+      ...wallViews(sheet),
+      icon,
+      reference,
+    });
   if (sheet.width === 4 * W && sheet.height === 4 * 396) {
     return renderArtCard(
       name,
@@ -218,10 +226,10 @@ function card(
 }
 
 // Keep the entire repeat unit. Padding or cropping would break the seam.
-function samplingSquare(source: PngImage) {
+function samplingSquare(source: PngImage, grid = 32) {
   const { width, height } = source;
-  if (width === height && width % 32 === 0) return source;
-  const side = Math.max(1, Math.round(Math.sqrt(width * height) / 32)) * 32;
+  if (width === height && width % grid === 0) return source;
+  const side = Math.max(1, Math.round(Math.sqrt(width * height) / grid)) * grid;
   const square = newImage(side, side);
   for (let y = 0; y < side; y++) {
     const sy = Math.floor(((y + 0.5) * height) / side);
@@ -275,6 +283,22 @@ export async function generateGrass(
   return publishTerrain(root, mod, out, sheet, raw, reference, signal);
 }
 
+export async function generateWall(
+  root: string,
+  mod: string,
+  out: string | undefined,
+  source: Buffer,
+  raw: Buffer,
+  palette?: string[],
+  signal?: AbortSignal,
+  reference?: Buffer,
+) {
+  const a = samplingSquare(decodePng(raw), 16);
+  const material = await unfakePixels(a, a.width / 16, palette ?? 24, signal);
+  const sheet = wallSheet(decodePng(source), material);
+  return publishTerrain(root, mod, out, sheet, raw, reference, signal, true);
+}
+
 function publishTerrain(
   root: string,
   mod: string,
@@ -283,20 +307,24 @@ function publishTerrain(
   raw: Buffer,
   reference?: Buffer,
   signal?: AbortSignal,
+  wall = false,
 ) {
-  const item = encodePng(cropPixels(sheet, [162, 54, 16, 16]));
+  const item = wall
+    ? wallIcon(sheet)
+    : encodePng(cropPixels(sheet, [162, 54, 16, 16]));
   const html = card(
     out ? basename(out, extname(out)) : "Block",
     sheet,
     item,
     reference,
     raw,
+    wall,
   );
   signal?.throwIfAborted();
   return {
     ok: true,
     terrain: true,
-    pageHeight: sheet.height / 4,
+    ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     ...publishArtwork(root, mod, out, encodePng(sheet), html, item),
   };
 }
@@ -307,6 +335,7 @@ export async function finishBlock(
   p: {
     source: string;
     grass?: boolean;
+    wall?: boolean;
     reference?: string;
     out?: string;
     palette?: string | string[];
@@ -322,12 +351,12 @@ export async function finishBlock(
     : undefined;
   const out = artOutput(root, mod, { action: "process", out: p.out });
   const palette = getPalette(root, mod, p.palette ?? receipt?.palette);
-  if (p.grass) {
+  if (p.grass || p.wall) {
     const original = saved && readChecked(root, join(job, "original.png"));
     const { source, sample } = original
       ? { source: original, sample: readChecked(root, join(job, "style.png")) }
-      : await loadGrass(root, mod, signal);
-    return generateGrass(
+      : await (p.wall ? loadWall : loadGrass)(root, mod, signal);
+    return (p.wall ? generateWall : generateGrass)(
       root,
       mod,
       out,
@@ -353,17 +382,22 @@ export async function finishBlock(
   );
 }
 
-export function previewBlock(root: string, mod: string, source: string) {
+export function previewBlock(
+  root: string,
+  mod: string,
+  source: string,
+  wall = false,
+) {
   const path = modFile(root, mod, source, ".png"),
     name = basename(path, extname(path));
   const sibling = join(dirname(path), name + ".item.png");
   const icon = readChecked(root, sibling);
   const sheet = decodePng(readRequired(root, path));
-  const html = card(name, sheet, icon);
+  const html = card(name, sheet, icon, undefined, undefined, wall);
   return {
     ok: true,
     terrain: true,
-    pageHeight: sheet.height / 4,
+    ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,
     card: publishArtOutput(

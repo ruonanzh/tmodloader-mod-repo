@@ -22,13 +22,27 @@ import {
 import { decodePng } from "./art-png.ts";
 import { project, requirePlain as pathStat } from "./mod-artifacts.ts";
 import { relative, isAbsolute, basename, resolve } from "node:path";
-import { assetCacheDir, isExtractedPng } from "./asset-worker.ts";
+import { assetCacheDir, isExtractedPng, runAssetWorker } from "./asset-worker.ts";
 function relativeWithin(root: string, path: string) {
   const rel = relative(root, path);
   return rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)
     ? undefined
     : rel;
 }
+export async function vanillaTexture(
+  root: string,
+  mod: string,
+  key: string,
+  signal?: AbortSignal,
+) {
+  const { item } = await runAssetWorker<{ item?: { png?: string } }>(
+    { cwd: root, params: { action: "extract", source: "vanilla", key } },
+    signal,
+  );
+  if (!item?.png) throw Error("INPUT_NOT_FOUND");
+  return readArtReference(root, mod, item.png);
+}
+
 export function readArtReference(
   workspace: string,
   mod: string,

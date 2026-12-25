@@ -52,7 +52,7 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.equal(Object.hasOwn(referenceParams, "identity"), false);
     assert.deepEqual(
       referenceParams.type.anyOf.map((v) => v.const),
-      ["image", "item", "animated_item", "food", "furniture", "block", "grass", "video"],
+      ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "video"],
     );
     assert.deepEqual(
       referenceParams.action.anyOf.map((v) => v.const),
@@ -71,7 +71,7 @@ test("the trusted workspace exposes direct art tools without loading project art
       assert.ok(props.tileSize && props.states);
     }
     assert.ok(!Object.hasOwn(local.properties, "preview"));
-    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass"]);
+    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall"]);
     const registered = definitions.map((tool) => tool.name);
     assert.equal(registered.includes("subagent"), false);
     assert.deepEqual(

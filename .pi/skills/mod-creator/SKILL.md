@@ -77,7 +77,7 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Enemies, spawns and loot | [NPCs](../npc/SKILL.md) |
 | Boss encounters and phases | [Bosses](../boss/SKILL.md) |
 | Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
-| Blocks, furniture and placement | [Tiles](../tile/SKILL.md) |
+| Blocks, background walls, furniture and placement | [Tiles](../tile/SKILL.md) |
 | Changes to world generation rules in a mod | [World generation](../world-generation/SKILL.md) |
 | World events, shared progress and persistent mod state | [World state](../world/SKILL.md) |
 | Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |

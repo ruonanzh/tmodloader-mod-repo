@@ -1,6 +1,6 @@
 ---
 name: tile
-description: Create or modify Terraria blocks, furniture and crafting stations with tModLoader. Covers placeable items, tile styles, placement rules, drops, interaction and wiring.
+description: Create or modify Terraria blocks, background walls, furniture and crafting stations with tModLoader. Covers placeable items, tile styles, placement rules, drops, interaction and wiring.
 ---
 
 # Tiles and furniture
@@ -160,6 +160,40 @@ public sealed class CherryGrass : ModTile
 The grass settings control tile connections.
 For natural spreading, implement `RandomUpdate()`.
 See `WorldGen.SpreadGrass()` for the vanilla behavior.
+
+## Background walls
+
+Example: a [generated crystal wall](../2d-tile/SKILL.md#background-walls) and its placing item.
+Save the Wall PNG as `Walls/CrystalWall.png` and the Item PNG as `Walls/CrystalWallItem.png`.
+
+```csharp
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ModLoader;
+
+namespace MyMod.Walls;
+
+public sealed class CrystalWall : ModWall
+{
+    public override void SetStaticDefaults()
+    {
+        Main.wallHouse[Type] = true;
+        Main.wallLargeFrames[Type] = 2;
+        AddMapEntry(new Color(45, 80, 130));
+    }
+}
+
+public sealed class CrystalWallItem : ModItem
+{
+    public override void SetDefaults()
+    {
+        Item.DefaultToPlaceableWall(ModContent.WallType<CrystalWall>());
+    }
+}
+```
+
+Use `Main.wallLargeFrames[Type] = 2` for the generated 2 × 2 repeat.
+Set `Main.wallHouse[Type]` to true if the wall should count for housing.
 
 ## Modify an existing tile
 

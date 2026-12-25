@@ -1,5 +1,4 @@
-import { readArtReference } from "./art-tool-files.ts";
-import { runAssetWorker } from "./asset-worker.ts";
+import { vanillaTexture } from "./art-tool-files.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { newImage, cropPixels } from "./static-art.ts";
 import { paste } from "./static-pose-tool.ts";
@@ -11,12 +10,7 @@ export async function loadGrass(
   signal?: AbortSignal,
 ) {
   async function texture(key: string) {
-    const { item } = await runAssetWorker<{ item?: { png?: string } }>(
-      { cwd: root, params: { action: "extract", source: "vanilla", key } },
-      signal,
-    );
-    if (!item?.png) throw Error("INPUT_NOT_FOUND");
-    return decodePng(readArtReference(root, mod, item.png));
+    return decodePng(await vanillaTexture(root, mod, key, signal));
   }
   // Only the first page of Tiles_2 holds the colored grass frames.
   const base = cropPixels(await texture("Images/Tiles_2"), [0, 0, 288, 396]);

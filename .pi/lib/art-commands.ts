@@ -47,7 +47,8 @@ export async function processArtwork(
       | "food"
       | "furniture"
       | "block"
-      | "grass";
+      | "grass"
+      | "wall";
     tileSize?: number[];
     states?: string[];
     crop?: number[];
@@ -99,8 +100,8 @@ export async function processArtwork(
     );
   }
   if (action === "preview") {
-    if (type === "block" || type === "grass")
-      return previewBlock(root, mod, source);
+    if (type === "block" || type === "grass" || type === "wall")
+      return previewBlock(root, mod, source, type === "wall");
     if (type === "furniture") return previewFurniture(root, mod, input);
     if (type === "image") throw Error("INVALID_PREVIEW");
     if (
@@ -276,6 +277,7 @@ export async function generateArtwork(
       type !== "furniture" &&
       type !== "block" &&
       type !== "grass" &&
+      type !== "wall" &&
       type !== "food") ||
     taskId ||
     frames
@@ -283,8 +285,13 @@ export async function generateArtwork(
     throw Error("INVALID_ACTION");
   const food = type === "food";
   const grass = type === "grass";
-  const terrain = grass || type === "block";
+  const wall = type === "wall";
+  const terrain = grass || wall || type === "block";
   const notes: string[] = [];
+  if (wall && reference !== undefined)
+    notes.push(
+      "NOTE: Walls use the built-in style reference. The supplied reference was ignored.",
+    );
   if (grass && reference !== undefined)
     notes.push(
       "NOTE: Grass uses the built-in style reference. The supplied reference was ignored.",
@@ -316,7 +323,7 @@ export async function generateArtwork(
         ...common,
         action,
         type: "image",
-        reference: food || grass ? "" : (reference ?? ""),
+        reference: food || grass || wall ? "" : (reference ?? ""),
         prompt,
         playerRef,
       },
@@ -346,7 +353,7 @@ export async function generateArtwork(
       result = await finishBlock(
         root,
         mod,
-        { source, reference, out, palette, grass },
+        { source, reference, out, palette, grass, wall },
         signal,
       );
       if (notes.length) result.notes = notes;
@@ -441,7 +448,12 @@ export async function artReply(
   const lines = [status];
   if (png) {
     if (details.furniture || details.terrain) {
-      if (details.terrain) {
+      if (details.wall) {
+        lines.push(
+          "Texture repeat: 2 × 2 wall cells",
+          "Wall sheet: 468 × 252 pixels",
+        );
+      } else if (details.terrain) {
         lines.push(
           "Tile size: 16 × 16 pixels",
           "Texture repeat: 4 × 4 tiles",
@@ -462,7 +474,9 @@ export async function artReply(
         "",
         "[Art Card](" + markdownPath(String(details.card)) + ")",
         "",
-        "[Tile PNG](" + markdownPath(output) + ")",
+        (details.wall ? "[Wall PNG](" : "[Tile PNG](") +
+          markdownPath(output) +
+          ")",
       );
       if (typeof details.item === "string")
         lines.push("", "[Item PNG](" + markdownPath(details.item) + ")");
