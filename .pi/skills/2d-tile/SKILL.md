@@ -189,6 +189,40 @@ Example: cherry blossom grass on dirt.
 
 See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 
+## Plants and trees
+
+Use existing sprites or recolor them with `process_2d_asset`.
+For a replacement, keep the original frame layout. For a new plant, extract just the style you need.
+
+Example: preview a flower sheet, mushrooms and flowering vines with `find_game_asset`.
+
+```json
+{"action":"preview","source":"vanilla","keys":["Images/Tiles_3","Images/Tiles_71","Images/Tiles_382"]}
+```
+
+Example: recolor a single flower from the extracted `Tiles_3` sheet.
+
+```json
+{"action":"recolor","type":"image","source":"<Tiles_3_png>","crop":[378,0,16,20],"mode":"hue","targetColor":"#AC68F5","out":"your_mods/grove/.preview/bloom_v1.png"}
+```
+
+Example: extract the three forest tree textures.
+
+```json
+{"action":"batch","source":"vanilla","keys":["Images/Tiles_5","Images/Tree_Branches_0","Images/Tree_Tops_0"]}
+```
+
+Use the first 176 × 264 page of `Tiles_5` for the forest trunk.
+Keep all three canopy frames and both columns of branches.
+
+Example: recolor the canopy. For leaves only, add a mask.
+
+```json
+{"action":"recolor","type":"image","source":"<Tree_Tops_0_png>","mode":"hue","targetColor":"#AC68F5","out":"your_mods/grove/.preview/tops_v1.png"}
+```
+
+See [plants](../plant/SKILL.md) and [trees](../tree/SKILL.md) for game behavior.
+
 ## Background walls
 
 Use `wall` for a background wall. For AI generation, describe one repeat unit.

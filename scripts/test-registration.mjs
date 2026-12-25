@@ -71,6 +71,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "mount",
     "multiplayer",
     "npc",
+    "plant",
     "player",
     "player-preset",
     "prefix",
@@ -80,6 +81,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "summon",
     "tile",
     "town-npc",
+    "tree",
     "ui",
     "visual-effects",
     "world",
@@ -260,7 +262,7 @@ test("gameplay guides link to dedicated, discoverable effect tests", () => {
   const creator = skill("mod-creator");
   const scripts = new Set();
   for (const name of [
-    "boss", "npc", "player", "projectile", "tile", "town-npc", "ui",
+    "boss", "npc", "plant", "player", "projectile", "tile", "town-npc", "tree", "ui",
     "world", "world-generation", "buff", "item", "localization", "recipe",
     "summon", "mount", "biome", "prefix", "fishing", "visual-effects", "config",
   ]) {

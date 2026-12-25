@@ -67,6 +67,7 @@ For a change that runs during regular play or when loading an existing world, fo
 ## Choose the pass
 
 Identify the feature's required terrain, biome, structures and tile data.
+For a new forest, place the soil before the [plants](../plant/SKILL.md) and [trees](../tree/SKILL.md). Check [biome activation](../biome/SKILL.md) separately.
 Use `inspect_game_code` to locate the relevant pass in `WorldGen` and check which passes read or change the same area later.
 Find anchors by their verified names because another mod or a special seed can change the pass list.
 If the anchor is missing or disabled, skip the dependent change with a specific log message unless the feature has a verified alternative.

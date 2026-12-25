@@ -159,6 +159,7 @@ public sealed class CherryGrass : ModTile
 
 The grass settings control tile connections.
 For natural spreading, implement `RandomUpdate()`.
+For vegetation on this grass, see [plants](../plant/SKILL.md) and [trees](../tree/SKILL.md).
 See `WorldGen.SpreadGrass()` for the vanilla behavior.
 
 ## Background walls

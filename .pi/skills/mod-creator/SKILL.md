@@ -78,6 +78,8 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Boss encounters and phases | [Bosses](../boss/SKILL.md) |
 | Residents, dialogue and shops | [Town NPCs](../town-npc/SKILL.md) |
 | Blocks, background walls, furniture and placement | [Tiles](../tile/SKILL.md) |
+| Flowers, mushrooms, crops and vines | [Plants](../plant/SKILL.md) |
+| Trees and saplings | [Trees](../tree/SKILL.md) |
 | Changes to world generation rules in a mod | [World generation](../world-generation/SKILL.md) |
 | World events, shared progress and persistent mod state | [World state](../world/SKILL.md) |
 | Interface, overlays and key bindings | [UI and keybinds](../ui/SKILL.md) |
