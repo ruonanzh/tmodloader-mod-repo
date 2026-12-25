@@ -71,19 +71,98 @@ public sealed class CrystalTree : ModTree
 The default sapling is `TileID.Saplings`, style 0. For a custom sapling, check `SaplingGrowthType` and `TileID.Sets.TreeSapling`.
 Use `WorldGen.GrowTree` to attempt ordinary tree growth. Check the soil, nearby space, walls and liquid if it fails.
 
-The default canopy frame is 80 × 80 pixels. Branch frames are 40 × 40.
-For a different canopy size, use `SetTreeFoliageSettings`.
-Example: for a vanilla cherry tree canopy, set these values inside `SetTreeFoliageSettings`.
+## Canopy and branch frames
+
+Use the visible frame dimensions.
+Terraria adds the 2-pixel gap between canopy frames.
+
+| Vanilla texture | PNG size | Frame size |
+|---|---|---|
+| Tree_Tops_0 | 246 × 82 | 80 × 80 |
+| Tree_Tops_29 | 360 × 98 | 118 × 96 |
+| Tree_Tops_24 | 354 × 98 | 116 × 96 |
+| Tree_Branches_0 | 84 × 126 | 40 × 40 |
+
+For a recolored forest canopy, keep the default 80 × 80 frame.
+No override is necessary.
+
+Example: use the frame dimensions of a cherry tree canopy.
 
 ```csharp
-topTextureFrameWidth = 118;
-topTextureFrameHeight = 96;
+public override void SetTreeFoliageSettings(
+    int i, int j, Terraria.Tile tile,
+    int xoffset, ref int treeFrame, int floorY,
+    ref int topTextureFrameWidth,
+    ref int topTextureFrameHeight)
+{
+    topTextureFrameWidth = 118;
+    topTextureFrameHeight = 96;
+}
 ```
 
-Use `Shake` for shake rewards and `DropWood` for the wood item.
+Check all canopy variants and both branch directions.
+
+## Wood and extra drops
+
+Use `DropWood()` for the wood item.
+Use `Shake()` for rewards from shaking a tree.
+
+Example: drop a custom wood item.
+
+```csharp
+public override int DropWood() =>
+    ModContent.ItemType<CrystalWood>();
+```
+
+Tree drop hooks run for individual tiles.
+For a reward that drops once when the tree base is removed,
+use `WorldGen.GetTreeBottom` to identify the main trunk.
+
+Example: drop one or two amethysts from a crystal tree.
+
+```csharp
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using MyMod.Tiles;
+
+namespace MyMod.Trees;
+
+public sealed class CrystalTreeDrops : GlobalTile
+{
+    public override void Drop(int i, int j, int type)
+    {
+        if (type != TileID.Trees ||
+            Main.netMode == NetmodeID.MultiplayerClient)
+            return;
+
+        WorldGen.GetTreeBottom(i, j, out int x, out int y);
+
+        if (i != x || j != y - 1)
+            return;
+
+        Tile soil = Main.tile[x, y];
+
+        if (!soil.HasTile ||
+            soil.TileType != ModContent.TileType<CrystalGrass>())
+            return;
+
+        Item.NewItem(
+            new EntitySource_TileBreak(i, j),
+            i * 16, j * 16, 16, 16,
+            ItemID.Amethyst,
+            Main.rand.Next(1, 3));
+    }
+}
+```
+
+Use the same main trunk position when counting trees.
 
 ## Test the change
 
 Adapt the [tree test](../../../reference/effect-tests/tree.cs) to the request.
 Check the registered soil and wood. In a test world, grow several trees and try a blocked site.
-Check roots, both branches and the canopy in the client. Chop a tree and check the actual drops.
+Check roots, both branches and all canopy frames in the client.
+Chop trees with different root layouts.
+Count the total drops from each tree.

@@ -87,15 +87,56 @@ For a seed or a harvested item, see [items](../item/SKILL.md).
 
 ## Vines and wind
 
-Grow a hanging vine down into an empty cell. Check its anchor and length.
+Grow a hanging vine down into an empty cell.
+Check its anchor and length.
 Inspect `WorldGen.GrowMoreVines` and `WorldGen.TileFrame` for density and conversion rules.
-Check that the vine keeps its type on the intended support.
-
 Use the game's wind effects with static sprites.
 
 - Single plants use `SwaysInWindBasic`.
-- For a multi-tile plant, use `MultiTileSway` and register `MultiTileGrass` at the top left in `PreDraw`.
-- For hanging vines, use `VineThreads` and call `CrawlToTopOfVineAndAddSpecialPoint(j, i)` in `PreDraw`.
+- Multi-tile plants use `MultiTileSway` and `MultiTileGrass`.
+
+### Hanging vines
+
+`IsVine` controls vine behavior.
+`VineThreads` enables wind movement.
+Use `Main.tileRope` if the player can climb the vine.
+
+Example: a hanging vine that moves in the wind.
+
+```csharp
+using Microsoft.Xna.Framework.Graphics;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+namespace MyMod.Tiles;
+
+public sealed class CrystalVine : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileFrameImportant[Type] = true;
+        Main.tileCut[Type] = true;
+
+        TileID.Sets.IsVine[Type] = true;
+        TileID.Sets.VineThreads[Type] = true;
+    }
+
+    public override bool PreDraw(
+        int i, int j, SpriteBatch spriteBatch)
+    {
+        Main.instance.TilesRenderer
+            .CrawlToTopOfVineAndAddSpecialPoint(j, i);
+
+        return false;
+    }
+}
+```
+
+The drawing method takes the vertical coordinate first.
+
+Check that the vine keeps its type on the intended support.
+Test wind movement outdoors.
 
 ## Test the change
 
@@ -103,4 +144,4 @@ Adapt the [plant test](../../../reference/effect-tests/plant.cs) to check regist
 For growth and harvest, adapt the [world placement test](../../../reference/effect-tests/tile/placement.cs).
 Check the plant on valid and invalid soil. Remove the support and check the drop.
 For crops, test harvest before and after maturity. For vines, cut a middle section.
-Check wind in the client. For shared growth, follow [multiplayer](../multiplayer/SKILL.md).
+Compare the plant and vine positions with wind from opposite directions in the game client. For shared growth, follow [multiplayer](../multiplayer/SKILL.md).
