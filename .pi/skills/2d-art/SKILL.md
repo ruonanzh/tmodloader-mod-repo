@@ -57,13 +57,17 @@ Use the same selected PNG for scene previews and packaging.
 
 ## Agree on the design
 
-For a mod change, follow the proposal and confirmation rules in mod-creator.
-Keep drafts in the bound project's `.preview/` directory. Use only extracted originals and offline tools for proposal images.
-If the change requires a proposal, show the proposal to the player. Wait for the player's confirmation before implementation or paid generation.
+Follow the proposal and confirmation rules in mod-creator.
 
-Reuse the player's approved artwork and palette. If the intended image is unclear, ask which image to use.
-Record the silhouette, identifying colors, facing and any reference images in `.preview/`.
-Show one representative pose and get the player's approval before making variations.
+Use existing game textures or player-supplied images as references.
+Do not draw or generate reference images.
+If no suitable reference is available, use the prompt alone
+when the tool supports it.
+
+After confirmation, create the artwork in the bound project's
+`.preview/` directory.
+
+Reuse the player's approved artwork and palette.
 
 Wait for separate confirmation of each paid request. On refusal or cancellation, stop.
 Keep any job ID and verify the outcome before another submission. Never save credentials.

@@ -53,7 +53,9 @@ When the player supplies a texture, include it as an inline preview:
 <img src="data:image/png;base64,..." alt="Proposed texture">
 ```
 
-If there is no artwork, show the design values in text. Collect replacement images through chat.
+Describe proposed artwork in text.
+Show existing images when they help explain the design.
+Do not create artwork or animations for the proposal.
 
 Wait for the player to confirm the proposed design before implementation.
 

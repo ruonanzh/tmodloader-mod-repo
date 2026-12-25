@@ -53,7 +53,12 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
    If a bug prevents the confirmed design from working, proceed directly to implementation in the bound project. Validate the fix. Test the fix. Skip the maintainer directory `scripts/` during mod sessions.
-5. Show the proposal. End the turn. Before confirmation, the proposal page is the only authored deliverable. For art proposals only, make disposable proposal images locally under the bound project's `.preview/`. Use extracted originals and offline tools for those images.
+5. Show the proposal. End the turn.
+   Before confirmation, create only the proposal page.
+
+   Describe the planned appearance in text.
+   You can inspect and show existing artwork.
+   Wait for the player's confirmation before creating or modifying artwork.
 
    Until confirmation, prohibit paid generation, implementation, writes to `src/`, and installation. If the player changes the request, update the same page. Wait for confirmation of the revised design. Ask about the design alone. Never include installation in that question. Never write another project.
 
