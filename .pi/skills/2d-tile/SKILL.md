@@ -92,7 +92,9 @@ See [static images](../2d-static/SKILL.md) for other recolor examples.
 
 Use AI generation only when the player explicitly requests it.
 
-Find a vanilla block with a similar material structure in [tiles.tsv](../../../docs/game-data/tiles.tsv).
+For grass, use the built-in vanilla grass reference.
+
+For other terrain blocks, find a vanilla block with a similar material structure in [tiles.tsv](../../../docs/game-data/tiles.tsv).
 Use its TileID to extract the complete tile sheet with `find_game_asset`.
 
 Example: Stone Block has TileID 1.
@@ -106,7 +108,6 @@ Example: Stone Block has TileID 1.
 ```
 
 Use the returned `item.png` path as the reference for a 288 × 270 tile sheet.
-For grass, use the built-in vanilla grass reference.
 For other special layouts, check the original drawing code.
 
 Example: extract several ore tile sheets together.
@@ -168,7 +169,10 @@ Example: white marble bricks with Gray Brick as the reference.
 }
 ```
 
-### Grass
+### Grass and terrain surfaces
+
+Use `grass` for terrain surfaces that follow Terraria's grass framing rules,
+such as cherry blossoms, volcanic crust or crystal-covered dirt.
 
 Example: cherry blossom grass on dirt.
 
@@ -357,9 +361,9 @@ Example: create a new card after editing the tile sheet.
 
 ## Use the artwork in game
 
-Use the Item PNG for the placing item and the Tile PNG for the block or furniture.
+Use the Item PNG for the placing item and the Tile PNG for the block, grass or furniture.
 
-For generated blocks, follow [continuous terrain textures](../tile/SKILL.md#continuous-terrain-textures).
+For generated blocks and grass, follow [continuous terrain textures](../tile/SKILL.md#continuous-terrain-textures).
 
 For furniture, match TileObjectData to the returned footprint and frame layout.
 Select the appropriate state in the tile drawing code.
@@ -373,7 +377,7 @@ For replacements, check the neighboring styles.
 
 Check the inventory icon and placed artwork against the player's request.
 
-For blocks, check edges, corners, repeated textures and dirt transitions.
+For blocks and grass, check edges, corners, repeated textures and dirt transitions.
 For furniture, check each state.
 
 Share the returned PNG links with the player.

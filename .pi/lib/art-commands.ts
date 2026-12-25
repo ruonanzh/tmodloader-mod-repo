@@ -393,7 +393,7 @@ function recovery(code: string, d: Result) {
     return "Stop. Do not retry without a new player request.";
   if (d.ok) return "Review the reported issues before using the output.";
   if (d.raw)
-    return "Use action=finish with the saved raw PNG and matching reference. Do not regenerate.";
+    return "Use action=finish with the saved raw PNG. Supply the original reference when required. Do not regenerate.";
   if (/ARK|VIDEO|OUTPUT_BUSY|OUTPUT_EXISTS|GENERATION/.test(code))
     return "Check provider setup and the saved request or task status. Do not resubmit.";
   return "Check the bound project, file paths and action parameters.";

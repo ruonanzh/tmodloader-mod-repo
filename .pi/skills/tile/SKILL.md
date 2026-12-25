@@ -127,7 +127,7 @@ with neighboring materials.
 
 For grass on dirt, use the grass settings below. Each page is 288 × 396 pixels.
 
-Example: [cherry blossom grass](../2d-tile/SKILL.md#grass).
+Example: [cherry blossom grass](../2d-tile/SKILL.md#grass-and-terrain-surfaces).
 
 ```csharp
 using Terraria;
@@ -156,6 +156,10 @@ public sealed class CherryGrass : ModTile
     }
 }
 ```
+
+The grass settings control tile connections.
+For natural spreading, implement `RandomUpdate()`.
+See `WorldGen.SpreadGrass()` for the vanilla behavior.
 
 ## Modify an existing tile
 

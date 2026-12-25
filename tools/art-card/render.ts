@@ -134,7 +134,7 @@ function terrainViews(
 </style>
 <p class="block-info">4 × 4 repeat · 16 × 16 px per tile · Offline preview</p>
 <main class="${icon ? "block-top" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 96, 96, "Inventory icon")}<p>${img(icon, 16, 16, "Inventory icon at native size")}1×</p></section>` : ""}
-${panel("Single block / Row / Corner / Cluster", shapes, 416)}</main>
+${panel("Tile connections", shapes, 416)}</main>
 <main>${panel("Continuous surface", surface, 416)}${panel("Dirt transition", dirt, 416)}</main>
 <main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel("Tile sheet · page 1 of 16", page, 192)}</main>`;
 }
