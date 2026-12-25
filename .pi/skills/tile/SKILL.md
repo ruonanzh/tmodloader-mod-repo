@@ -123,6 +123,40 @@ Keep the normal terrain framing for this layout.
 Check isolated blocks, connected surfaces, corners and transitions
 with neighboring materials.
 
+### Grass on dirt
+
+For grass on dirt, use the grass settings below. Each page is 288 × 396 pixels.
+
+Example: [cherry blossom grass](../2d-tile/SKILL.md#grass).
+
+```csharp
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+namespace MyMod.Tiles;
+
+public sealed class CherryGrass : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileSolid[Type] = true;
+        Main.tileBlockLight[Type] = true;
+        TileID.Sets.Grass[Type] = true;
+        Main.tileMerge[TileID.Dirt][Type] = true;
+    }
+
+    public override void AnimateIndividualTile(
+        int type, int i, int j,
+        ref int frameXOffset,
+        ref int frameYOffset)
+    {
+        frameXOffset = (i % 4) * 288;
+        frameYOffset = (j % 4) * 396;
+    }
+}
+```
+
 ## Modify an existing tile
 
 Filter each `GlobalTile` hook by tile type before applying the change.

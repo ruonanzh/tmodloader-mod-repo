@@ -15,8 +15,10 @@ import {
   blockReference,
   blockPrompt,
   generateBlock,
+  generateGrass,
   missingBlockReference,
 } from "./block-art.ts";
+import { loadGrass } from "./grass-art.ts";
 import { foodReference } from "./food-art.ts";
 import { decodePng } from "./art-png.ts";
 import {
@@ -118,19 +120,25 @@ export async function runArtGeneration(
       params.delivery === "furniture" ? furnitureLayout(params) : undefined;
     const terrain = params.delivery === "block";
     if (terrain && !params.reference) throw Error(missingBlockReference);
+    const grass =
+      params.delivery === "grass"
+        ? await loadGrass(workspace, mod, signal)
+        : undefined;
     const food = params.delivery === "food";
     const animated = params.delivery === "animated_item";
     const withoutReference =
-      !food && params.type === "image" && !params.reference;
-    const source = food
-      ? await foodReference(workspace, mod, signal)
-      : withoutReference
-        ? staticTarget(params.size)
-        : fitReference(
-            readArtReference(workspace, mod, params.reference),
-            params.size,
-          );
-    const sample = terrain ? blockReference(source) : source;
+      !food && !grass && params.type === "image" && !params.reference;
+    const source = grass
+      ? grass.source
+      : food
+        ? await foodReference(workspace, mod, signal)
+        : withoutReference
+          ? staticTarget(params.size)
+          : fitReference(
+              readArtReference(workspace, mod, params.reference),
+              params.size,
+            );
+    const sample = grass?.sample ?? (terrain ? blockReference(source) : source);
     let grid = measureGrid(
       sample,
       params.block ?? (withoutReference ? 2 : undefined),
@@ -145,7 +153,11 @@ export async function runArtGeneration(
       : artCanvas(
           grid.width,
           grid.height,
-          food || animated || terrain ? [1024, 1024] : params.canvas,
+          grass
+            ? [1536, 768]
+            : food || animated || terrain
+              ? [1024, 1024]
+              : params.canvas,
         );
     const styleSource =
       furniture && (grid.width > canvas[0] || grid.height > canvas[1])
@@ -170,6 +182,9 @@ export async function runArtGeneration(
     };
     let prompt = requireArtPrompt(params.prompt);
     if (terrain) prompt = blockPrompt(prompt);
+    if (grass)
+      prompt +=
+        " Redesign the green grass in image 1. Keep the brown dirt below. Side view, chunky pixel art on a 32 by 16 logical pixel grid. Match the reference scale and placement. One continuous horizontal, seamlessly repeating strip all the way from left to right. Keep the air above transparent. No trees, sky, isolated objects or text.";
     if (furniture) prompt += furniturePrompt(furniture, !!style);
     if (animated)
       prompt +=
@@ -255,7 +270,18 @@ export async function runArtGeneration(
       }),
       finish: async (_recipe, bytes, raw) => {
         let result;
-        if (terrain)
+        if (grass)
+          result = await generateGrass(
+            workspace,
+            mod,
+            out,
+            source,
+            bytes,
+            palette,
+            signal,
+            style?.png,
+          );
+        else if (terrain)
           result = await generateBlock(
             workspace,
             mod,

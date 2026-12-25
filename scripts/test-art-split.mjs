@@ -1310,6 +1310,7 @@ test("terrain block preserves the template and selects all 16 patches, including
 
 for (const [type, w, h] of [
   ["block", 288, 270],
+  ["grass", 288, 396],
   ["furniture", 36, 40],
 ]) {
   test(

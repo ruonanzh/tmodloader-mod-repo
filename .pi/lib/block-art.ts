@@ -1,6 +1,7 @@
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
+import { grassSheet, loadGrass } from "./grass-art.ts";
 import { unfakePixels } from "./art-unfake.ts";
 import {
   artOutput,
@@ -96,12 +97,19 @@ function assemble(base: PngImage, material: PngImage) {
 // Each scene reads the final PNG, including any edits made before preview.
 function scene(sheet: PngImage, rows: number[][], soil = false) {
   const canvas = newImage(rows[0].length * 16, rows.length * 16);
-  if (soil) canvas.rgba.fill(Buffer.from([151, 107, 75, 255]));
+  const dirt = Buffer.from([151, 107, 75, 255]);
+  if (soil) canvas.rgba.fill(dirt);
   rows.forEach((row, y) =>
     row.forEach((frame, x) => {
+      if (frame === -2) {
+        for (let i = 0; i < 16; i++) {
+          const start = ((y * 16 + i) * canvas.width + x * 16) * 4;
+          canvas.rgba.fill(dirt, start, start + 64);
+        }
+      }
       if (frame < 0) return;
       const u = (x % 4) * W + (frame % 16) * 18,
-        v = (y % 4) * H + Math.floor(frame / 16) * 18;
+        v = (y % 4) * (sheet.height / 4) + Math.floor(frame / 16) * 18;
       paste(
         canvas,
         [x * 16, y * 16, 16, 16],
@@ -112,6 +120,38 @@ function scene(sheet: PngImage, rows: number[][], soil = false) {
   return encodePng(canvas);
 }
 
+// Grass frames from tML. -1 is air and -2 is exposed dirt.
+export function grassViews(sheet: PngImage) {
+  return {
+    surface: scene(sheet, [
+      [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+      [48, 3, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 51],
+      [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2],
+      [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2],
+      [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2],
+      [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2],
+    ]),
+    dirt: scene(sheet, [
+      [-1, -1, -1, -1, 48, 3, 2, 51, -1, -1, -1, -1, -1],
+      [-1, -1, -1, 52, 131, -2, -2, -2, 51, -1, -1, -1, -1],
+      [-1, -1, 52, 99, -2, -2, -2, -2, 162, 51, -1, -1, -1],
+      [48, 3, 99, -2, -2, -2, -2, -2, -2, 98, 3, 1, 49],
+      [0, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 4],
+      [32, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 36],
+      [64, 35, 33, 33, 35, 33, 33, 35, 33, 33, 35, 33, 65],
+    ]),
+    shapes: scene(sheet, [
+      [48, 53, -1, -1, -1, 245, 70, 250, -1, -1, -1, 48, 49],
+      [-2, 130, 51, -1, 246, 265, -1, 262, 249, -1, 50, 131, -2],
+      [-2, -2, 130, 3, 341, -1, -1, -1, 321, 3, 163, -2, -2],
+      [-2, -2, -2, -2, 36, -1, -1, -1, 0, -2, -2, -2, -2],
+      [-2, -2, -2, 182, 130, 2, 1, 2, 131, 182, -2, -2, -2],
+      [-2, 19, 183, -2, -2, -2, -2, -2, -2, -2, 184, 18, -2],
+      [64, 197, -2, -2, -2, -2, -2, -2, -2, -2, -2, 192, 65],
+    ]),
+  };
+}
+
 function card(
   name: string,
   sheet: PngImage,
@@ -119,6 +159,17 @@ function card(
   reference?: Buffer,
   raw?: Buffer,
 ) {
+  if (sheet.width === 4 * W && sheet.height === 4 * 396) {
+    return renderArtCard(
+      name,
+      raw,
+      encodePng(cropPixels(sheet, [0, 0, W, 396])),
+      1,
+      undefined,
+      undefined,
+      { ...grassViews(sheet), icon, reference },
+    );
+  }
   if (sheet.width !== 4 * W || sheet.height !== 4 * H)
     throw Error(
       `INVALID_LAYOUT: Expected a ${4 * W} x ${4 * H} generated terrain tile sheet. Received ${sheet.width} x ${sheet.height}.`,
@@ -194,28 +245,68 @@ export async function generateBlock(
   const base = template(source);
   const a = samplingSquare(decodePng(raw));
   const material = await unfakePixels(a, a.width / 32, palette ?? 24, signal);
-  const sheet = assemble(base, material);
+  return publishTerrain(
+    root,
+    mod,
+    out,
+    assemble(base, material),
+    raw,
+    blockReference(source),
+    signal,
+  );
+}
+
+export async function generateGrass(
+  root: string,
+  mod: string,
+  out: string | undefined,
+  source: Buffer,
+  raw: Buffer,
+  palette?: string[],
+  signal?: AbortSignal,
+  reference?: Buffer,
+) {
+  const sheet = await grassSheet(
+    decodePng(source),
+    decodePng(raw),
+    palette,
+    signal,
+  );
+  return publishTerrain(root, mod, out, sheet, raw, reference, signal);
+}
+
+function publishTerrain(
+  root: string,
+  mod: string,
+  out: string | undefined,
+  sheet: PngImage,
+  raw: Buffer,
+  reference?: Buffer,
+  signal?: AbortSignal,
+) {
   const item = encodePng(cropPixels(sheet, [162, 54, 16, 16]));
   const html = card(
     out ? basename(out, extname(out)) : "Block",
     sheet,
     item,
-    blockReference(source),
+    reference,
     raw,
   );
   signal?.throwIfAborted();
   return {
     ok: true,
     terrain: true,
+    pageHeight: sheet.height / 4,
     ...publishArtwork(root, mod, out, encodePng(sheet), html, item),
   };
 }
 
-export function finishBlock(
+export async function finishBlock(
   root: string,
   mod: string,
   p: {
     source: string;
+    grass?: boolean;
     reference?: string;
     out?: string;
     palette?: string | string[];
@@ -229,18 +320,35 @@ export function finishBlock(
   const receipt = saved
     ? (readGenerationReceipt(root, job) as { palette?: string[] } | undefined)
     : undefined;
+  const out = artOutput(root, mod, { action: "process", out: p.out });
+  const palette = getPalette(root, mod, p.palette ?? receipt?.palette);
+  if (p.grass) {
+    const original = saved && readChecked(root, join(job, "original.png"));
+    const { source, sample } = original
+      ? { source: original, sample: readChecked(root, join(job, "style.png")) }
+      : await loadGrass(root, mod, signal);
+    return generateGrass(
+      root,
+      mod,
+      out,
+      source,
+      readRequired(root, path),
+      palette,
+      signal,
+      sample,
+    );
+  }
   const ref = p.reference
     ? readArtReference(root, mod, p.reference)
     : saved && readChecked(root, join(job, "original.png"));
   if (!ref) throw Error(missingBlockReference);
-  const out = artOutput(root, mod, { action: "process", out: p.out });
   return generateBlock(
     root,
     mod,
     out,
     ref,
     readRequired(root, path),
-    getPalette(root, mod, p.palette ?? receipt?.palette),
+    palette,
     signal,
   );
 }
@@ -250,10 +358,12 @@ export function previewBlock(root: string, mod: string, source: string) {
     name = basename(path, extname(path));
   const sibling = join(dirname(path), name + ".item.png");
   const icon = readChecked(root, sibling);
-  const html = card(name, decodePng(readRequired(root, path)), icon);
+  const sheet = decodePng(readRequired(root, path));
+  const html = card(name, sheet, icon);
   return {
     ok: true,
     terrain: true,
+    pageHeight: sheet.height / 4,
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,
     card: publishArtOutput(

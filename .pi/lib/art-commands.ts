@@ -40,7 +40,14 @@ export async function processArtwork(
     action: string;
     source: string;
     out?: string;
-    type?: "image" | "item" | "animated_item" | "food" | "furniture" | "block";
+    type?:
+      | "image"
+      | "item"
+      | "animated_item"
+      | "food"
+      | "furniture"
+      | "block"
+      | "grass";
     tileSize?: number[];
     states?: string[];
     crop?: number[];
@@ -92,7 +99,8 @@ export async function processArtwork(
     );
   }
   if (action === "preview") {
-    if (type === "block") return previewBlock(root, mod, source);
+    if (type === "block" || type === "grass")
+      return previewBlock(root, mod, source);
     if (type === "furniture") return previewFurniture(root, mod, input);
     if (type === "image") throw Error("INVALID_PREVIEW");
     if (
@@ -267,13 +275,20 @@ export async function generateArtwork(
       type !== "animated_item" &&
       type !== "furniture" &&
       type !== "block" &&
+      type !== "grass" &&
       type !== "food") ||
     taskId ||
     frames
   )
     throw Error("INVALID_ACTION");
   const food = type === "food";
+  const grass = type === "grass";
+  const terrain = grass || type === "block";
   const notes: string[] = [];
+  if (grass && reference !== undefined)
+    notes.push(
+      "NOTE: Grass uses the built-in style reference. The supplied reference was ignored.",
+    );
   if (food && reference !== undefined)
     notes.push(
       "NOTE: Food uses the built-in style reference. The supplied reference was ignored.",
@@ -290,8 +305,8 @@ export async function generateArtwork(
     duration: input.duration,
     tileSize: input.tileSize,
     states: input.states,
-    size: food || type === "furniture" || type === "block" ? undefined : size,
-    block: type === "block" || food ? undefined : block,
+    size: food || type === "furniture" || terrain ? undefined : size,
+    block: terrain || food ? undefined : block,
   } as const;
   let result: Result;
   if (action === "generate") {
@@ -301,7 +316,7 @@ export async function generateArtwork(
         ...common,
         action,
         type: "image",
-        reference: food ? "" : (reference ?? ""),
+        reference: food || grass ? "" : (reference ?? ""),
         prompt,
         playerRef,
       },
@@ -327,13 +342,16 @@ export async function generateArtwork(
         },
         signal,
       );
-    if (type === "block")
-      return finishBlock(
+    if (terrain) {
+      result = await finishBlock(
         root,
         mod,
-        { source, reference, out, palette },
+        { source, reference, out, palette, grass },
         signal,
       );
+      if (notes.length) result.notes = notes;
+      return result;
+    }
     if (type === "furniture")
       return finishFurniture(
         root,
@@ -427,7 +445,7 @@ export async function artReply(
         lines.push(
           "Tile size: 16 × 16 pixels",
           "Texture repeat: 4 × 4 tiles",
-          "Sheet layout: 4 × 4 pages, 288 × 270 pixels per page.",
+          `Sheet layout: 4 × 4 pages, 288 × ${details.pageHeight ?? 270} pixels per page.`,
         );
       } else {
         const { width, height, columns, rows } = details.furniture as Record<

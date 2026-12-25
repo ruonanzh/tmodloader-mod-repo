@@ -106,7 +106,8 @@ Example: Stone Block has TileID 1.
 ```
 
 Use the returned `item.png` path as the reference for a 288 × 270 tile sheet.
-For grass and other special layouts, check the original drawing code.
+For grass, use the built-in vanilla grass reference.
+For other special layouts, check the original drawing code.
 
 Example: extract several ore tile sheets together.
 
@@ -166,6 +167,21 @@ Example: white marble bricks with Gray Brick as the reference.
   "out": "your_mods/marble/.preview/brick_v1.png"
 }
 ```
+
+### Grass
+
+Example: cherry blossom grass on dirt.
+
+```json
+{
+  "action": "generate",
+  "type": "grass",
+  "prompt": "Soft pink cherry blossom grass with small white petals. Draw clusters of pink and white flowers with dark rose centers and a deep plum pixel outline.",
+  "out": "your_mods/cherry/.preview/grass_v1.png"
+}
+```
+
+See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 
 ## Furniture art generation
 
