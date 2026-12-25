@@ -40,21 +40,33 @@ Consider recoloring a similar vanilla image.
 ## Recolor an image
 
 Use `process_2d_asset` for offline recoloring.
-Use `map` for exact colors, `hue` to preserve shading or `gradient` for a color ramp.
 Use a mask for selected pixels.
 
-Example: two flame colors for the same sword.
+### Map
+
+Replace specific colors. Keep other colors unchanged.
+
+Example: brighten the highlights on a flame sword.
 
 ```json
 {
   "action": "recolor",
   "type": "image",
   "source": "your_mods/flame/.preview/volcano.png",
-  "mode": "hue",
-  "targetColor": "#FF4500",
+  "mode": "map",
+  "map": {
+    "#FFD746": "#FFF4A0",
+    "#FFF476": "#FFFFFF"
+  },
   "out": "your_mods/flame/.preview/sword_v1.png"
 }
 ```
+
+### Hue
+
+Change the hue and preserve shading. Gray pixels stay gray.
+
+Example: change the flame sword to purple.
 
 ```json
 {
@@ -64,6 +76,24 @@ Example: two flame colors for the same sword.
   "mode": "hue",
   "targetColor": "#7B42FF",
   "out": "your_mods/flame/.preview/sword_v2.png"
+}
+```
+
+### Gradient
+
+Map brightness to colors from dark to light.
+This also works on grayscale images.
+
+Example: give the flame sword an icy blue palette.
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "your_mods/flame/.preview/volcano.png",
+  "mode": "gradient",
+  "gradient": ["#07182C", "#127BC5", "#9CEFFF", "#FFFFFF"],
+  "out": "your_mods/flame/.preview/sword_v3.png"
 }
 ```
 

@@ -10,7 +10,11 @@ See [tiles](../tile/SKILL.md) for placement and interaction.
 
 ## Find a reference
 
-Check the placing item, tile registration, direction, anchor and style.
+Grass and wall generation use built-in references.
+
+For terrain blocks, see [terrain block generation](#terrain-block-generation).
+
+For furniture, check the placing item, tile registration, direction, anchor and style.
 
 Use [tile object data](../../../docs/game-data/tile-objects.json)
 to find a similar footprint and frame layout.
@@ -92,9 +96,7 @@ See [static images](../2d-static/SKILL.md) for other recolor examples.
 
 Use AI generation only when the player explicitly requests it.
 
-For grass, use the built-in vanilla grass reference.
-
-For other terrain blocks, find a vanilla block with a similar material structure in [tiles.tsv](../../../docs/game-data/tiles.tsv).
+For `block`, find a vanilla block with a similar material structure in [tiles.tsv](../../../docs/game-data/tiles.tsv).
 Use its TileID to extract the complete tile sheet with `find_game_asset`.
 
 Example: Stone Block has TileID 1.
@@ -190,7 +192,6 @@ See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 ## Background walls
 
 Use `wall` for a background wall. For AI generation, describe one repeat unit.
-The tool supplies the gray brick reference.
 
 Example: generate a crystal wall.
 

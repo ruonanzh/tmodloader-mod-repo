@@ -82,7 +82,7 @@ export default function register(pi: ExtensionAPI) {
           [Type.Literal("map"), Type.Literal("hue"), Type.Literal("gradient")],
           {
             description:
-              "Use map for exact replacements, hue for a hue shift or gradient for shading.",
+              "Use map for exact color replacements. Use hue to change existing colors. Gray pixels stay gray. Use gradient to map brightness to colors, including grayscale images.",
           },
         ),
       ),

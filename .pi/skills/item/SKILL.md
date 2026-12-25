@@ -466,7 +466,7 @@ public override void SetDefaults()
 }
 ```
 
-Use `Item.DefaultToPlaceableWall()` for background walls.
+Use `Item.DefaultToPlaceableWall()` for [background walls](../tile/SKILL.md#background-walls).
 
 For custom furniture, use `ModItem` for the inventory item and `ModTile` for the placed furniture.
 

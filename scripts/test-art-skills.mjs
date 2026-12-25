@@ -7,15 +7,25 @@ test('Static art separates paid jobs and offline operations', () => {
   const text=read('2d-static')
   for(const word of ['process_2d_asset','generate_2d_asset','map','hue','gradient','mask','cached PNG offline','Confirm each paid request'])assert.ok(text.includes(word),word)
 })
-test('Versioned recolors use a common source and different destinations',()=>{
- for(const page of ['static','item']){
-  const colors=examples(read('2d-'+page)).filter(p=>p.action==='recolor' && p.type!=='food' && p.type!=='animated_item')
-  assert.equal(colors.length,2)
-  assert.equal(colors[0].source,colors[1].source)
-  assert.equal(colors[0].out.replace('_v1','_v2'),colors[1].out)
-  assert.notEqual(colors[0].out,colors[1].out)
-  assert.notDeepEqual(colors[0].map??colors[0].targetColor,colors[1].map??colors[1].targetColor)
- }
+test('Static recolors demonstrate each mode once on the same image', () => {
+  const calls = examples(read('2d-static')).filter(p => p.action === 'recolor')
+  assert.deepEqual(calls.map(p => p.mode).sort(), ['gradient', 'hue', 'map'])
+  assert.equal(new Set(calls.map(p => p.source)).size, 1)
+  assert.equal(new Set(calls.map(p => p.out)).size, calls.length)
+  for (const p of calls) {
+    assert.match(p.out, /_v\d+\.png$/)
+    if (p.mode === 'map') assert.ok(Object.keys(p.map).length)
+    if (p.mode === 'hue') assert.ok(p.targetColor)
+    if (p.mode === 'gradient') assert.ok(p.gradient.length >= 2)
+  }
+})
+test('Versioned item recolors use a common source and different destinations', () => {
+  const colors = examples(read('2d-item')).filter(p => p.action === 'recolor' && p.type === 'item')
+  assert.equal(colors.length, 2)
+  assert.equal(colors[0].source, colors[1].source)
+  assert.equal(colors[0].out.replace('_v1', '_v2'), colors[1].out)
+  assert.notEqual(colors[0].out, colors[1].out)
+  assert.notDeepEqual(colors[0].map ?? colors[0].targetColor, colors[1].map ?? colors[1].targetColor)
 })
 import register from '../.pi/extensions/generate-2d-asset.ts'
 import findAsset from '../.pi/extensions/find-game-asset.ts'
