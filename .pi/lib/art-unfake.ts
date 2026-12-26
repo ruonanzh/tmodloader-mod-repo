@@ -138,13 +138,14 @@ export async function unfakePixels(
 export const CHARACTER_COLORS = 48;
 
 // Count the shorter opaque span through an edge pixel, in logical blocks.
-// Darkening rises exponentially from 16% at one block to 48% at four.
+// Darkening rises exponentially from 16% at one block to 80% at eight.
 function edgeShade(image: PngImage, x: number, y: number, block: number) {
   const { width, height, rgba } = image;
+  const maxThickness = 8;
   function span(dx: number, dy: number) {
     let length = 1;
     for (const sign of [-1, 1]) {
-      for (let n = 1; length < 4; n++) {
+      for (let n = 1; length < maxThickness; n++) {
         const px = x + sign * n * dx;
         const py = y + sign * n * dy;
         if (
@@ -161,7 +162,7 @@ function edgeShade(image: PngImage, x: number, y: number, block: number) {
     return length;
   }
   const thickness = Math.min(span(block, 0), span(0, block));
-  return 1 - 0.16 * 3 ** ((thickness - 1) / 3);
+  return 1 - 0.16 * 5 ** ((thickness - 1) / (maxThickness - 1));
 }
 
 // Outline each frame independently, then quantize all frames together.

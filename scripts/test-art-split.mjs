@@ -1050,10 +1050,10 @@ test("furniture darkens thicker outlines exponentially on both tiles and icons",
   const source = file("bars.png");
   for (const transpose of [false, true]) {
     const rgba = Buffer.alloc(32 * 32 * 4);
-    // Rotate the same bars. The last bar widens from four to seven blocks.
+    // Rotate the same bars. The bottom half is solid to test the upper limit.
     for (let y = 0; y < 32; y++)
       for (let x = 0; x < 32; x++) {
-        if ([1, 4, 8].includes(Math.floor(x / 2)) || (y < 16 && x >= 26))
+        if (y < 16 && ([1, 4, 8].includes(Math.floor(x / 2)) || x >= 26))
           continue;
         const i = transpose ? x * 32 + y : y * 32 + x;
         rgba.writeUInt32BE(0xc8c8c8ff, i * 4);
@@ -1080,9 +1080,10 @@ test("furniture darkens thicker outlines exponentially on both tiles and icons",
       };
       assert.deepEqual(
         [0, 4, 10, 18].map((x) => at(x) >>> 24),
-        [168, 154, 133, 104],
+        [168, 160, 149, 136],
       );
-      assert.equal(at(30, 24), at(18));
+      assert.equal(at(30, 24) >>> 24, 40);
+      assert.equal(at(0, 24), at(30, 24));
       assert.equal(at(2), 0);
       assert.equal(at(20), 0xc8c8c8ff);
     }
