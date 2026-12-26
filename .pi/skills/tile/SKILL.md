@@ -15,7 +15,11 @@ For new-world placement, follow [world generation](../world-generation/SKILL.md)
 Look up the tile and placing item in the [game data index](../../../docs/game-data/INDEX.md).
 
 Use [tile-objects.json](../../../docs/game-data/tile-objects.json)
-to find vanilla furniture dimensions, styles, directions, frames and anchors.
+to find vanilla furniture dimensions, styles, directions,
+frames and anchors.
+
+See [placement data](../../../docs/game-data/INDEX.md#reading-furniture-placement-data)
+for the field definitions.
 
 Use `inspect_game_api` and `inspect_game_code` for behavior,
 interaction, drops and details that the tables do not cover.
@@ -28,7 +32,14 @@ For sprite changes and layout, follow [tile and furniture art](../2d-tile/SKILL.
 Set shared properties in `SetStaticDefaults()`.
 For a solid terrain block, check `Main.tileSolid`, framing or merge behavior, dust and mining requirements.
 For furniture, set `Main.tileFrameImportant[Type]` and register the footprint, placement origin, anchors and sprite frames with `TileObjectData`.
-Copy an existing template or a suitable vanilla style, change the required fields, and call `TileObjectData.addTile(Type)`.
+Copy a template or a similar vanilla tile.
+Check that the inherited placement rules and sprite
+layout match the new furniture.
+
+Check the styles, alternates and random variants
+against the available textures.
+
+Set the required fields before `TileObjectData.addTile(Type)`.
 
 This workbench uses vanilla sprites and qualifies as a vanilla workbench for nearby recipes.
 The placing item uses style zero.
@@ -79,6 +90,51 @@ Use the [localization skill](../localization/SKILL.md) for the item's display na
 Use the [recipe skill](../recipe/SKILL.md) if players should craft the placing item.
 For multiple styles, verify `Item.placeStyle`, the style's texture region and the registered drop together.
 Use `GetItemDrops()` when the item or quantity depends on game state.
+
+### A wall painting
+
+Example: a 4 × 3 painting with one design.
+
+Use the wall placement template. A painting needs
+a background wall and can hang above the floor.
+
+```csharp
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Terraria.ObjectData;
+
+namespace MyMod.Tiles;
+
+public sealed class RoyalPainting : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileFrameImportant[Type] = true;
+        Main.tileNoAttach[Type] = true;
+        TileID.Sets.FramesOnKillWall[Type] = true;
+
+        TileObjectData.newTile.CopyFrom(TileObjectData.Style3x3Wall);
+        TileObjectData.newTile.Width = 4;
+        TileObjectData.newTile.Height = 3;
+        TileObjectData.newTile.Origin = new Point16(1, 1);
+        TileObjectData.addTile(Type);
+
+        AddMapEntry(new Color(180, 130, 55));
+    }
+}
+```
+
+The vanilla `Painting4X3` tile selects one of nine
+random designs. The example uses one design.
+
+Use `RandomStyleRange` when the sprite sheet
+contains multiple random variants.
+
+See [furniture art](../2d-tile/SKILL.md#furniture-art-generation)
+for the tile sheet and inventory icon.
 
 ## Continuous terrain textures
 
@@ -272,7 +328,20 @@ public sealed class BenchCounter : ModTileEntity
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/tile/placement.cs) to the request. Place the object at its origin. Check the entity at the top-left cell after reload. For timed behavior, advance the updates through the expected interval.
+Adapt the [example test](../../../reference/effect-tests/tile/placement.cs)
+to the requested furniture.
+
+Use the placing item's tile type and style.
+Check the resulting frames against the sprite sheet.
+
+For random variants, check that each variant has
+a matching texture region.
+
+If the furniture uses a tile entity, check its
+state after reload.
+
+For timed behavior, advance the updates through
+the expected interval.
 
 ## Test a tile
 

@@ -53,10 +53,35 @@ const chair = objects["Terraria/Chairs"].styles.find(
 const [frameX, frameY] = chair.frames[0][0];
 ```
 
-Dimensions and `origin` use tiles. The origin is relative to the top-left cell.
-Each `frames[row][column]` pair gives the saved X and Y offsets in pixels.
-Alternates can change the origin, anchors or direction. The `random` field is
-the placement style offset. Anchor `start` and `width` describe a span along an edge.
+### Placement fields
+
+| Field | Meaning |
+|---|---|
+| `id` | Tile type ID. |
+| `frameImportant` | The tile uses saved frame coordinates. |
+| `style` | Base style selected by the placing item. |
+| `alternate` | Alternative placement configuration for a style. |
+| `random` | Random offset added to the placement style. |
+| `width`, `height` | Object dimensions in tiles. |
+| `origin` | Placement point relative to the top-left cell. |
+| `direction` | Placement direction. |
+| `frames` | Texture coordinates for each cell, in pixels. |
+| `anchorTop` | Required support above the object. |
+| `anchorBottom` | Required support below the object. |
+| `anchorLeft` | Required support on the left. |
+| `anchorRight` | Required support on the right. |
+| `anchorWall` | Requires a background wall. |
+| `waterPlacement` | Placement rules in water. |
+| `lavaPlacement` | Placement rules in lava. |
+
+Read `frames[row][column]` as `[frameX, frameY]`.
+
+For an anchor, `type` identifies the allowed support.
+`start` and `width` describe the span along the edge.
+
+Example: `Terraria/Painting4X3` has one base style
+with nine random offsets, from 0 through 8.
+Each offset selects a different region of the texture.
 
 The table includes registered TileObjectData, style zero and styles from placement
 items. Open doors use closed-door item styles. Closed doors use the first of the

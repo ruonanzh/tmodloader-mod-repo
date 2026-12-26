@@ -13,8 +13,16 @@ public sealed class PlacementTest : IWorldTest
 {
     public object Run(Mod? target, bool reloaded)
     {
-        int type = target!.Find<ModTile>("TrailWorkbench").Type;
-        var data = TileObjectData.GetTileData(type, 0);
+        var item = target!.Find<ModItem>("TrailWorkbenchItem").Item;
+        int type = item.createTile;
+        int style = item.placeStyle;
+        int direction = 1;
+        var data = TileObjectData.GetTileData(type, style);
+
+        // This example has one design.
+        if (data.RandomStyleRange > 1)
+            throw new Exception("Expected one design. Check RandomStyleRange.");
+
         int x = Main.spawnTileX + 20, y = Main.spawnTileY - 6;
         if (!reloaded)
         {
@@ -24,15 +32,36 @@ public sealed class PlacementTest : IWorldTest
                     WorldGen.KillTile(i, j, noItem: true);
                 WorldGen.PlaceTile(i, y + data.Height, TileID.Dirt, mute: true, forced: true);
             }
-            if (!WorldGen.PlaceObject(x + data.Origin.X, y + data.Origin.Y, type, mute: true))
+
+            int px = x + data.Origin.X;
+            int py = y + data.Origin.Y;
+
+            // Preview placement.
+            TileObject.CanPlace(px, py, type, style, direction, out _, onlyCheck: true);
+
+            // Place the object with the selected variant.
+            if (!TileLoader.CanPlace(px, py, type)
+                || !TileObject.CanPlace(px, py, type, style, direction, out var placement)
+                || !TileObject.Place(placement))
                 throw new Exception("Check the placement origin, space and anchors.");
-            TileObjectData.CallPostPlacementPlayerHook(x, y, type, 0, 0, 0, default);
+
+            WorldGen.SquareTileFrame(px, py);
+            TileObjectData.CallPostPlacementPlayerHook(
+                px, py, type, style, direction, placement.alternate, placement);
         }
 
         for (int i = x; i < x + data.Width; i++)
             for (int j = y; j < y + data.Height; j++)
-                if (!Main.tile[i, j].HasTile || Main.tile[i, j].TileType != type)
+            {
+                Tile cell = Main.tile[i, j];
+                if (!cell.HasTile || cell.TileType != type)
                     throw new Exception($"Missing workbench cell at {i},{j}.");
+
+                // This workbench uses the first two cells in one row.
+                int expectedX = (i - x) * 18;
+                if (cell.TileFrameX != expectedX || cell.TileFrameY != 0)
+                    throw new Exception($"Unexpected frame at {i},{j}: {cell.TileFrameX},{cell.TileFrameY}.");
+            }
 
         if (!TileEntity.ByPosition.TryGetValue(new Point16(x, y), out var entity)
             || entity.type != target.Find<ModTileEntity>("BenchCounter").Type)
