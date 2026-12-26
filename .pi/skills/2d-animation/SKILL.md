@@ -300,11 +300,19 @@ Example: play a four-frame wingbeat in 0.4 seconds.
 Use the returned frame count and timing when writing
 the animation code.
 
-For multiple actions, see
-[sprite sheets](../2d-sheet/SKILL.md).
+For multiple actions, compare matching poses and
+[align the frames](../2d-sheet/SKILL.md#combine-character-animations)
+before assembly.
 
-Check the character's size, position and facing
-when switching actions.
+Follow the relevant coding examples:
+
+- [NPCs](../npc/SKILL.md#animate-a-custom-npc)
+- [Bosses](../boss/SKILL.md#animate-an-encounter)
+- [Town NPCs](../town-npc/SKILL.md#use-custom-animations)
+- [Pets and minions](../summon/SKILL.md#animate-a-companion)
+- [Mounts](../mount/SKILL.md#animate-a-mount)
+
+Check action transitions and both facing directions in the game.
 
 ## Deliver the animation card
 

@@ -123,6 +123,16 @@ For inventory-based move-in requirements, check the inventories of active player
 Use `TownNPCProfile()` when the resident has multiple registered body and head variants.
 Verify normal and shimmer appearances separately if the NPC supports both.
 
+## Use custom animations
+
+When reusing the Guide's animation, match its frame layout and the actions used by the resident.
+
+For example, replace the Guide's walking cells 2 through 15 with fourteen aligned walking poses.
+Keep the other required poses and the head texture.
+
+For a custom layout, register the corresponding frame counts and implement the frame selection.
+See [town NPC art](../2d-town-npc/SKILL.md) for variants, interaction poses and walking cells.
+
 ## Modify an existing resident
 
 Scope `GlobalNPC` hooks to the requested NPC type.

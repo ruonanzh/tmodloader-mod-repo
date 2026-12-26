@@ -82,6 +82,58 @@ Register the frame count for the modded type to match its texture.
 Use [NPC art](../2d-npc/SKILL.md) for a new sprite sheet.
 Use [localization](../localization/SKILL.md) for `Mods.MyMod.NPCs.CaveWalker.DisplayName` and other player-facing text.
 
+## Animate a custom NPC
+
+Use [character animation](../2d-animation/SKILL.md) to create the artwork.
+For an existing animation, check the original frame layout and selection logic.
+For a custom animation, register the total frame count and select the frame in `FindFrame()`.
+
+### Loop one action
+
+Example: eight flying frames, six ticks per frame.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.npcFrameCount[Type] = 8;
+}
+
+public override void FindFrame(int frameHeight)
+{
+    int frame = (int)(NPC.frameCounter / 6) % 8;
+    NPC.frame.Y = frame * frameHeight;
+    NPC.frameCounter++;
+}
+```
+
+### Switch between actions
+
+Example: a character has eight walking frames followed by six attack frames.
+The NPC's AI stores the current action in `NPC.ai[0]` and elapsed action ticks in `NPC.ai[1]`.
+Reset the timer when the action changes.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.npcFrameCount[Type] = 14;
+}
+
+public override void FindFrame(int frameHeight)
+{
+    int ticks = (int)NPC.ai[1];
+
+    int frame = NPC.ai[0] == 1f
+        ? 8 + System.Math.Min(ticks / 8, 5)
+        : (ticks / 6) % 8;
+
+    NPC.frame.Y = frame * frameHeight;
+}
+```
+
+Adapt the ranges and timing to the actual sheet.
+Use the AI to control movement, combat and transitions.
+See [combine character animations](../2d-sheet/SKILL.md#combine-character-animations) for frame alignment and assembly.
+
 ## Modify an existing NPC
 
 Use `AppliesToEntity()` to scope per-NPC hooks to the intended type.

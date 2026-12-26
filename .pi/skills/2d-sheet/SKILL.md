@@ -44,8 +44,52 @@ For layered previews, composite from back to front. Check timing, dyes, alignmen
 
 ## Combine character animations
 
-Use a common frame size for actions that share one
-vertical sprite sheet.
+Use a common frame size, character scale and anchor for actions that share a vertical sprite sheet.
+
+Compare matching poses before assembly.
+
+- Ground characters. Compare the torso and planted feet.
+- Flying characters. Compare the torso or wing roots.
+- Mounts. Compare the saddle position.
+
+Apply the same adjustment to every frame of an action.
+Preserve movement within the action.
+
+### Match the frame size
+
+Example: place a 172 by 152 flight frame on a 224 by 152 canvas.
+
+```javascript
+const canvas = newImage(224, 152);
+blitNearest(canvas, flightFrame, 26, 0, 1);
+```
+
+### Match the character scale
+
+Example: the torso is 30 pixels high in one action and 36 pixels high in another.
+
+```javascript
+const scale = 30 / 36;
+```
+
+Apply this scale to the complete second action.
+Use nearest-neighbor scaling on the logical pixel grid.
+Check the result at game size.
+
+### Match an anchor
+
+Example: the target anchor is (42, 54). The current anchor is (46, 54).
+
+```javascript
+const dx = 42 - 46;
+const dy = 54 - 54;
+```
+
+Move every frame of the action by the same offset.
+Check for clipping at the frame edges.
+Adapt the [alignment example](../../../tools/art-card/examples/align-actions.mjs) to the selected poses.
+
+### Assemble the sheet
 
 Example: combine eight walking frames and six attack
 frames of the same size.

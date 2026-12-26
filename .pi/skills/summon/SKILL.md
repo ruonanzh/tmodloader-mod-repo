@@ -44,6 +44,53 @@ public override void SetDefaults()
 }
 ```
 
+## Animate a companion
+
+Use [character animation](../2d-animation/SKILL.md) for new artwork.
+Set the frame count in `ModProjectile.SetStaticDefaults()`.
+Select a frame in the projectile's existing AI.
+
+### Flying pet
+
+Example: a four-frame bat animation.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.projPet[Type] = true;
+    Main.projFrames[Type] = 4;
+}
+```
+
+Add this example to the movement AI.
+
+```csharp
+Projectile.frame = (Projectile.frameCounter / 6) % 4;
+Projectile.frameCounter++;
+```
+
+### Ground pet
+
+Example: use the first pose for standing and seven running poses for movement.
+
+```csharp
+if (System.Math.Abs(Projectile.velocity.X) < 0.1f)
+{
+    Projectile.frame = 0;
+    Projectile.frameCounter = 0;
+}
+else
+{
+    Projectile.frame = (Projectile.frameCounter / 6) % 7;
+    Projectile.frameCounter++;
+}
+```
+
+Register seven frames for this example.
+Check the feet when switching between standing and running.
+Check the body position during flight.
+For a projectile with extra updates, account for the number of AI updates per game tick.
+
 ## Test the change
 
 Adapt the [example test](../../../reference/effect-tests/summon.cs) to the request. Change the expected slot cost. In the client, summon two companions and dismiss them. Check the owner and the slot count.

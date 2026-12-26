@@ -112,6 +112,51 @@ The modded type keeps its own name.
 Use [localization](../localization/SKILL.md) for `Mods.MyMod.NPCs.GaleEye.DisplayName`.
 If creating encounter art, verify both the animation frames and the map icon.
 
+## Animate an encounter
+
+Follow [NPC animation](../npc/SKILL.md#animate-a-custom-npc) for frame registration and selection.
+Use the encounter state and timer to select the action.
+Keep projectile creation and damage in the AI.
+
+Example: a frost dragon uses eight flight frames and eight casting frames.
+
+| Action | Frames | Ticks per frame |
+|---|---|---|
+| Flight | 0–7 | 6 |
+| Cast | 8–15 | 9 |
+
+Register 16 frames in `SetStaticDefaults()`.
+
+```csharp
+public override void FindFrame(int frameHeight)
+{
+    int ticks = (int)NPC.ai[1];
+
+    int frame = NPC.ai[0] == 1f
+        ? 8 + System.Math.Min(ticks / 9, 7)
+        : (ticks / 6) % 8;
+
+    NPC.frame.Y = frame * frameHeight;
+}
+```
+
+In this example, the casting action releases its projectile on local frame 5, at tick 45.
+
+```csharp
+if (NPC.ai[0] == 1f &&
+    NPC.ai[1] == 45f &&
+    Main.netMode != NetmodeID.MultiplayerClient)
+{
+    FireIceProjectile();
+}
+```
+
+Implement `FireIceProjectile()` for the encounter.
+Choose the release time from the selected animation.
+
+For a flying boss, compare the torso across actions.
+Check that the wings, tail and attack effects fit the drawing area.
+
 ## Choose how the encounter begins
 
 Use a `ModItem` when the boss needs a summon item.

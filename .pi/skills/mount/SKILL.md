@@ -37,6 +37,42 @@ public override void JumpHeight(Player mountedPlayer, ref int jumpHeight, float 
 }
 ```
 
+## Animate a mount
+
+Use [character animation](../2d-animation/SKILL.md) for the mount without a rider.
+Check the saddle position and the space occupied by the mounted player.
+
+Example: the vanilla Bunny mount uses seven frames.
+Standing uses frame 0. Running uses frames 0 through 6.
+The airborne pose uses frame 5.
+
+Add the relevant settings to `SetStaticDefaults()`.
+
+```csharp
+MountData.totalFrames = 7;
+
+MountData.standingFrameStart = 0;
+MountData.standingFrameCount = 1;
+MountData.standingFrameDelay = 12;
+
+MountData.runningFrameStart = 0;
+MountData.runningFrameCount = 7;
+MountData.runningFrameDelay = 12;
+
+MountData.inAirFrameStart = 5;
+MountData.inAirFrameCount = 1;
+MountData.inAirFrameDelay = 12;
+
+MountData.playerYOffsets =
+    new int[] { 14, 14, 16, 18, 22, 22, 14 };
+```
+
+Use the saddle position in each frame to adjust the rider offsets for a custom mount.
+Running speed affects the default frame progression.
+Test the mount at different speeds.
+
+If the mount uses multiple texture layers, check their alignment with the rider in both directions.
+
 ## Test the change
 
 Adapt the [example test](../../../reference/effect-tests/mount.cs) to the request. Compare both directions and a stationary jump. Check mounting, landing and dismounting in the client.
