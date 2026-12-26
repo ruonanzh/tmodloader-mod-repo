@@ -9,7 +9,7 @@ import {
   readArtReference,
   readRequired,
 } from "./art-tool-files.ts";
-import { styleFrames, unfakePixels } from "./art-unfake.ts";
+import { CHARACTER_COLORS, styleFrames, unfakePixels } from "./art-unfake.ts";
 import { loadItemStage } from "./item-stage.ts";
 import {
   blitNearest,
@@ -189,7 +189,7 @@ export async function generateFirstFrame(
   const y = Math.floor((canvasHeight - bounds[3]) / 2);
   blitNearest(video, cropPixels(scaled, bounds), x, y, 1);
   await pixelateCanvas(video, game, block, signal);
-  await styleFrames([game], block, signal, palette ?? null);
+  await styleFrames([game], block, signal, palette ?? CHARACTER_COLORS);
   const character = cropPixels(game, subjectBounds([game]));
   const png = encodePng(game);
   const transparent = encodePng(video);

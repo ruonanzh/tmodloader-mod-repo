@@ -1631,7 +1631,14 @@ test("first_frame: retain original design colors and adapt prompt to optional re
   }
 });
 
-test("first_frame: retain more than 24 colors, key out conflicts and map a supplied palette last", async (t) => {
+function visibleColors({ rgba }) {
+  const colors = new Set();
+  for (let i = 0; i < rgba.length; i += 4)
+    if (rgba[i + 3]) colors.add(rgba.readUInt32BE(i));
+  return colors;
+}
+
+test("first_frame: use 48 colors by default, key out conflicts and respect a supplied palette", async (t) => {
   const { cwd, file, run, bytes } = await fixture(t, "generate");
   const source = file("many.png"),
     rgba = Buffer.alloc(64 * 64 * 4);
@@ -1650,14 +1657,8 @@ test("first_frame: retain more than 24 colors, key out conflicts and map a suppl
     out: file("colors.png"),
   };
   const d = (await run(options)).details;
-  const visible = decodePng(bytes(d.path)).rgba;
-  assert.ok(
-    new Set(
-      Array.from({ length: visible.length / 8 }, (_, i) =>
-        visible.readUInt32BE(i * 8),
-      ),
-    ).size > 24,
-  );
+  assert.equal(visibleColors(decodePng(bytes(d.path))).size, 48);
+  assert.ok(visibleColors(decodePng(bytes(d.firstFrame))).size > 48);
   assert.notEqual(
     decodePng(bytes(d.firstFrame)).rgba.readUInt32BE(0),
     0xff00ffff,
@@ -2032,6 +2033,9 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   assert.deepEqual(first.details.frames, [0, 12, 24, 36, 48, 59, 71, 83]);
   const sheet = decodePng(bytes(out));
   assert.deepEqual([sheet.width, sheet.height], [64, 512]);
+  assert.ok(visibleColors(sheet).size <= 48);
+  const mapped = await run({ ...req, palette: ["#204080"] });
+  assert.deepEqual(visibleColors(decodePng(bytes(mapped.details.path))), new Set([0x204080ff]));
   const frames = [95, 12, 12, 0];
   const p = await run({ ...req, frames, size: [48, 32], duration: 0.8 });
   assert.notEqual(p.details.path, out);

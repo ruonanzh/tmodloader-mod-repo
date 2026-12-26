@@ -13,7 +13,7 @@ import {
   modFile,
   publishArtwork,
 } from "./art-tool-files.ts";
-import { styleFrames } from "./art-unfake.ts";
+import { CHARACTER_COLORS, styleFrames } from "./art-unfake.ts";
 import { decodeBattleVideo, findVideoDecoder } from "./battle-video-decode.ts";
 import { pixelateCanvas, playerPreview } from "./first-frame.ts";
 import {
@@ -131,7 +131,7 @@ export async function processVideo(
     [...scaled.values()],
     block,
     signal,
-    getPalette(root, mod, p.palette) ?? null,
+    getPalette(root, mod, p.palette) ?? CHARACTER_COLORS,
   );
   const poses = frames.map((f, i) => {
     const image = scaled.get(f)!;
