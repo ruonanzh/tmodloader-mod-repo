@@ -179,7 +179,7 @@ test('All examples use public tool parameters',()=>{
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)
     if(call.type==='food')assert.ok(!call.reference)
-    if(call.type==='video')assert.ok(call.reference)
+    if(call.type==='video')assert.ok(call.firstFrame)
   }
   if(["recolor","animate","preview"].includes(call.action))assert.ok(call.source && (call.action==='preview' || call.out))
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
@@ -207,10 +207,10 @@ test('The animation example consumes a local PNG and records timing',()=>{
  assert.equal(effect.duration,1)
  assert.ok(effect.out.endsWith('.png'))
 })
-test('Video submission, recovery and selection share one task',()=>{
- const jobs=examples(read('2d-town-npc'))
- assert.deepEqual(jobs.map(j=>j.action),['generate','resume','finish'])
- assert.equal(jobs[0].out,jobs[1].out)
- assert.equal(jobs[1].taskId,jobs[2].taskId)
- assert.deepEqual(jobs[2].frames,[21,23,25])
+test('Character animation covers starting frames, optional endings and task recovery',()=>{
+ const jobs=examples(read('2d-animation')).filter(p=>p.type==='video')
+ assert.ok(jobs.some(p=>p.firstFrame && !p.lastFrame))
+ assert.ok(jobs.some(p=>p.firstFrame && p.lastFrame===p.firstFrame))
+ assert.ok(jobs.some(p=>p.action==='resume' && p.taskId && !p.firstFrame))
+ assert.ok(!examples(read('2d-town-npc')).some(p=>p.type==='video'))
 })

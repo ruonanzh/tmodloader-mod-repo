@@ -11,7 +11,6 @@ export const VIDEO_FRAME_COUNT = 8;
 export const VIDEO_SOURCE_SECONDS = 4;
 const sourceWidth = 640,
   sourceHeight = 640;
-const frameBytes = sourceWidth * sourceHeight * 4;
 
 export type VideoDecoder = Readonly<{ ffmpeg: string; ffprobe: string }>;
 export type VideoSource = {
@@ -118,11 +117,22 @@ type ProbeStream = {
   sample_aspect_ratio?: string;
 };
 
+// Generating or recovering an MP4 does not require the local decoder.
+export async function downloadedVideoInfo(path: string, signal?: AbortSignal) {
+  try {
+    return await inspectVideo(await findVideoDecoder(signal), path, signal);
+  } catch {
+    return undefined;
+  }
+}
+
 async function inspectVideo(
   decoder: VideoDecoder,
   path: string,
   signal?: AbortSignal,
+  mode: "native" | "legacy" = "native",
 ): Promise<VideoSource> {
+  const legacy = mode === "legacy";
   let streams: ProbeStream[];
   try {
     const { stdout } = await run(
@@ -152,7 +162,7 @@ async function inspectVideo(
     signal?.throwIfAborted();
     throw new Error("VIDEO_PROBE_FAILED");
   }
-  if (streams.some((stream) => stream.codec_type === "audio"))
+  if (legacy && streams.some((stream) => stream.codec_type === "audio"))
     throw new Error("VIDEO_SOURCE_HAS_AUDIO");
   const tracks = streams.filter((stream) => stream.codec_type === "video");
   if (tracks.length !== 1) throw new Error("VIDEO_SOURCE_TRACKS");
@@ -165,10 +175,11 @@ async function inspectVideo(
     nb_read_frames,
   } = tracks[0];
   if (
-    width !== sourceWidth ||
-    height !== sourceHeight ||
-    (sample_aspect_ratio &&
-      !["1:1", "N/A", "0:1"].includes(sample_aspect_ratio))
+    legacy &&
+    (width !== sourceWidth ||
+      height !== sourceHeight ||
+      (sample_aspect_ratio &&
+        !["1:1", "N/A", "0:1"].includes(sample_aspect_ratio)))
   ) {
     throw new Error("VIDEO_SOURCE_GEOMETRY");
   }
@@ -180,14 +191,17 @@ async function inspectVideo(
     !Number.isFinite(fps) ||
     fps <= 0 ||
     !Number.isSafeInteger(frameCount) ||
-    frameCount <= VIDEO_FRAME_COUNT ||
+    !width ||
+    !height ||
+    frameCount <= (legacy ? VIDEO_FRAME_COUNT : 0) ||
     !Number.isFinite(seconds)
   )
     throw new Error("VIDEO_SOURCE_FRAMES");
   // Ark may include one extra source frame for the closing still.
   if (
-    Math.abs(fps - 24) > 0.1 ||
-    ![4, 5].some((n) => Math.abs(seconds - n) <= 0.1)
+    legacy &&
+    (Math.abs(fps - 24) > 0.1 ||
+      ![4, 5].some((n) => Math.abs(seconds - n) <= 0.1))
   )
     throw new Error("VIDEO_SOURCE_DURATION");
   return { width, height, fps, duration: seconds, frameCount };
@@ -198,13 +212,17 @@ export async function decodeBattleVideo(
   path: string,
   signal?: AbortSignal,
   selection?: number[],
+  mode: "native" | "legacy" = "legacy",
 ) {
-  const video = await inspectVideo(decoder, path, signal);
+  const video = await inspectVideo(decoder, path, signal, mode);
+  const { width, height } = video;
+  const frameBytes = width * height * 4;
   const tailFrame = video.frameCount - 1;
+  const count = Math.min(VIDEO_FRAME_COUNT, video.frameCount);
   const sampledFrames =
     selection ??
-    Array.from({ length: VIDEO_FRAME_COUNT }, (_, i) =>
-      Math.round((i * tailFrame) / VIDEO_FRAME_COUNT),
+    Array.from({ length: count }, (_, i) =>
+      Math.round((i * tailFrame) / count),
     );
   if (
     !sampledFrames.length ||
@@ -213,7 +231,7 @@ export async function decodeBattleVideo(
       (n, i) =>
         !Number.isSafeInteger(n) ||
         n < 0 ||
-        n >= tailFrame ||
+        n >= (mode === "native" ? video.frameCount : tailFrame) ||
         (i > 0 && n <= sampledFrames[i - 1]),
     )
   )
@@ -241,7 +259,7 @@ export async function decodeBattleVideo(
         "0:v:0",
         "-an",
         "-vf",
-        `select='${expression}',scale=${sourceWidth}:${sourceHeight}:flags=neighbor`,
+        `select='${expression}'`,
         "-fps_mode",
         "passthrough",
         "-threads",
@@ -268,8 +286,8 @@ export async function decodeBattleVideo(
   if (rgba.length !== frameBytes * indices.length)
     throw new Error("VIDEO_DECODE_FRAMES");
   const decoded: PngImage[] = indices.map((_, index) => ({
-    width: sourceWidth,
-    height: sourceHeight,
+    width,
+    height,
     rgba: rgba.subarray(index * frameBytes, (index + 1) * frameBytes),
   }));
   const frames = sampledFrames.map((index) => decoded[indices.indexOf(index)]);

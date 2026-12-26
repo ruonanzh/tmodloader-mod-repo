@@ -1,6 +1,6 @@
 ---
 name: 2d-animation
-description: Create and review starting frames for animated NPCs, enemies, bosses, pets, minions and mounts.
+description: Create starting frames and generate motion videos for NPCs, enemies, bosses, pets, minions and mounts.
 ---
 
 # Character animation
@@ -124,3 +124,82 @@ generating motion.
 
 Reuse the approved starting frame for the character's
 other actions when it fits the requested motion.
+
+## Generate motion
+
+Use `generate_2d_asset` with the approved First Frame PNG.
+
+Describe the action, its direction and important poses.
+Use the player's motion requirements.
+
+### Walking
+
+Example: keep the assassin walking in place.
+
+```json
+{
+  "action": "generate",
+  "type": "video",
+  "firstFrame": "your_mods/assassin/.preview/assassin_v1.first.png",
+  "prompt": "Walk briskly in place. Alternate both legs through full strides. Swing the opposite arms. Keep the saber low.",
+  "out": "your_mods/assassin/.preview/walk_v1.mp4"
+}
+```
+
+### Flying
+
+Example: repeat a complete wingbeat.
+
+```json
+{
+  "action": "generate",
+  "type": "video",
+  "firstFrame": "your_mods/frost/.preview/dragon_v1.first.png",
+  "prompt": "Hover in place. Raise both wings, spread them outward, sweep them below the body and raise them again. Repeat the wingbeat.",
+  "out": "your_mods/frost/.preview/fly_v1.mp4"
+}
+```
+
+### Attacking
+
+Example: return to the starting stance after one strike.
+
+```json
+{
+  "action": "generate",
+  "type": "video",
+  "firstFrame": "your_mods/assassin/.preview/assassin_v2.first.png",
+  "lastFrame": "your_mods/assassin/.preview/assassin_v2.first.png",
+  "prompt": "Draw the saber back. Step forward and slash once. Return to the starting stance.",
+  "out": "your_mods/assassin/.preview/attack_v1.mp4"
+}
+```
+
+### Casting
+
+Example: the game creates the ice projectile separately.
+
+```json
+{
+  "action": "generate",
+  "type": "video",
+  "firstFrame": "your_mods/frost/.preview/dragon_v1.first.png",
+  "lastFrame": "your_mods/frost/.preview/dragon_v1.first.png",
+  "prompt": "Draw the head back. Charge a blue glow in the throat. Open the jaws and thrust the head forward. Return to the starting pose. Do not show the projectile.",
+  "out": "your_mods/frost/.preview/cast_v1.mp4"
+}
+```
+
+## Resume a pending video
+
+Use the saved task ID.
+
+```json
+{
+  "action": "resume",
+  "type": "video",
+  "taskId": "<task_id>"
+}
+```
+
+Keep the source MP4 for offline frame selection.

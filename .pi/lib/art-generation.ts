@@ -97,7 +97,7 @@ export async function runArtGeneration(
       validateItemPreview(params, 0, 0);
       if (params.video === "submit" && params.action !== "generate")
         throw Error("INVALID_ACTION");
-      if (params.video === "submit") {
+      if (params.video === "submit" && !params.firstFrame) {
         const target = measureGrid(
           readArtReference(workspace, mod, params.reference),
           params.block,

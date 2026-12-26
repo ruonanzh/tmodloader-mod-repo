@@ -68,7 +68,19 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "For image generation, use only vanilla Terraria textures as style references. The PNG is optional for image, item, animated_item, furniture and first_frame. For animated_item, furniture or first_frame, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food, grass and walls use built-in style references.",
+            "For image generation, use only vanilla Terraria textures as style references. The PNG is optional for image, item, animated_item, furniture and first_frame. For animated_item, furniture or first_frame, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Food, grass and walls use built-in style references.",
+        }),
+      ),
+      firstFrame: Type.Optional(
+        Type.String({
+          description:
+            "Starting PNG for video generation. Use the approved high-resolution first frame. The tool sends the full image to Seedance.",
+        }),
+      ),
+      lastFrame: Type.Optional(
+        Type.String({
+          description:
+            "Optional ending PNG for video generation. Use the same PNG as firstFrame to return to the starting pose.",
         }),
       ),
       playerRef: Type.Optional(

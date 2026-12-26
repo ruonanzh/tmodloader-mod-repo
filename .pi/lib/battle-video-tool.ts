@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { loadArkConfig } from "./ark-config-loader.ts";
+import { failureCode } from "./paid-art-job.ts";
 import { inspectFrame } from "./battle-art.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import {
@@ -10,6 +11,7 @@ import {
   imageUri,
   jobPath,
   MAX_METADATA_BYTES,
+  MAX_REFERENCE_BYTES,
   modFile,
   portablePath,
   publish,
@@ -27,6 +29,7 @@ import {
   VIDEO_SOURCE_SECONDS,
   decodeBattleVideo,
   findVideoDecoder,
+  downloadedVideoInfo,
 } from "./battle-video-decode.ts";
 import { askAssetPermissionResult } from "./asset-confirmation.ts";
 import { MAX_DOWNLOAD_BYTES, readDownloadBody } from "./download-body.ts";
@@ -213,12 +216,26 @@ export async function runBattleVideoTool(
   const raw = relative("source.mp4");
   const fail = (code: string) => ({ ok: false, code });
   if (params.video === "submit") {
-    const reference = readArtReference(workspace, mod, params.reference);
-    const palette = getPalette(workspace, mod, params.palette) ?? [];
+    // Only legacy jobs need game-grid alignment and padding.
+    const reference = params.firstFrame
+      ? undefined
+      : readArtReference(workspace, mod, params.reference);
+    const palette = reference
+      ? (getPalette(workspace, mod, params.palette) ?? [])
+      : [];
     if (palette.length > 256) return fail("PALETTE_TOO_LARGE");
-    const { isBackground } = validateChromaKey("#ff00ff", palette);
     const frame = (input: unknown, role: string) => {
       if (typeof input !== "string") throw Error("APPROVED_FRAME_REQUIRED");
+      if (!reference) {
+        const png = readRequired(
+          workspace,
+          modFile(workspace, mod, input, ".png"),
+          MAX_REFERENCE_BYTES,
+        );
+        decodePng(png);
+        return { role, input, png };
+      }
+      const { isBackground } = validateChromaKey("#ff00ff", palette);
       const bytes = readArtReference(workspace, mod, input);
       const check = checkStatic(
         reference,
@@ -253,34 +270,30 @@ export async function runBattleVideoTool(
       };
       return { role, input, geometry, png, approved: bytes };
     };
-    const frames = [frame(params.source, "first_frame")];
+    const frames = [frame(params.firstFrame ?? params.source, "first_frame")];
     if (params.lastFrame !== undefined)
       frames.push(frame(params.lastFrame, "last_frame"));
     const text = {
       type: "text",
       text:
         requireArtPrompt(params.prompt) +
-        " Maintain the character design, size, pixel scale, and solid magenta background of the starting frame. Fixed side camera. Perform one loop in place.",
+        "\n\nKeep the camera fixed. Preserve the character design, size, pixel scale, facing direction and background color of the starting frame. Keep the entire character inside the frame.",
     };
-    await findVideoDecoder(signal);
     const config = await loadArkConfig(pi);
     const endpoint = config.baseUrl + "/contents/generations/tasks";
     const generation = { model: config.models.video, ...paramsForVideo };
-    const snapshots = frames.map(({ role, input, geometry, png }) => {
-      return {
-        role,
-        input,
-        geometry,
-        sha256: createHash("sha256").update(png).digest("hex"),
-      };
-    });
+    const snapshots = frames.map(({ role, input, geometry }) => ({
+      role,
+      input,
+      geometry,
+    }));
     const requestBytes = Buffer.from(
       JSON.stringify(
         {
-          referenceSha256: digest(reference),
+          referenceSha256: reference && digest(reference),
           out: params.videoOut && portablePath(workspace, params.videoOut),
-          approvedSha256: digest(frames[0].approved),
-          version: 1,
+          approvedSha256: reference && digest(frames[0].approved!),
+          version: reference ? 1 : 2,
           endpoint,
           ...generation,
           text,
@@ -313,8 +326,10 @@ export async function runBattleVideoTool(
       if (consent !== "confirmed" || signal?.aborted)
         return fail("ARK_GENERATION_NOT_CONFIRMED");
       for (const { role, png } of frames) write(role + ".png", png);
-      write("reference.png", reference);
-      write("approved.png", frames[0].approved);
+      if (reference) {
+        write("reference.png", reference);
+        write("approved.png", frames[0].approved!);
+      }
       write("request.json", requestBytes);
       durable = true;
       const created = await requestArk(
@@ -341,13 +356,14 @@ export async function runBattleVideoTool(
       const taskId = created.payload.id;
       write("task-id.txt", Buffer.from(taskId));
       save("task.json", { taskId, requestSha256: digest(requestBytes) });
-      return {
-        ok: true,
-        taskId,
-        request,
-        preview: relative("first_frame.png"),
-        next: "Use action=resume with the saved task ID. Do not submit the job again.",
-      };
+      if (reference)
+        return {
+          ok: true,
+          taskId,
+          request,
+          preview: relative("first_frame.png"),
+          next: "Use action=resume with the saved task ID. Do not submit the job again.",
+        };
     } finally {
       if (!durable)
         try {
@@ -356,8 +372,7 @@ export async function runBattleVideoTool(
           /* Keep partial snapshots. */
         }
     }
-  }
-  if (params.video !== "resume" && params.video !== "process")
+  } else if (params.video !== "resume" && params.video !== "process")
     throw Error("INVALID_VIDEO_ACTION");
   const requestBytes = readRequired(
     workspace,
@@ -371,36 +386,34 @@ export async function runBattleVideoTool(
   verify("task.json", binding);
   const receipt = JSON.parse(requestBytes.toString());
   if (
-    receipt?.version !== 1 ||
+    ![1, 2].includes(receipt?.version) ||
     !Array.isArray(receipt.snapshots) ||
     ![1, 2].includes(receipt.snapshots.length) ||
     !Array.isArray(receipt.palette) ||
     receipt.palette.length > 256
   )
     throw Error("INVALID_VIDEO_RECEIPT");
-  const reference = readRequired(workspace, path("reference.png"));
-  if (digest(reference) !== receipt.referenceSha256)
-    throw Error("VIDEO_CACHE_MISMATCH");
-  for (const [i, snapshot] of receipt.snapshots.entries()) {
-    const role = i === 0 ? "first_frame" : "last_frame";
-    if (
-      snapshot?.role !== role ||
-      digest(readRequired(workspace, path(role + ".png"))) !== snapshot.sha256
-    )
-      throw Error("VIDEO_CACHE_MISMATCH");
-  }
+  const native = receipt.version === 2;
   let bytes = readChecked(workspace, path("source.mp4"), MAX_DOWNLOAD_BYTES);
   if (!bytes) {
-    if (params.video !== "resume") return fail("VIDEO_RESUME_REQUIRED");
-    const config = await loadArkConfig(pi);
-    const endpoint = config.baseUrl + "/contents/generations/tasks";
-    if (receipt.endpoint !== endpoint || receipt.model !== config.models.video)
-      return fail("VIDEO_ROUTE_CHANGED");
-    bytes = await pollVideo(endpoint, config.apiKey, taskId, {}, signal);
-    save("download.json", { ...binding, sha256: digest(bytes) });
-    write("source.mp4", bytes);
+    if (params.video === "process")
+      return { ...fail("VIDEO_RESUME_REQUIRED"), taskId };
+    try {
+      const config = await loadArkConfig(pi);
+      const endpoint = config.baseUrl + "/contents/generations/tasks";
+      if (receipt.endpoint !== endpoint)
+        return { ...fail("VIDEO_ROUTE_CHANGED"), taskId };
+      bytes = await pollVideo(endpoint, config.apiKey, taskId, {}, signal);
+      save("download.json", { ...binding, sha256: digest(bytes) });
+      write("source.mp4", bytes);
+    } catch (error) {
+      return {
+        ...fail(failureCode(error, "VIDEO_POLL_UNAVAILABLE", signal)),
+        taskId,
+      };
+    }
   } else verify("download.json", { ...binding, sha256: digest(bytes) });
-  if (params.video === "resume") {
+  if (params.video !== "process") {
     let output = raw;
     const target =
       params.videoOut ??
@@ -411,13 +424,17 @@ export async function runBattleVideoTool(
         ? portablePath(workspace, target)
         : publishArtOutput(workspace, target, bytes);
     }
+    const video = await downloadedVideoInfo(path("source.mp4"), signal);
     return {
       ok: true,
+      video,
       raw,
       path: output,
       request,
       taskId,
-      next: "Use action=finish with the saved task ID and frame indices.",
+      next: native
+        ? undefined
+        : "Use action=finish with the saved task ID and frame indices.",
     };
   }
   const decoded = await decodeBattleVideo(
@@ -425,8 +442,29 @@ export async function runBattleVideoTool(
     path("source.mp4"),
     signal,
     params.frames as number[] | undefined,
+    native ? "native" : "legacy",
   );
+  if (native) {
+    const paths = decoded.frames.map((frame, i) => {
+      const name = "frame-" + decoded.sampledFrames[i] + ".png";
+      write(name, encodePng(frame));
+      return relative(name);
+    });
+    return {
+      ok: true,
+      raw,
+      request,
+      taskId,
+      paths,
+      frames: decoded.sampledFrames,
+      video: decoded.video,
+    };
+  }
 
+  // Only legacy grid extraction needs the cached reference and pose.
+  const reference = readRequired(workspace, path("reference.png"));
+  if (digest(reference) !== receipt.referenceSha256)
+    throw Error("VIDEO_CACHE_MISMATCH");
   const approvedBytes = receipt.approvedSha256
     ? readRequired(workspace, path("approved.png"))
     : undefined;

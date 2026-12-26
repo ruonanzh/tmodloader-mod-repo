@@ -48,8 +48,8 @@ async function fixture(t, platform = "darwin", arch = "arm64") {
     Object.defineProperty(process, "arch", originalArch);
   });
 
-  const { findVideoDecoder } = await import(`../.pi/lib/battle-video-decode.ts?test=${++imports}`);
-  return { findVideoDecoder, system, bundled, files, manifest, available, launched };
+  const { findVideoDecoder, downloadedVideoInfo } = await import(`../.pi/lib/battle-video-decode.ts?test=${++imports}`);
+  return { findVideoDecoder, downloadedVideoInfo, system, bundled, files, manifest, available, launched };
 }
 
 for (const [platform, arch] of [["darwin", "arm64"], ["win32", "x64"]]) {
@@ -94,4 +94,10 @@ test("retains the system fallback for platforms that have no bundled pair", asyn
   const { findVideoDecoder, system, launched } = await fixture(t, "darwin", "x64");
   assert.deepEqual(await findVideoDecoder(), system);
   assert.deepEqual(launched.sort(), Object.values(system).sort());
+});
+
+test("Seedance download metadata is optional without FFmpeg", async t => {
+  const { downloadedVideoInfo, available } = await fixture(t);
+  available.clear();
+  assert.equal(await downloadedVideoInfo("source.mp4"), undefined);
 });

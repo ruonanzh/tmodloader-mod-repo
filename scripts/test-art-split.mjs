@@ -1715,6 +1715,7 @@ test("first_frame skill examples execute in sequence with a mock image provider"
     const params = JSON.parse(
       match[1].replaceAll(/your_mods\/\w+\//g, "your_mods/Star/"),
     );
+    if (params.type !== "first_frame") continue;
     for (const ref of [params.reference, params.playerRef])
       if (ref) writeFileSync(join(cwd, ref), png(60, 42));
     const before = network.mock.callCount();
@@ -1733,4 +1734,202 @@ test("first_frame skill examples execute in sequence with a mock image provider"
     if (params.action === "finish")
       assert.deepEqual(bytes(params.source), bytes(d.raw));
   }
+});
+
+async function videoFixture(t) {
+  const art = await fixture(t, "generate");
+  useArkImageCredential(t, art.cwd);
+  const firstFrame = art.file("my green pose.png");
+  const lastFrame = art.file("target.png");
+  for (const [file, color] of [
+    [firstFrame, 0x00ff00ff],
+    [lastFrame, 0xff00ffff],
+  ]) {
+    const rgba = Buffer.alloc(1024 * 1024 * 4);
+    rgba.fill(Buffer.from([0, 0, 0, 255]));
+    rgba.writeUInt32BE(color, 0);
+    writeFileSync(
+      join(art.cwd, file),
+      encodePng({ width: 1024, height: 1024, rgba }),
+    );
+  }
+  const mp4 = readFileSync(
+    join(import.meta.dirname, "fixtures/battle-video.mp4"),
+  );
+  const requests = [];
+  const reply = { mp4 };
+  const network = t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (init.method === "POST") {
+      requests.push(JSON.parse(init.body));
+      if (reply.uncertain) throw Error("Disconnected");
+      return Response.json({ id: "motion-" + requests.length });
+    }
+    if (String(url) === "https://example.com/clip")
+      return new Response(reply.mp4);
+    return Response.json({
+      status: "succeeded",
+      content: { video_url: "https://example.com/clip" },
+    });
+  });
+  const args = {
+    type: "video",
+    action: "generate",
+    firstFrame,
+    prompt: "Fly left.",
+    out: art.file("flight one.mp4"),
+  };
+  return { ...art, args, mp4, requests, network, reply, lastFrame };
+}
+
+test("Seedance sends original PNGs, waits for the MP4 and reuses the cached result", async (t) => {
+  const { args, run, requests, network, ctx, bytes, lastFrame, mp4, cwd } =
+    await videoFixture(t);
+  for (const end of [undefined, args.firstFrame, lastFrame]) {
+    const result = await run({ ...args, lastFrame: end });
+    const d = result.details,
+      body = requests.at(-1);
+    assert.ok(d.ok, result.content[0].text);
+    const images = body.content.slice(1);
+    assert.deepEqual(
+      images.map((x) => x.role),
+      end ? ["first_frame", "last_frame"] : ["first_frame"],
+    );
+    assert.deepEqual(
+      images.map((x) => x.image_url.url),
+      [args.firstFrame, end]
+        .filter(Boolean)
+        .map((f) => "data:image/png;base64," + bytes(f).toString("base64")),
+    );
+    assert.match(body.content[0].text, /^Fly left\.\s+Keep the camera fixed\./);
+    assert.doesNotMatch(
+      body.content[0].text,
+      /magenta|loop in place|side camera/i,
+    );
+    assert.deepEqual(
+      [
+        body.duration,
+        body.ratio,
+        body.resolution,
+        body.generate_audio,
+        body.watermark,
+      ],
+      [4, "adaptive", "480p", false, false],
+    );
+    assert.deepEqual(bytes(d.path), mp4);
+    assert.match(result.content[0].text, /^PASS\nTask ID: motion-\d/);
+    assert.ok(
+      result.content[0].text.includes(
+        "[Source Video](" + d.path.replace(" ", "%20") + ")",
+      ),
+    );
+    if (end) {
+      assert.notEqual(d.path, args.out);
+      assert.match(result.content[0].text, /OUTPUT_CONFLICT/);
+    }
+    const before = network.mock.callCount();
+    const resumed = await run({
+      type: "video",
+      action: "resume",
+      taskId: d.taskId,
+    });
+    assert.equal(resumed.details.path, d.path);
+    assert.equal(network.mock.callCount(), before);
+  }
+  assert.equal(requests.length, 3);
+  assert.equal(ctx.ui.confirm.mock.callCount(), 3);
+  writeFileSync(join(cwd, args.firstFrame), Buffer.from("replaced"));
+  const selected = await run({
+    type: "video",
+    action: "finish",
+    taskId: "motion-1",
+    frames: [2, 5],
+  });
+  assert.deepEqual(selected.details.frames, [2, 5]);
+  assert.equal(selected.details.paths.length, 2);
+  assert.equal(network.mock.callCount(), 9);
+});
+
+test("Seedance timeout keeps a task ID and resume never pays again", async (t) => {
+  const { args, run, requests, ctx, bytes, mp4, cwd } = await videoFixture(t);
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const mock = t.mock.method(AbortSignal, "timeout", (ms) =>
+    ms === 720000 ? AbortSignal.abort() : timeout(ms),
+  );
+  const result = await run(args);
+  mock.mock.restore();
+  assert.match(
+    result.content[0].text,
+    /^PARTIAL: VIDEO_TASK_PENDING\nTask ID: motion-1\nNEXT: .*resume/i,
+  );
+  assert.equal(result.details.taskId, "motion-1");
+  writeFileSync(join(cwd, args.firstFrame), Buffer.from("replaced"));
+  const resume = await run({
+    type: "video",
+    action: "resume",
+    taskId: result.details.taskId,
+  });
+  assert.deepEqual(bytes(resume.details.path), mp4);
+  assert.equal(requests.length, 1);
+  assert.equal(ctx.ui.confirm.mock.callCount(), 1);
+});
+
+test("Seedance submission uncertainty and failed downloads do not trigger a second POST", async (t) => {
+  const { args, run, reply, requests, mp4, bytes, file } =
+    await videoFixture(t);
+  reply.uncertain = true;
+  const unknown = await run(args);
+  assert.match(
+    unknown.content[0].text,
+    /^FAIL: VIDEO_SUBMIT_UNCERTAIN\nNEXT: Check provider task history/,
+  );
+  reply.uncertain = false;
+  await run(args);
+  assert.equal(requests.length, 1);
+  reply.mp4 = Buffer.from("not an MP4");
+  const failed = await run({ ...args, out: file("other.mp4") });
+  assert.equal(failed.details.code, "BAD_VIDEO_DOWNLOAD");
+  assert.equal(failed.details.taskId, "motion-2");
+  reply.mp4 = mp4;
+  const result = await run({
+    action: "resume",
+    type: "video",
+    taskId: failed.details.taskId,
+  });
+  assert.deepEqual(bytes(result.details.path), mp4);
+  assert.equal(requests.length, 2);
+});
+
+test("Seedance validates file paths and obtains consent before submission", async (t) => {
+  const { args, run, file, cwd, ctx, network } = await videoFixture(t);
+  writeFileSync(join(cwd, file("broken.png")), "invalid");
+  for (const lastFrame of ["your_mods/Other/frame.png", file("broken.png")]) {
+    const bad = await run({ ...args, lastFrame }).catch((e) => e);
+    assert.ok(bad instanceof Error || !bad.details.ok);
+  }
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+  ctx.ui.confirm = async () => false;
+  const cancelled = await run(args);
+  assert.equal(cancelled.details.ok, false);
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test("Seedance keeps the cached task independent of the exported MP4", async (t) => {
+  const { args, run, requests, bytes, mp4, cwd, reply } = await videoFixture(t);
+  const first = await run(args);
+  rmSync(join(cwd, args.out));
+  const second = await run(args);
+  assert.equal(second.details.ok, true, second.content[0].text);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(bytes(second.details.path), mp4);
+  const restored = await run({
+    action: "resume",
+    type: "video",
+    taskId: first.details.taskId,
+  });
+  assert.equal(restored.details.ok, true);
+  assert.equal(requests.length, 2);
+  reply.uncertain = true;
+  await run(args);
+  await run(args);
+  assert.equal(requests.length, 3);
 });

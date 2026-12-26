@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
@@ -18,6 +18,7 @@ import { truncate } from "./tool-output.ts";
 import {
   checkedPath,
   findBoundMod,
+  jobPath,
   modFile,
   portablePath,
   publishArtOutput,
@@ -218,6 +219,8 @@ export async function generateArtwork(
     out,
     source,
     reference,
+    firstFrame,
+    lastFrame,
     prompt,
     block,
     palette,
@@ -233,7 +236,7 @@ export async function generateArtwork(
     const submit = action === "generate";
     if (
       !["generate", "resume", "finish"].includes(action) ||
-      (submit && (!reference || taskId)) ||
+      (submit && ((!firstFrame && !reference) || taskId)) ||
       size ||
       playerRef ||
       chromaKey ||
@@ -241,13 +244,28 @@ export async function generateArtwork(
       (frames && action !== "finish")
     )
       throw Error("INVALID_VIDEO_OPTIONS");
-    const target =
+    let target =
       out === undefined ? undefined : modFile(root, mod, out, ".mp4");
-    if (target) checkedPath(root, target, "file");
+    const existing = target && checkedPath(root, target, "file");
     if (submit && !target) throw Error("INVALID_PATH");
-    const name = submit
+    let name = submit
       ? createHash("sha256").update(target!).digest("hex")
       : videoJob(root, mod, taskId);
+    if (submit && firstFrame) {
+      // Keep incomplete jobs reserved, even if the requested MP4 already exists.
+      const base = name;
+      for (
+        let i = 1;
+        checkedPath(
+          root,
+          join(jobPath(root, mod, "video-", name), "source.mp4"),
+          "file",
+        );
+        i++
+      )
+        name = base + "-" + i;
+      if (existing) target = target!.slice(0, -4) + "_" + randomUUID() + ".mp4";
+    }
     const result = await runArtGeneration(
       {
         action: submit ? "generate" : "process",
@@ -256,6 +274,8 @@ export async function generateArtwork(
         type: "video",
         reference: reference ?? "",
         source: reference,
+        firstFrame,
+        lastFrame,
         block,
         prompt,
         palette,
@@ -409,7 +429,12 @@ export async function generateArtwork(
 function recovery(code: string, d: Result) {
   if (code === "INVALID_TILE_SIZE")
     return "Supply tileSize as [width, height] in world tiles.";
-  if (code === "VIDEO_TASK_PENDING" || code === "VIDEO_RESUME_REQUIRED")
+  if (code === "VIDEO_TASK_PENDING")
+    return "Resume this task with its task ID. Do not submit it again.";
+  if (
+    code === "VIDEO_RESUME_REQUIRED" ||
+    (code === "BAD_VIDEO_DOWNLOAD" && d.taskId)
+  )
     return "Use generate_2d_asset with action=resume and the saved task ID. Do not submit again.";
   if (code === "VIDEO_SUBMIT_UNCERTAIN")
     return "Check provider task history. Do not submit again.";
@@ -463,7 +488,25 @@ export async function artReply(
   const png =
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
-  if (png) {
+  if (details.ok && typeof output === "string" && /\.mp4$/i.test(output)) {
+    lines.push("Task ID: " + details.taskId);
+    const info = details.video as
+      import("./battle-video-decode.ts").VideoSource | undefined;
+    if (info)
+      lines.push(
+        "Video: " + info.width + " × " + info.height,
+        "Frame rate: " + info.fps + " FPS",
+        "Duration: " + Number(info.duration.toFixed(2)) + " s",
+        "Frames: " + info.frameCount,
+      );
+    lines.push("", "[Source Video](" + markdownPath(output) + ")");
+  } else if (
+    !details.ok &&
+    (details.taskId || code === "VIDEO_SUBMIT_UNCERTAIN")
+  ) {
+    lines[0] += ": " + code;
+    if (details.taskId) lines.push("Task ID: " + details.taskId);
+  } else if (png) {
     if (typeof details.firstFrame === "string") {
       lines.push(
         "Game frame: " + details.width + " × " + details.height,

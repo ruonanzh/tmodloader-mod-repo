@@ -183,6 +183,10 @@ test("submit once, resume safely and reselect cached MP4 frames offline", async 
       "VIDEO_CACHE_MISMATCH",
       file,
     );
+    if (file === "reference.png") {
+      // Recovering a paid MP4 does not need sprite data for legacy extraction.
+      assert.equal((await call("resume")).ok, true);
+    }
     writeFileSync(target, original);
   }
   assert.equal(network.mock.callCount(), 4);

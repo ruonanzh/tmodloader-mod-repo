@@ -55,6 +55,8 @@ export type ArtParams = {
   size?: number[];
   taskId?: string;
   videoOut?: string;
+  firstFrame?: string;
+  lastFrame?: string;
   source?: string;
   sources?: string[];
   frames?: number | number[];
