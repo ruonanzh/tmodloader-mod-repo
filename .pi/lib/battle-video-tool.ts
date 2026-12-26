@@ -278,7 +278,7 @@ export async function runBattleVideoTool(
       type: "text",
       text:
         requireArtPrompt(params.prompt) +
-        "\n\nKeep the camera fixed. Preserve the character design, size, pixel scale, facing direction and background color of the starting frame. Keep the entire character inside the frame.",
+        "\n\nKeep the camera fixed. Preserve the character design, size, pixel scale, facing direction and background color of the starting frame. Keep the character and all moving parts fully visible within the frame throughout the animation.",
     };
     const config = await loadArkConfig(pi);
     const endpoint = config.baseUrl + "/contents/generations/tasks";

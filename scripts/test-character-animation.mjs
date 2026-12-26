@@ -42,21 +42,44 @@ test("the assembly example keeps all eight walk and six attack frames unchanged"
 });
 
 test("the animation examples share each character's approved frame and canvas", () => {
-  const calls=[...skill("2d-animation").matchAll(/```json\s+([\s\S]*?)```/g)].map(m=>JSON.parse(m[1]));
-  const assassin = calls.filter(p => p.action === "animate" && p.source.includes("/assassin/"));
-  assert.deepEqual(assassin.map(p => [p.frames.length, p.duration]), [[8, 0.8], [6, 0.8]]);
+  const calls = [
+    ...skill("2d-animation").matchAll(/```json\s+([\s\S]*?)```/g),
+  ].map((m) => JSON.parse(m[1]));
+  const assassin = calls.filter(
+    (p) => p.action === "animate" && p.source.includes("/assassin/"),
+  );
+  assert.deepEqual(
+    assassin.map((p) => [p.frames.length, p.duration]),
+    [
+      [8, 0.8],
+      [6, 0.8],
+    ],
+  );
   const sheet = skill("2d-sheet").match(/combine-actions\.mjs([\s\S]*?)```/)[1];
   const [walk, attack, combined] = sheet.match(/your_mods\/[^\s]+\.png/g);
-  assert.deepEqual([walk, attack], assassin.map(p => p.out));
-  assert.ok(combined && !calls.some(p => p.out === combined), combined);
-  const firsts=new Map();
-  for (const job of calls.filter(p=>p.type==="video"&&p.action==="generate")) {
-    const project=job.out.split("/")[1];
-    const pose=calls.find(p=>p.type==="first_frame"&&p.out.replace(/\.png$/, ".first.png")===job.firstFrame);
+  assert.deepEqual(
+    [walk, attack],
+    assassin.map((p) => p.out),
+  );
+  assert.ok(combined && !calls.some((p) => p.out === combined), combined);
+  const firsts = new Map();
+  for (const job of calls.filter(
+    (p) => p.type === "video" && p.action === "generate",
+  )) {
+    const project = job.out.split("/")[1];
+    const pose = calls.find(
+      (p) =>
+        p.type === "first_frame" &&
+        p.out.replace(/\.png$/, ".first.png") === job.firstFrame,
+    );
     assert.ok(pose);
-    if(firsts.has(project))assert.equal(firsts.get(project),job.firstFrame);
-    firsts.set(project,job.firstFrame);
-    for(const action of calls.filter(p=>p.source===job.out))assert.deepEqual(action.size,pose.size);
+    if (firsts.has(project)) assert.equal(firsts.get(project), job.firstFrame);
+    firsts.set(project, job.firstFrame);
+    for (const action of calls.filter((p) => p.source === job.out))
+      assert.deepEqual(
+        action.size,
+        pose.size.map((n) => 2 * Math.ceil(n / 0.9)),
+      );
   }
-  assert.ok(firsts.size>=2);
+  assert.ok(firsts.size >= 2);
 });

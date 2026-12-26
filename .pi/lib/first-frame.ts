@@ -24,7 +24,7 @@ import {
 } from "./static-art.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 
-const sizes = { compact: 75, standard: 60, wide: 45 };
+const subjectRatio = 0.45;
 
 export function firstFrameCanvas(
   width: number,
@@ -38,15 +38,23 @@ export function firstFrameCanvas(
 }
 
 export function firstFrameTarget(params: ArtParams, reference?: Buffer) {
-  if (params.size) return staticTarget(params.size);
-  const { width, height } = reference
+  const fallback = reference
     ? readPngSize(reference)
     : { width: 64, height: 64 };
-  return staticTarget([width, height]);
+  const [width, height] = params.size ?? [fallback.width, fallback.height];
+  const block = params.block ?? 2;
+  if (
+    !Number.isSafeInteger(block) ||
+    block < 1 ||
+    block > Math.min(width, height)
+  )
+    throw Error("INVALID_BLOCK");
+  const expand = (n: number) => Math.ceil(n / (subjectRatio * block)) * block;
+  return staticTarget([expand(width), expand(height)]);
 }
 
 // Unfake uses an unordered map to pick a dominant color. Resolve tied
-// winning colors in source order so changing the video framing is repeatable.
+// winning colors in source order so repeated exports are stable.
 function stableColors(input: PngImage, reduced: PngImage, scale: number) {
   if (scale === 1) return;
   const counts = new Map<number, number>();
@@ -147,16 +155,9 @@ export async function generateFirstFrame(
 ) {
   const out = artOutput(root, mod, { action: "process", out: params.out });
   if (!out) throw Error("INVALID_PATH");
-  const framing = params.framing ?? "standard";
   const target = firstFrameTarget(params, reference);
   const block = params.block ?? 2;
   const game = decodePng(target);
-  if (
-    !Number.isSafeInteger(block) ||
-    block < 1 ||
-    block > Math.min(game.width, game.height)
-  )
-    throw Error("INVALID_BLOCK");
   const image = decodePng(raw);
   if (params.chromaKey) removeChromaKey(image, params.chromaKey, palette);
   // The approved video frame stays free of the game outline.
@@ -177,52 +178,37 @@ export async function generateFirstFrame(
   const key = selectStaticChromaKey(colors.size ? [...colors] : undefined);
   const subject = cropPixels(image, subjectBounds([image]));
   const [canvasWidth, canvasHeight] = firstFrameCanvas(game.width, game.height);
-  const frames = [];
-  for (const [name, percent] of Object.entries(sizes)) {
-    signal?.throwIfAborted();
-    const scaled = fitImage(
-      subject,
-      Math.round((canvasWidth * percent) / 100),
-      Math.round((canvasHeight * percent) / 100),
-    );
-    const video = newImage(canvasWidth, canvasHeight);
-    const bounds = subjectBounds([scaled]);
-    const [, , width, height] = bounds;
-    const x = Math.floor((canvasWidth - width) / 2);
-    const y = Math.floor((canvasHeight - height) / 2);
-    blitNearest(video, cropPixels(scaled, bounds), x, y, 1);
-    const pose = newImage(game.width, game.height);
-    await pixelateCanvas(video, pose, block, signal);
-    await styleFrames([pose], block, signal, palette ?? null);
-    const fill = Number.parseInt(key.slice(1), 16) * 256 + 255;
-    for (let i = 0; i < video.rgba.length; i += 4)
-      if (!video.rgba[i + 3]) video.rgba.writeUInt32BE(fill, i);
-    frames.push({
-      name,
-      percent,
-      x,
-      y,
-      width,
-      height,
-      png: encodePng(video),
-      game: encodePng(pose),
-    });
-  }
-  const selected = frames.find((f) => f.name === framing)!;
-  const png = selected.game;
+  const scaled = fitImage(
+    subject,
+    Math.round(canvasWidth * subjectRatio),
+    Math.round(canvasHeight * subjectRatio),
+  );
+  const video = newImage(canvasWidth, canvasHeight);
+  const bounds = subjectBounds([scaled]);
+  const x = Math.floor((canvasWidth - bounds[2]) / 2);
+  const y = Math.floor((canvasHeight - bounds[3]) / 2);
+  blitNearest(video, cropPixels(scaled, bounds), x, y, 1);
+  await pixelateCanvas(video, game, block, signal);
+  await styleFrames([game], block, signal, palette ?? null);
+  const character = cropPixels(game, subjectBounds([game]));
+  const png = encodePng(game);
+  const transparent = encodePng(video);
+  const fill = Number.parseInt(key.slice(1), 16) * 256 + 255;
+  for (let i = 0; i < video.rgba.length; i += 4)
+    if (!video.rgba[i + 3]) video.rgba.writeUInt32BE(fill, i);
+  const firstFrame = encodePng(video);
   const player = await playerPreview(root, mod, signal);
   signal?.throwIfAborted();
   const name = basename(out, extname(out));
   const html = renderArtCard(name, reference, png, 1, undefined, undefined, {
-    frames,
-    framing,
+    firstFrame,
+    character: encodePng(character),
     raw,
     player,
-    subject: encodePng(subject),
+    transparent,
     key,
     block,
   });
-  const firstFrame = selected.png;
   return {
     ok: true,
     ...publishArtwork(root, mod, out, png, html, undefined, {
@@ -233,8 +219,8 @@ export async function generateFirstFrame(
     height: game.height,
     canvasWidth,
     canvasHeight,
-    framing,
-    percent: sizes[framing],
+    characterWidth: character.width,
+    characterHeight: character.height,
     chromaKey: key,
   };
 }

@@ -13,9 +13,8 @@ artwork selection and paid generation.
 Choose actions that support the requested behavior.
 Reuse poses and movement code where appropriate.
 
-Choose one frame size and starting pose for the
-character. Leave room for the widest and tallest
-planned movements.
+Choose one starting pose for the character.
+Use the same approved starting frame for all actions.
 
 Examples:
 
@@ -33,13 +32,44 @@ Examples:
 For an existing character, check its frame layout and
 drawing code. See [sprite sheets](../2d-sheet/SKILL.md).
 
+## Choose the character size
+
+Use the player's requested size when available.
+For a new character, compare its visible size with
+similar vanilla characters.
+
+Include the character's equipment, wings and tail.
+The tool adds space for movement.
+
+Examples of visible sizes in vanilla Terraria:
+
+| Character | Size in pixels |
+|---|---|
+| Butterfly | 22 × 20 |
+| Bunny | 28 × 26 |
+| Cave Bat | 26 × 18 |
+| Guide | 26 × 46 |
+| Zombie | 34 × 46 |
+| Skeleton Archer | 42 × 52 |
+| Hornet minion | 34 × 34 |
+| Unicorn mount | 78 × 64 |
+| Queen Bee | 150 × 134 |
+| Eye of Cthulhu | 110 × 152 |
+
+These sizes are examples from individual frames.
+Adapt them to the requested design.
+
+The NPC width and height in the game data describe
+the hitbox. They can differ from the visible size.
+
 ## Create a starting frame
 
 Choose a pose that shows the character, equipment
 and facing direction.
 
-Check the character at game size. Adjust the canvas
-and framing together before generating motion.
+Set `size` to the desired width and height of the
+character in game pixels. The tool preserves the
+aspect ratio and centers the character.
 
 Use `generate_2d_asset`. Adapt these examples to the
 player's request.
@@ -52,20 +82,31 @@ player's request.
   "type": "first_frame",
   "prompt": "A small amethyst fox with large ears, violet fur and a fluffy white-tipped tail. Standing on all four legs, facing left.",
   "reference": "your_mods/crystal/.preview/fox_reference.png",
-  "size": [80, 56],
-  "framing": "compact",
+  "size": [60, 42],
   "out": "your_mods/crystal/.preview/fox_v1.png"
 }
 ```
 
-### Humanoid
+### Town NPC
+
+```json
+{
+  "action": "generate",
+  "type": "first_frame",
+  "prompt": "A raccoon gardener wearing a sunflower straw hat and a green apron. Stand upright facing left.",
+  "size": [48, 48],
+  "out": "your_mods/gardener/.preview/raccoon_v1.png"
+}
+```
+
+### Humanoid enemy
 
 ```json
 {
   "action": "generate",
   "type": "first_frame",
   "prompt": "A masked assassin in a crimson hood and dark leather armor. Hold a silver saber low. Stand in profile facing left.",
-  "size": [112, 88],
+  "size": [64, 52],
   "out": "your_mods/assassin/.preview/assassin_v1.png"
 }
 ```
@@ -77,8 +118,7 @@ player's request.
   "action": "generate",
   "type": "first_frame",
   "prompt": "A frost dragon with crystal horns, skeletal wings and a long tail. Hover in profile facing left with wings raised.",
-  "size": [368, 296],
-  "framing": "wide",
+  "size": [164, 132],
   "out": "your_mods/frost/.preview/dragon_v1.png"
 }
 ```
@@ -91,41 +131,39 @@ player's request.
   "type": "first_frame",
   "prompt": "A mechanical wolf mount with a leather saddle. Stand on all four legs facing left. No rider.",
   "playerRef": "your_mods/wolf/.preview/player_wolf.png",
-  "size": [128, 96],
+  "size": [96, 64],
   "out": "your_mods/wolf/.preview/mount_v1.png"
 }
 ```
 
-## Adjust the framing
+## Adjust the character size
 
-Reuse the saved raw PNG to adjust the starting frame
-before approval.
+Reuse the saved raw PNG to change the character
+size before approval.
 
-Example: increase the canvas and leave more room
-for a sword attack.
+Example: make the fox smaller.
 
 ```json
 {
   "action": "finish",
   "type": "first_frame",
-  "source": "your_mods/assassin/.preview/assassin_v1.raw.png",
-  "size": [144, 116],
-  "framing": "wide",
-  "out": "your_mods/assassin/.preview/assassin_v2.png"
+  "source": "your_mods/crystal/.preview/fox_v1.raw.png",
+  "size": [48, 32],
+  "out": "your_mods/crystal/.preview/fox_v2.png"
 }
 ```
 
 ## Review the starting frame
 
-Open the First Frame Card. Check the design, game size,
-facing direction and room for movement.
+Open the First Frame Card. Check the design,
+game size and facing direction.
 
 Share the card and starting frame with the player.
 
 ```md
-[First Frame Card](your_mods/assassin/.preview/assassin_v2.modpage.html)
+[First Frame Card](your_mods/assassin/.preview/assassin_v1.modpage.html)
 
-[First Frame PNG](your_mods/assassin/.preview/assassin_v2.first.png)
+[First Frame PNG](your_mods/assassin/.preview/assassin_v1.first.png)
 ```
 
 Ask the player to approve the starting frame before
@@ -149,7 +187,7 @@ Example: keep the assassin walking in place.
 {
   "action": "generate",
   "type": "video",
-  "firstFrame": "your_mods/assassin/.preview/assassin_v2.first.png",
+  "firstFrame": "your_mods/assassin/.preview/assassin_v1.first.png",
   "prompt": "Walk briskly in place. Alternate both legs through full strides. Swing the opposite arms. Keep the saber low.",
   "out": "your_mods/assassin/.preview/walk_v1.mp4"
 }
@@ -177,8 +215,8 @@ Example: return to the starting stance after one strike.
 {
   "action": "generate",
   "type": "video",
-  "firstFrame": "your_mods/assassin/.preview/assassin_v2.first.png",
-  "lastFrame": "your_mods/assassin/.preview/assassin_v2.first.png",
+  "firstFrame": "your_mods/assassin/.preview/assassin_v1.first.png",
+  "lastFrame": "your_mods/assassin/.preview/assassin_v1.first.png",
   "prompt": "Draw the saber back. Step forward and slash once. Return to the starting stance.",
   "out": "your_mods/assassin/.preview/attack_v1.mp4"
 }
@@ -228,8 +266,8 @@ videos. Select frames from the current video.
 
 ## Finish the animation
 
-Use `process_2d_asset` with the game frame size
-of the approved starting frame.
+Use the `Game frame` dimensions returned by
+`first_frame` for every action of the character.
 
 ### Uniform sampling
 
@@ -238,7 +276,7 @@ of the approved starting frame.
   "action": "animate",
   "type": "video",
   "source": "your_mods/frost/.preview/fly_v1.mp4",
-  "size": [368, 296],
+  "size": [366, 294],
   "out": "your_mods/frost/.preview/fly_v1.png"
 }
 ```
@@ -271,6 +309,20 @@ of the approved starting frame.
 }
 ```
 
+### Select a greeting
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/gardener/.preview/greet_v1.mp4",
+  "size": [108, 108],
+  "frames": [0, 8, 12, 16, 20, 24, 30, 38, 46, 51, 55, 59, 62, 65, 70],
+  "duration": 1.25,
+  "out": "your_mods/gardener/.preview/greet_v1.png"
+}
+```
+
 ### Hold a pose
 
 Repeat the charging pose to extend the preparation.
@@ -280,7 +332,7 @@ Repeat the charging pose to extend the preparation.
   "action": "animate",
   "type": "video",
   "source": "your_mods/frost/.preview/cast_v1.mp4",
-  "size": [368, 296],
+  "size": [366, 294],
   "frames": [0, 18, 43, 43, 43, 54, 86, 96],
   "duration": 1.2,
   "out": "your_mods/frost/.preview/cast_v1.png"
@@ -298,7 +350,7 @@ Example: play a four-frame wingbeat in 0.4 seconds.
   "action": "animate",
   "type": "video",
   "source": "your_mods/frost/.preview/fly_v1.mp4",
-  "size": [368, 296],
+  "size": [366, 294],
   "frames": [4, 12, 21, 29],
   "duration": 0.4,
   "out": "your_mods/frost/.preview/fly_v2.png"

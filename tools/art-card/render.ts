@@ -141,21 +141,12 @@ ${panel(wall ? "Wall connections" : "Tile connections", shapes, 416)}</main>
 }
 
 type FirstFrame = {
-  frames: {
-    name: string;
-    percent: number;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    png: Buffer;
-    game: Buffer;
-  }[];
-  framing: string;
+  firstFrame: Buffer;
+  character: Buffer;
   key: string;
   block: number;
   raw: Buffer;
-  subject: Buffer;
+  transparent: Buffer;
   player?: Buffer;
 };
 
@@ -166,80 +157,49 @@ function firstFrameViews(
   game: Buffer,
 ) {
   const { width, height } = readPngSize(game);
-  const zoom = Math.max(
-    1,
-    Math.min(8, Math.floor(Math.min(230 / width, 195 / height))),
-  );
+  const { width: w, height: h } = readPngSize(pose.character);
+  const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(230 / w, 195 / h))));
   const figure = (png: Buffer, label: string, scale = 1) => {
     const size = readPngSize(png);
     return `<figure>${img(png, size.width * scale, size.height * scale, label)}<figcaption>${label}</figcaption></figure>`;
   };
   const download = (png: Buffer, suffix: string, text: string) =>
     `<a download="${escape(title)}${suffix}.png" href="data:image/png;base64,${png.toString("base64")}">${text} ↓</a>`;
-  const { width: cw, height: ch } = readPngSize(pose.frames[0].png);
-  const variants = (content: (f: FirstFrame["frames"][number]) => string) =>
-    pose.frames
-      .map((f) => `<div class="variant ${f.name}">${content(f)}</div>`)
-      .join("");
-  const controls = pose.frames
-    .map(
-      (f) =>
-        `<label><input name="framing" type="radio" value="${f.name}" ${f.name === pose.framing ? "checked" : ""}>${f.name}<b>${f.percent}%</b></label>`,
-    )
-    .join("");
-  const panels = pose.frames
-    .map(
-      (f) =>
-        `<div class="variant ${f.name}">
-      <div class="canvas"><div style="width:${(100 * f.width) / cw}%;height:${(100 * f.height) / ch}%;left:${(100 * f.x) / cw}%;top:${(100 * f.y) / ch}%"></div></div>
-      <div class="metrics"><span>Subject<b>${f.width} × ${f.height}</b></span><span>Left / Right<b>${f.x} / ${cw - f.width - f.x}</b></span><span>Top / Bottom<b>${f.y} / ${ch - f.height - f.y}</b></span></div>
-      ${download(f.png, "." + f.name + ".first", "First Frame PNG")}
-    </div>`,
-    )
-    .join("");
+  const { width: cw, height: ch } = readPngSize(pose.firstFrame);
   return `<style>
-.art-card{max-width:1140px;overflow-wrap:anywhere}
-.art-card h1,.art-card h2{font-family:inherit;margin:0 0 14px}
+.art-card{max-width:1080px;overflow-wrap:anywhere}
+.art-card h1,.art-card h2{font-family:inherit;margin:0 0 12px}
 .art-card h2{font-size:18px}
-.art-card section{border-radius:14px;overflow:auto}
-.art-card .poses{display:grid;gap:16px;grid-template-columns:1.2fr 1fr}
-.pose-left{display:grid;gap:16px;min-width:0}
-.poses a{color:var(--accent);text-decoration:none}
+.art-card section{border-radius:12px;overflow:auto}
+.poses{display:grid;gap:14px}
+.poses header,.poses nav,.pose-native,.pictures{display:flex;justify-content:safe center;align-items:center;gap:20px}
+.poses header,.poses nav{flex-wrap:wrap}
+.poses header{color:var(--accent);justify-content:space-between}
 .poses figure{margin:0;display:grid;justify-items:center;align-items:center;gap:10px}
-.poses figcaption,.metrics,.poses small{color:#c2d1e5;font-size:14px}
-.pictures,.choices,.metrics,.downloads{display:flex;gap:10px;justify-content:space-evenly;align-items:center}
-.pictures>.variant{flex:1;min-width:0}
+.poses figcaption,.poses small{color:#c2d1e5;font-size:14px}
 .pictures figure{flex:1;min-width:0;grid-template-rows:208px auto}
 .pictures img{max-width:100%;max-height:100%;object-fit:contain}
-.pictures>figure:first-child img{image-rendering:auto;width:100%;height:100%}
-.downloads{margin:14px auto 0}
-.pose-native{display:flex;gap:24px;justify-content:safe center;align-items:flex-end;background:#344b61;border-radius:10px;padding:14px;min-height:172px;overflow:auto;margin-bottom:12px}
+.pictures figure:first-child img{image-rendering:auto;width:100%;height:100%}
+.pose-native{align-items:end;overflow:auto;padding:14px;background:#344b61;border-radius:8px;margin-bottom:6px}
 .poses .video{text-align:center}
-.poses .video label{margin:0;cursor:pointer}
-.choices{margin:15px 0}
-.choices label{flex:1;position:relative;padding:6px;border:1px solid var(--frame);border-radius:8px}
-.choices input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
-.choices label:focus-within{outline:2px solid white}
-.choices label:has(:checked){background:var(--accent);color:#111827}
-.poses b{display:block;font-size:16px}
-.canvas{position:relative;width:min(100%,${Math.min(400, (360 * cw) / ch)}px);aspect-ratio:${cw} / ${ch};margin:auto;border-radius:10px;background:repeating-conic-gradient(#2a3849 0 25%,#303f51 0 50%) 0 /24px 24px}
-.canvas div{position:absolute;background:url(data:image/png;base64,${pose.subject.toString("base64")}) center / 100% 100% no-repeat}
+.poses .video label{margin:12px 0 0;cursor:pointer}
+.poses .canvas{width:min(100%,${Math.min(460, (300 * cw) / ch)}px);margin:auto;background:repeating-conic-gradient(#2a3849 0 25%,#303f51 0 50%) 0 /24px 24px}
+.poses .canvas img{width:100%;height:auto;image-rendering:auto}
 .video:has(#key:checked) .canvas{background:${pose.key}}
-.metrics{margin:12px 0}.metrics b{color:var(--text)}
-.poses .variant{display:none}
-${pose.frames.map((f) => `.poses:has(input[value="${f.name}"]:checked) .${f.name}{display:block}`).join("")}
-@container(max-width:780px){.art-card .poses{grid-template-columns:1fr}}
+.poses a{color:var(--accent);text-decoration:none}
+@container(max-width:540px){.pictures{flex-direction:column}.pictures figure{width:100%}}
 </style>
 <div class="poses">
-<div class="pose-left"><section><h2>First frame · ${width} × ${height} px</h2>
-<div class="pictures">${figure(pose.raw, "Source")}${variants((f) => figure(f.game, "Game PNG · " + zoom + "×", zoom))}</div>
-<div class="downloads">${download(pose.raw, ".raw", "Raw PNG")}${variants((f) => download(f.game, "." + f.name, "Game PNG"))}</div></section>
+<header><strong>First Frame</strong><span>Character ${w} × ${h} px　·　Game frame ${width} × ${height} px</span></header>
+<section class="pictures">${figure(pose.raw, "Source")}${figure(pose.character, "Game PNG · " + zoom + "×", zoom)}</section>
 <section><h2>Game size · 1×</h2><div class="pose-native">
-${pose.player ? figure(pose.player, "Player") : ""}${variants((f) => figure(f.game, "Character"))}${original ? figure(original, "Reference") : ""}</div>
-<small>Offline comparison · ${pose.block} × ${pose.block} px blocks</small></section></div>
+${pose.player ? figure(pose.player, "Player") : ""}${figure(pose.character, "Character")}${original ? figure(original, "Reference") : ""}</div>
+<small>Offline comparison · ${pose.block} × ${pose.block} px blocks</small></section>
 <section class="video"><h2>Video first frame · ${cw} × ${ch} px</h2>
-<label><input type="checkbox" id="key"> Show background ${pose.key}</label>
-<div class="choices">${controls}</div>${panels}</section></div>`;
+<div class="canvas">${img(pose.transparent, cw, ch, "Video first frame")}</div>
+<label><input type="checkbox" id="key"> Show background ${pose.key}</label></section>
+<nav>${download(pose.raw, ".raw", "Raw PNG")}${download(game, "", "Game PNG")}${download(pose.firstFrame, ".first", "First Frame PNG")}</nav>
+</div>`;
 }
 
 type Motion = {
@@ -350,7 +310,7 @@ export function renderArtCard(
     placed &&
     ("indices" in placed
       ? motionViews(name, placed, asset)
-      : "frames" in placed
+      : "firstFrame" in placed
         ? firstFrameViews(name, placed, original, asset)
         : "surface" in placed
           ? terrainViews(placed, original, asset)

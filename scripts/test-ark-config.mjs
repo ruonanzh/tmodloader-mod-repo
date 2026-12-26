@@ -111,13 +111,13 @@ test(
         "cn",
         "https://ark.cn-beijing.volces.com",
         "doubao-seedream-5-5-261028",
-        "doubao-seedance-2-5-flash-261115",
+        "doubao-seedance-2-6-flash-261215",
       ],
       [
         "global",
         "https://ark.ap-southeast.bytepluses.com",
         "dola-seedream-5-5-261028",
-        "dreamina-seedance-2-5-flash-261115",
+        "dreamina-seedance-2-6-flash-261215",
       ],
     ]) {
       const [region, site, image, video] = row;

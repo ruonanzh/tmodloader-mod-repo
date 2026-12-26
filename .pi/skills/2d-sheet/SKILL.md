@@ -44,8 +44,9 @@ For layered previews, composite from back to front. Check timing, dyes, alignmen
 
 ## Combine character animations
 
-Use the same starting frame, game frame size and
-pixel block size for all actions of a character.
+Use the same approved starting frame, returned
+game frame size and pixel block size for all
+actions of a character.
 
 If the game uses separate textures, use the finished
 PNGs directly.

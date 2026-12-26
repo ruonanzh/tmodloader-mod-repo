@@ -58,7 +58,7 @@ test("the trusted workspace exposes direct art tools without loading project art
       referenceParams.action.anyOf.map((v) => v.const),
       ["generate", "finish", "resume"],
     );
-    assert.deepEqual(referenceParams.framing.anyOf.map(v => v.const), ["compact", "standard", "wide"]);
+    assert.equal("framing" in referenceParams, false);
     assert.ok(!Object.hasOwn(referenceParams, "preview"));
     const local = definitions.find(
       (t) => t.name === "process_2d_asset",

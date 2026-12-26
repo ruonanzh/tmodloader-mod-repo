@@ -344,7 +344,6 @@ export async function generateArtwork(
     palette,
     delivery: type === "image" ? "png" : type,
     duration: input.duration,
-    framing: input.framing,
     tileSize: input.tileSize,
     states: input.states,
     size: food || type === "furniture" || terrain ? undefined : size,
@@ -543,9 +542,9 @@ export async function artReply(
       );
     } else if (typeof details.firstFrame === "string") {
       lines.push(
+        "Character size: " + details.characterWidth + " × " + details.characterHeight,
         "Game frame: " + details.width + " × " + details.height,
         "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
-        "Framing: " + details.framing + " (" + details.percent + "%)",
         "",
         "[First Frame Card](" + markdownPath(String(details.card)) + ")",
         "",
