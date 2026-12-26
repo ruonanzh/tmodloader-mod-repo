@@ -135,11 +135,12 @@ export async function unfakePixels(
   });
 }
 
-// Outline each frame independently, then quantize the visible blocks together.
+// Outline each frame independently. Use null to keep the full color range.
 export async function styleFrames(
   frames: PngImage[],
   block: number,
   signal?: AbortSignal,
+  palette: number | readonly string[] | null = 24,
 ) {
   const step = 4 * block;
   const samples: Buffer[] = [];
@@ -171,12 +172,15 @@ export async function styleFrames(
     }
   }
   if (!samples.length) return;
-  const reduced = await unfakePixels(
-    { width: samples.length, height: 1, rgba: Buffer.concat(samples) },
-    1,
-    24,
-    signal,
-  );
+  const visible = {
+    width: samples.length,
+    height: 1,
+    rgba: Buffer.concat(samples),
+  };
+  const reduced =
+    palette === null
+      ? visible
+      : await unfakePixels(visible, 1, palette, signal);
   let index = 0;
   for (const [frame, { width, rgba }] of frames.entries()) {
     for (const offset of offsets[frame]) {

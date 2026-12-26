@@ -11,7 +11,11 @@ For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
 
 Check Main.cs and NPC.cs for the draw calls. List the actions sharing each pose.
 For NPC_1, start with the resting shape and its most compressed pose. Review the silhouette and ground contact before drawing transitions.
-Use the complete same-action frame as reference. Use the exact approved concept PNG as playerRef.
+For a new animated character, follow
+[character animation](../2d-animation/SKILL.md).
+
+For a replacement, use the matching vanilla pose
+as a reference.
 
 Review the finished pose before assembly. For a page, use one scale and pitch, then crop each corrected cell.
 

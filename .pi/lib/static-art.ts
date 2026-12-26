@@ -183,7 +183,7 @@ export function fitReference(png: Buffer, size?: number[]) {
   return encodePng(fitImage(source, width, height));
 }
 
-function fitImage(source: PngImage, width: number, height: number) {
+export function fitImage(source: PngImage, width: number, height: number) {
   const target = newImage(width, height);
   const scale = Math.min(width / source.width, height / source.height);
   const w = Math.max(1, Math.round(source.width * scale));
@@ -392,7 +392,7 @@ function colorDistance(a: Rgb, b: Rgb) {
   );
 }
 
-function isMagentaBackground([r, g, b]: Rgb) {
+export function isMagentaBackground([r, g, b]: Rgb) {
   return r - g > 55 && b - g > 50 && r > 115 && b > 100;
 }
 
@@ -575,7 +575,7 @@ export function subjectBounds(frames: PngImage[]): ArtCrop {
 }
 
 // Fit the visible subject to whole logical cells without resampling it first.
-function fitSubject(raw: PngImage, cols: number, rows: number, crop: ArtCrop) {
+export function fitSubject(raw: PngImage, cols: number, rows: number, crop: ArtCrop) {
   const [left, top, width, height] = crop;
   const scale = Math.ceil(Math.max(width / cols, height / rows));
   if (scale === 1)

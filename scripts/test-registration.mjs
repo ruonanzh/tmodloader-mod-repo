@@ -45,6 +45,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
   ]);
   const skills = readdirSync(".pi/skills").sort();
   assert.deepEqual(skills, [
+    "2d-animation",
     "2d-art",
     "2d-equipment",
     "2d-hair",

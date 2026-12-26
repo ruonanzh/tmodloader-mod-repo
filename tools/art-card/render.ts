@@ -140,6 +140,101 @@ ${panel(wall ? "Wall connections" : "Tile connections", shapes, 416)}</main>
 <main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel(wall ? "Wall sheet · 468 × 252" : "Tile sheet · page 1 of 16", page, 192)}</main>`;
 }
 
+type FirstFrame = {
+  frames: {
+    name: string;
+    percent: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    png: Buffer;
+  }[];
+  framing: string;
+  key: string;
+  block: number;
+  raw: Buffer;
+  subject: Buffer;
+  player?: Buffer;
+};
+
+function firstFrameViews(
+  title: string,
+  pose: FirstFrame,
+  original: Buffer | undefined,
+  game: Buffer,
+) {
+  const { width, height } = readPngSize(game);
+  const zoom = Math.max(
+    1,
+    Math.min(8, Math.floor(Math.min(230 / width, 195 / height))),
+  );
+  const figure = (png: Buffer, label: string, scale = 1) => {
+    const size = readPngSize(png);
+    return `<figure>${img(png, size.width * scale, size.height * scale, label)}<figcaption>${label}</figcaption></figure>`;
+  };
+  const download = (png: Buffer, suffix: string, text: string) =>
+    `<a download="${escape(title)}${suffix}.png" href="data:image/png;base64,${png.toString("base64")}">${text} ↓</a>`;
+  const controls = pose.frames
+    .map(
+      (f) =>
+        `<label><input name="framing" type="radio" value="${f.name}" ${f.name === pose.framing ? "checked" : ""}>${f.name}<b>${f.percent}%</b></label>`,
+    )
+    .join("");
+  const panels = pose.frames
+    .map(
+      (f) =>
+        `<div class="variant ${f.name}">
+      <div class="canvas"><div style="width:${f.width / 10.24}%;height:${f.height / 10.24}%;left:${f.x / 10.24}%;top:${f.y / 10.24}%">${img(pose.subject, f.width, f.height, "Video pose")}</div></div>
+      <div class="metrics"><span>Subject<b>${f.width} × ${f.height}</b></span><span>Left / Right<b>${f.x} / ${1024 - f.width - f.x}</b></span><span>Top / Bottom<b>${f.y} / ${1024 - f.height - f.y}</b></span></div>
+      ${download(f.png, "." + f.name + ".first", "First Frame PNG")}
+    </div>`,
+    )
+    .join("");
+  return `<style>
+.art-card{max-width:1140px;overflow-wrap:anywhere}
+.art-card h1,.art-card h2{font-family:inherit;margin:0 0 14px}
+.art-card h2{font-size:18px}
+.art-card section{border-radius:14px;overflow:auto}
+.art-card .poses{display:grid;gap:16px;grid-template-columns:1.2fr 1fr}
+.pose-left{display:grid;gap:16px;min-width:0}
+.poses a{color:var(--accent);text-decoration:none}
+.poses figure{margin:0;display:grid;justify-items:center;align-items:center;gap:10px}
+.poses figcaption,.metrics,.poses small{color:#c2d1e5;font-size:14px}
+.pictures,.choices,.metrics,.downloads{display:flex;gap:10px;justify-content:space-evenly;align-items:center}
+.pictures figure{flex:1;min-width:0;grid-template-rows:208px auto}
+.pictures img{max-width:100%;max-height:100%;object-fit:contain}
+.pictures figure:first-child img{image-rendering:auto;width:100%;height:100%}
+.downloads{margin:14px auto 0}
+.pose-native{display:flex;gap:24px;justify-content:safe center;align-items:flex-end;background:#344b61;border-radius:10px;padding:14px;min-height:172px;overflow:auto;margin-bottom:12px}
+.poses .video{text-align:center}
+.poses .video label{margin:0;cursor:pointer}
+.choices{margin:15px 0}
+.choices label{flex:1;position:relative;padding:6px;border:1px solid var(--frame);border-radius:8px}
+.choices input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.choices label:focus-within{outline:2px solid white}
+.choices label:has(:checked){background:var(--accent);color:#111827}
+.poses b{display:block;font-size:16px}
+.canvas{position:relative;width:min(100%,360px);aspect-ratio:1;margin:auto;border-radius:10px;background:repeating-conic-gradient(#2a3849 0 25%,#303f51 0 50%) 0 /24px 24px}
+.canvas div{position:absolute}.canvas img{width:100%;height:100%;image-rendering:auto}
+.video:has(#key:checked) .canvas{background:${pose.key}}
+.metrics{margin:12px 0}.metrics b{color:var(--text)}
+.variant{display:none}
+${pose.frames.map((f) => `.video:has(input[value="${f.name}"]:checked) .${f.name}{display:block}`).join("")}
+@container(max-width:780px){.art-card .poses{grid-template-columns:1fr}}
+</style>
+<div class="poses">
+<div class="pose-left"><section><h2>First frame · ${width} × ${height} px</h2>
+<div class="pictures">${figure(pose.raw, "Source")}${figure(game, "Game PNG · " + zoom + "×", zoom)}</div>
+<div class="downloads">${download(pose.raw, ".raw", "Raw PNG")}${download(game, "", "Game PNG")}</div></section>
+<section><h2>Game size · 1×</h2><div class="pose-native">
+${pose.player ? figure(pose.player, "Player") : ""}${figure(game, "Character")}${original ? figure(original, "Reference") : ""}</div>
+<small>Offline comparison · ${pose.block} × ${pose.block} px blocks</small></section></div>
+<section class="video"><h2>Video first frame · 1024 × 1024 px</h2>
+<label><input type="checkbox" id="key"> Show background ${pose.key}</label>
+<div class="choices">${controls}</div>${panels}</section></div>`;
+}
+
 export function renderArtCard(
   name: string,
   original: Buffer | undefined,
@@ -151,7 +246,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
-  placed?: Furniture | Terrain,
+  placed?: Furniture | Terrain | FirstFrame,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -163,9 +258,11 @@ export function renderArtCard(
   }
   const placedViews =
     placed &&
-    ("surface" in placed
-      ? terrainViews(placed, original, asset)
-      : furnitureViews(placed, original, asset));
+    ("frames" in placed
+      ? firstFrameViews(name, placed, original, asset)
+      : "surface" in placed
+        ? terrainViews(placed, original, asset)
+        : furnitureViews(placed, original, asset));
   const a = sheet?.animation;
   const facts = a
     ? `<p>${escape(a.animation ?? "Custom")} · ${a.frames} frames · ${a.frameWidth} × ${a.frameHeight} px · ${a.gap} px gap after each frame · ${a.ticksPerFrame} ticks per frame · ${a.duration} s per loop · World drop: ${a.world ? "animated" : "static image"}</p>`

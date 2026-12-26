@@ -41,7 +41,7 @@ const routes = {
 }
 const examples = text => [...text.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)].map(m => JSON.parse(m[1]))
 const read = name => readFileSync(new URL('../' + name + '/SKILL.md', overview), 'utf8')
-const pages = ['static', 'sheet', 'tile', 'item', ...Object.keys(routes)]
+const pages = ['animation', 'static', 'sheet', 'tile', 'item', ...Object.keys(routes)]
 function checkPage(name) {
   const text = read(name)
   assert.equal(text.match(/^---\r?\nname: ([\w-]+)\r?\ndescription: .+/)?.[1], name)
@@ -64,8 +64,14 @@ test('Art overview covers design approval, integration and review', () => {
   const text = read('2d-art').toLowerCase()
   assert.match(text, /after confirmation, create the artwork/)
   assert.match(text, /separate confirmation of each paid request/)
-  assert.match(read('2d-projectile'), /player's approval for poses 0, 4, 6 and 7/)
-  assert.match(read('2d-town-npc'), /player's approval for one representative pose/)
+  for (const skill of ['2d-projectile','2d-npc','2d-town-npc']) {
+    assert.ok(read(skill).includes('../2d-animation/SKILL.md'))
+  }
+  const animation = read('2d-animation')
+  assert.match(animation, /approve the starting frame/i)
+  const poses = examples(animation)
+  assert.ok(poses.some(p => p.type === 'first_frame' && p.action === 'generate'))
+  assert.ok(poses.some(p => p.type === 'first_frame' && p.action === 'finish' && p.source))
   for (const term of ['request', 'design', 'confirm', 'paid', 'cancel', 'vanilla key', 'tmodloader',
     'native size', 'silhouette', 'shading', 'pixel scale', 'transparency', 'animation', 'restore', 'validate_mod']) {
     assert.ok(text.includes(term), term)

@@ -1478,3 +1478,259 @@ test("wall uses the built-in reference, publishes four native variants and repla
       /2 × 2 wall cells.*468 × 252.*Art Card.*Wall PNG.*Item PNG/s,
     );
 });
+
+test("first_frame: offline framing changes only the video PNG and groups paths on conflict", async (t) => {
+  const { cwd, file, run, bytes, png, ctx } = await fixture(t, "generate");
+  t.mock.method(globalThis, "fetch", () => assert.fail("offline"));
+  const source = file("pose.png"),
+    out = file("my fox.png");
+  const raw = png(80, 40);
+  writeFileSync(join(cwd, source), raw);
+  writeFileSync(join(cwd, file("my fox.first.png")), "existing");
+  let game;
+  for (const [framing, side] of [
+    [undefined, 614],
+    ["wide", 461],
+    ["compact", 768],
+  ]) {
+    const reply = await run({
+      action: "finish",
+      type: "first_frame",
+      source,
+      out,
+      framing,
+    });
+    const d = reply.details;
+    assert.ok(d.ok, reply.content[0].text);
+    assert.notEqual(d.path, out);
+    assert.equal(d.firstFrame, d.path.replace(/\.png$/, ".first.png"));
+    assert.equal(d.raw, d.path.replace(/\.png$/, ".raw.png"));
+    assert.equal(d.card, d.path.replace(/\.png$/, ".modpage.html"));
+    assert.deepEqual(bytes(d.raw), raw);
+    assert.match(
+      reply.content[0].text,
+      /First Frame Card.*\n\n\[First Frame PNG\]/,
+    );
+    assert.match(reply.content[0].text, /NOTE: OUTPUT_CONFLICT/);
+    assert.match(bytes(d.card).toString(), /compact[\s\S]*standard[\s\S]*wide/);
+    const v = decodePng(bytes(d.firstFrame));
+    assert.deepEqual([v.width, v.height], [1024, 1024]);
+    const x = Math.floor((1024 - side) / 2);
+    const pixel = (x) => v.rgba.readUInt32BE((512 * 1024 + x) * 4);
+    assert.equal(pixel(x - 1), 0xff00ffff);
+    assert.equal(pixel(x), 0x204080ff);
+    assert.equal(pixel(x + side - 1), 0x204080ff);
+    assert.equal(pixel(x + side), 0xff00ffff);
+    game ??= bytes(d.path);
+    assert.deepEqual(bytes(d.path), game);
+    const p = decodePng(game);
+    assert.deepEqual([p.width, p.height], [64, 64]);
+    const row = p.rgba.subarray(64 * 32 * 4, 64 * 33 * 4);
+    const edge = row.findIndex((v, i) => i % 4 === 3 && v === 255) - 3;
+    assert.ok(edge >= 0);
+    assert.equal(row.readUInt32BE(edge), 0x112143ff);
+    assert.equal(row.readUInt32BE(edge + 8), 0x204080ff);
+  }
+  assert.equal(bytes(file("my fox.first.png")).toString(), "existing");
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+});
+
+test("first_frame: retain original design colors and adapt prompt to optional references", async (t) => {
+  const { cwd, file, reference, run, bytes, png } = await fixture(
+    t,
+    "generate",
+  );
+  useArkImageCredential(t, cwd);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    const req = JSON.parse(init.body);
+    requests.push(req);
+    const [w, h] = req.size.split("x").map(Number);
+    return arkPngResponse(png(w, h));
+  });
+  for (const params of [
+    {},
+    { playerRef: reference },
+    { reference, playerRef: reference },
+  ]) {
+    const reply = await run({
+      action: "generate",
+      type: "first_frame",
+      prompt: "Front-facing bat.",
+      ...params,
+      out: file("bat" + requests.length + ".png"),
+    });
+    assert.ok(reply.details.ok, reply.content[0].text);
+    const req = requests.at(-1);
+    assert.equal(req.background, "transparent");
+    assert.match(
+      req.prompt,
+      /^Front-facing bat\. Draw one complete full-body pixel art sprite/,
+    );
+    assert.equal(req.image?.length ?? 0, Object.keys(params).length);
+    assert.equal(
+      req.prompt.includes("Use image 1 only for pixel art style"),
+      !!params.reference,
+    );
+    if (params.playerRef)
+      assert.ok(
+        req.prompt.includes(
+          "Use image " + req.image.length + " as the primary design reference.",
+        ),
+      );
+    assert.equal(
+      decodePng(bytes(reply.details.path)).width,
+      params.reference ? 16 : 64,
+    );
+  }
+});
+
+test("first_frame: retain more than 24 colors, key out conflicts and map a supplied palette last", async (t) => {
+  const { cwd, file, run, bytes } = await fixture(t, "generate");
+  const source = file("many.png"),
+    rgba = Buffer.alloc(64 * 64 * 4);
+  for (let j = 0; j < 1024; j++)
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++)
+        rgba.writeUInt32BE(
+          j === 0 ? 0xff00ffff : (j % 128) * 0x1000000 + 0x4080ff,
+          4 * ((2 * Math.floor(j / 32) + y) * 64 + 2 * (j % 32) + x),
+        );
+  writeFileSync(join(cwd, source), encodePng({ width: 64, height: 64, rgba }));
+  const options = {
+    action: "finish",
+    type: "first_frame",
+    source,
+    out: file("colors.png"),
+  };
+  const d = (await run(options)).details;
+  const visible = decodePng(bytes(d.path)).rgba;
+  assert.ok(
+    new Set(Array.from({ length: 1024 }, (_, i) => visible.readUInt32BE(i * 8)))
+      .size > 24,
+  );
+  assert.notEqual(
+    decodePng(bytes(d.firstFrame)).rgba.readUInt32BE(0),
+    0xff00ffff,
+  );
+  const mapped = (await run({ ...options, palette: ["#103060", "#204080"] }))
+    .details;
+  const b = decodePng(bytes(mapped.path)).rgba;
+  for (let i = 0; i < b.length; i += 4)
+    assert.ok([0x103060ff, 0x204080ff].includes(b.readUInt32BE(i)));
+});
+
+test("first_frame: preserve game-grid padding and outline the visible silhouette", async (t) => {
+  const { cwd, file, call, bytes } = await fixture(t, "generate");
+  const source = file("native.png"),
+    rgba = Buffer.alloc(20 * 20 * 4);
+  for (let y = 4; y < 16; y++)
+    for (let x = 2; x < 10; x++)
+      rgba.writeUInt32BE(0x204080ff, 4 * (y * 20 + x));
+  writeFileSync(join(cwd, source), encodePng({ width: 20, height: 20, rgba }));
+  const d = await call({
+    action: "finish",
+    type: "first_frame",
+    source,
+    size: [20, 20],
+    out: file("native-out.png"),
+  });
+  const frame = decodePng(bytes(d.path)).rgba;
+  for (let i = 3; i < frame.length; i += 4) assert.equal(frame[i], rgba[i]);
+  assert.equal(frame.readUInt32BE(4 * (4 * 20 + 2)), 0x112143ff);
+});
+
+test("first_frame: keep tied dominant colors stable across offline framing changes", async (t) => {
+  const { cwd, file, call, bytes } = await fixture(t, "generate");
+  const source = file("stripe.png"),
+    rgba = Buffer.alloc(64 * 64 * 4);
+  for (let i = 0; i < 64 * 64; i++)
+    rgba.writeUInt32BE(i % 2 ? 0x884422ff : 0x224488ff, 4 * i);
+  writeFileSync(join(cwd, source), encodePng({ width: 64, height: 64, rgba }));
+  const options = {
+    type: "first_frame",
+    action: "finish",
+    source,
+    size: [32, 32],
+    out: file("preview.png"),
+  };
+  const a = await call(options),
+    b = await call({ ...options, framing: "wide" });
+  assert.ok(bytes(a.path).equals(bytes(b.path)));
+});
+
+test("first_frame centers both axes when a wide span has an odd side", async (t) => {
+  const { cwd, file, call, bytes, png } = await fixture(t, "generate");
+  const source = file("pose.png");
+  writeFileSync(join(cwd, source), png(80, 60));
+  const d = await call({
+    type: "first_frame",
+    action: "finish",
+    source,
+    framing: "wide",
+    out: file("wide.png"),
+  });
+  const v = decodePng(bytes(d.firstFrame));
+  const pixel = (y) => v.rgba.readUInt32BE(4 * (y * 1024 + 512));
+  assert.equal(pixel(338), 0xff00ffff);
+  assert.equal(pixel(339), 0x204080ff);
+  assert.equal(pixel(684), 0x204080ff);
+  assert.equal(pixel(685), 0xff00ffff);
+});
+
+test("first_frame: a second confirmed generation can reuse an output name", async (t) => {
+  const { cwd, file, call, png, ctx, bytes } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const network = t.mock.method(globalThis, "fetch", async () =>
+    arkPngResponse(png(1024, 1024)),
+  );
+  const req = {
+    type: "first_frame",
+    action: "generate",
+    prompt: "Fox",
+    out: file("fox.png"),
+  };
+  const first = await call(req),
+    second = await call(req);
+  assert.ok(first.ok && second.ok, second.code);
+  assert.notEqual(second.path, first.path);
+  assert.ok(second.raw.startsWith(second.path.slice(0, -4)));
+  assert.deepEqual(bytes(first.raw), bytes(second.raw));
+  assert.equal(ctx.ui.confirm.mock.callCount(), 2);
+  assert.equal(network.mock.callCount(), 2);
+});
+
+test("first_frame skill examples execute in sequence with a mock image provider", async (t) => {
+  const { cwd, run, bytes, png } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const network = t.mock.method(globalThis, "fetch", async (_, init) => {
+    const [w, h] = JSON.parse(init.body).size.split("x").map(Number);
+    return arkPngResponse(png(w, h));
+  });
+  const skill = readFileSync(
+    new URL("../.pi/skills/2d-animation/SKILL.md", import.meta.url),
+    "utf8",
+  );
+  for (const match of skill.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)) {
+    const params = JSON.parse(
+      match[1].replaceAll(/your_mods\/\w+\//g, "your_mods/Star/"),
+    );
+    for (const ref of [params.reference, params.playerRef])
+      if (ref) writeFileSync(join(cwd, ref), png(60, 42));
+    const before = network.mock.callCount();
+    const { details: d, content } = await run(params);
+    assert.ok(d.ok, content[0].text);
+    assert.equal(
+      network.mock.callCount() - before,
+      params.action === "finish" ? 0 : 1,
+    );
+    assert.equal(d.path, params.out);
+    assert.deepEqual([d.width, d.height], params.size);
+    assert.equal(d.framing, params.framing ?? "standard");
+    assert.ok(
+      bytes(d.card).toString().includes(bytes(d.firstFrame).toString("base64")),
+    );
+    if (params.action === "finish")
+      assert.deepEqual(bytes(params.source), bytes(d.raw));
+  }
+});

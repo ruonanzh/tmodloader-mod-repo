@@ -6,6 +6,7 @@ import { decodePng } from "./art-png.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
+import { finishFirstFrame } from "./first-frame.ts";
 import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
 import { markdownPath } from "./asset-worker.ts";
@@ -271,7 +272,8 @@ export async function generateArtwork(
     return result;
   }
   if (
-    (type !== "image" &&
+    (type !== "first_frame" &&
+      type !== "image" &&
       type !== "item" &&
       type !== "animated_item" &&
       type !== "furniture" &&
@@ -310,6 +312,7 @@ export async function generateArtwork(
     palette,
     delivery: type === "image" ? "png" : type,
     duration: input.duration,
+    framing: input.framing,
     tileSize: input.tileSize,
     states: input.states,
     size: food || type === "furniture" || terrain ? undefined : size,
@@ -333,6 +336,20 @@ export async function generateArtwork(
     );
   } else {
     if (action !== "finish" || !source) throw Error("INVALID_ACTION");
+    if (type === "first_frame")
+      return finishFirstFrame(
+        root,
+        mod,
+        {
+          ...common,
+          action,
+          type,
+          source,
+          reference: reference ?? "",
+          chromaKey,
+        },
+        signal,
+      );
     const job = dirname(modFile(root, mod, source, ".png"));
     if (type === "animated_item")
       return finishAnimatedItem(
@@ -447,7 +464,21 @@ export async function artReply(
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
   if (png) {
-    if (details.furniture || details.terrain) {
+    if (typeof details.firstFrame === "string") {
+      lines.push(
+        "Game frame: " + details.width + " × " + details.height,
+        "Video canvas: 1024 × 1024",
+        "Framing: " + details.framing + " (" + details.percent + "%)",
+        "",
+        "[First Frame Card](" + markdownPath(String(details.card)) + ")",
+        "",
+        "[First Frame PNG](" + markdownPath(details.firstFrame) + ")",
+        "",
+        "[Game PNG](" + markdownPath(output) + ")",
+        "",
+        "[Raw PNG](" + markdownPath(String(details.raw)) + ")",
+      );
+    } else if (details.furniture || details.terrain) {
       if (details.wall) {
         lines.push(
           "Texture repeat: 2 × 2 wall cells",
@@ -489,7 +520,8 @@ export async function artReply(
     } else {
       lines.push("PNG: " + output);
     }
-    if (details.raw) lines.push("Raw PNG: " + details.raw);
+    if (details.raw && !details.firstFrame)
+      lines.push("Raw PNG: " + details.raw);
     if (details.animation) {
       const { frames, ticksPerFrame } = details.animation as {
         frames: number;

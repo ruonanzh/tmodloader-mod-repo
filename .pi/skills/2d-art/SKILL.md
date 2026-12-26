@@ -35,6 +35,10 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 
 Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.
 
+Use [character animation](../2d-animation/SKILL.md)
+to create and approve a starting frame for an NPC,
+enemy, boss, pet, minion or mount.
+
 Use [sprite sheets](../2d-sheet/SKILL.md) for multiple frames, layers or fixed sprite positions.
 
 ## Choose a tool
@@ -53,6 +57,7 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | `block` | Terrain blocks with continuous textures and an inventory icon |
 | `grass` | Grass on dirt with a built-in vanilla reference and an inventory icon |
 | `wall` | Background walls with a built-in gray brick reference and an inventory icon |
+| `first_frame` | Character starting frames and a First Frame Card |
 | `video` | Video generation and frame extraction |
 
 For custom layouts, use local scripts with the PNG helpers in [sprite sheets](../2d-sheet/SKILL.md).

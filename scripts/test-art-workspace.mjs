@@ -52,12 +52,13 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.equal(Object.hasOwn(referenceParams, "identity"), false);
     assert.deepEqual(
       referenceParams.type.anyOf.map((v) => v.const),
-      ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "video"],
+      ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "first_frame", "video"],
     );
     assert.deepEqual(
       referenceParams.action.anyOf.map((v) => v.const),
       ["generate", "finish", "resume"],
     );
+    assert.deepEqual(referenceParams.framing.anyOf.map(v => v.const), ["compact", "standard", "wide"]);
     assert.ok(!Object.hasOwn(referenceParams, "preview"));
     const local = definitions.find(
       (t) => t.name === "process_2d_asset",

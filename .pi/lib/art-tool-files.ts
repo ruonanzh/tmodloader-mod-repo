@@ -22,7 +22,11 @@ import {
 import { decodePng } from "./art-png.ts";
 import { project, requirePlain as pathStat } from "./mod-artifacts.ts";
 import { relative, isAbsolute, basename, resolve } from "node:path";
-import { assetCacheDir, isExtractedPng, runAssetWorker } from "./asset-worker.ts";
+import {
+  assetCacheDir,
+  isExtractedPng,
+  runAssetWorker,
+} from "./asset-worker.ts";
 function relativeWithin(root: string, path: string) {
   const rel = relative(root, path);
   return rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)
@@ -233,7 +237,14 @@ export function publishArtwork(
   png: Buffer,
   html?: string,
   icon?: Buffer,
-): { path: string; card?: string; item?: string } {
+  pose?: { firstFrame: Buffer; raw: Buffer },
+): {
+  path: string;
+  card?: string;
+  item?: string;
+  firstFrame?: string;
+  raw?: string;
+} {
   const preview = join(mod, ".preview");
   const requested = out ?? join(preview, randomUUID() + ".png");
   if (!html) return { path: publishArtOutput(root, requested, png) };
@@ -252,29 +263,35 @@ export function publishArtwork(
     if (item && checkedPath(root, item, "file")) continue;
     if (checkedPath(root, path, "file")) continue;
     let card = join(cardDir, name + ".modpage.html");
-    if (checkedPath(root, card, "file"))
+    if (checkedPath(root, card, "file")) {
+      if (pose) continue;
       card = join(cardDir, name + "_" + randomUUID() + ".modpage.html");
+    }
+    const firstFrame = join(cardDir, name + ".first.png");
+    const raw = join(cardDir, name + ".raw.png");
+    const files: [string, Buffer][] = [[card, cardBytes]];
+    if (pose) files.push([firstFrame, pose.firstFrame], [raw, pose.raw]);
+    if (item && icon) files.push([item, icon]);
+    files.push([path, png]);
+    const written: [string, Buffer][] = [];
     try {
-      publish(root, card, cardBytes, true);
-      try {
-        if (item && icon) publish(root, item, icon, true);
-        try {
-          publish(root, path, png, true);
-        } catch (error) {
-          if (item) unlinkSync(item);
-          throw error;
-        }
-      } catch (error) {
-        if (readChecked(root, card, cardBytes.length)?.equals(cardBytes))
-          unlinkSync(card);
-        throw error;
+      for (const [file, bytes] of files) {
+        publish(root, file, bytes, true);
+        written.push([file, bytes]);
       }
       return {
         path: portablePath(root, path),
         card: portablePath(root, card),
         ...(item && { item: portablePath(root, item) }),
+        ...(pose && {
+          firstFrame: portablePath(root, firstFrame),
+          raw: portablePath(root, raw),
+        }),
       };
     } catch (error) {
+      for (const [file, bytes] of written) {
+        if (readChecked(root, file)?.equals(bytes)) unlinkSync(file);
+      }
       if (!(error instanceof Error) || error.message !== "OUTPUT_CONFLICT")
         throw error;
     }

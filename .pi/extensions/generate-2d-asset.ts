@@ -20,9 +20,9 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate images, static or animated item icons, food, furniture, terrain blocks, grass, walls and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Items, food, furniture, blocks, grass and walls include an HTML Art Card. Furniture, blocks, grass and walls also include an inventory icon.",
+      "Generate images, static or animated item icons, food, furniture, terrain blocks, grass, walls, character first frames and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Items, food, furniture, blocks, grass, walls and character first frames include an HTML Art Card. Furniture, blocks, grass and walls also include an inventory icon.",
     promptSnippet:
-      "Generate Terraria images, static and animated items, food, furniture, terrain blocks, grass, walls and videos. Finish saved artwork offline.",
+      "Generate Terraria images, static and animated items, food, furniture, terrain blocks, grass, walls, character first frames and videos. Finish saved artwork offline.",
     promptGuidelines: [
       "Use generate_2d_asset for requested new artwork. Confirm each paid request separately.",
       "Use generate_2d_asset resume for a pending video and finish for offline processing. Never resubmit an uncertain job.",
@@ -43,8 +43,22 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("block"),
         Type.Literal("grass"),
         Type.Literal("wall"),
+        Type.Literal("first_frame"),
         Type.Literal("video"),
       ]),
+      framing: Type.Optional(
+        Type.Union(
+          [
+            Type.Literal("compact"),
+            Type.Literal("standard"),
+            Type.Literal("wide"),
+          ],
+          {
+            description:
+              "For first_frame, fit the character's longest side to 75% (compact), 60% (standard) or 45% (wide) of the video canvas. Default: standard. The game frame size stays the same.",
+          },
+        ),
+      ),
       prompt: Type.Optional(
         Type.String({
           description:
@@ -54,13 +68,13 @@ export default function register(pi: ExtensionAPI) {
       reference: Type.Optional(
         Type.String({
           description:
-            "For image generation, use only vanilla Terraria textures as style references. The PNG is optional for image, item, animated_item and furniture. For animated_item or furniture, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food, grass and walls use built-in style references.",
+            "For image generation, use only vanilla Terraria textures as style references. The PNG is optional for image, item, animated_item, furniture and first_frame. For animated_item, furniture or first_frame, use one complete sprite. Required for block generation: a complete 288 × 270 terrain tile sheet. Video requires an approved first frame. Food, grass and walls use built-in style references.",
         }),
       ),
       playerRef: Type.Optional(
         Type.String({
           description:
-            "Optional image supplied by the player as the primary design reference for image, item, animated_item, food, furniture, block, grass or wall generation.",
+            "Optional image supplied by the player as the primary design reference for image, item, animated_item, food, furniture, block, grass, wall or first_frame generation.",
         }),
       ),
       out: Type.Optional(
@@ -77,7 +91,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in pixels. For animated_item, this is the size of one frame. Defaults to the reference size or 32 × 32 without a reference. Food uses a fixed size. Furniture uses tileSize. Terrain blocks and grass use a fixed 16 × 16 tile size. Wall sheets are 468 × 252 pixels.",
+            "Target width and height in game pixels. For animated_item and first_frame, this is the size of one frame. Defaults to the reference size. Without a reference, first_frame defaults to 64 × 64. Other image types default to 32 × 32. Food uses a fixed size. Furniture uses tileSize. Terrain blocks and grass use a fixed 16 × 16 tile size. Wall sheets are 468 × 252 pixels.",
         }),
       ),
       block: Type.Optional(
@@ -124,6 +138,7 @@ export default function register(pi: ExtensionAPI) {
     }),
     async execute(_id, params, signal, _update, ctx) {
       if (
+        params.type === "first_frame" ||
         params.type === "image" ||
         params.type === "video" ||
         params.type === "animated_item" ||

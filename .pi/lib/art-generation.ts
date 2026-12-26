@@ -1,9 +1,10 @@
 import { realpathSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
+import { firstFrameTarget, generateFirstFrame } from "./first-frame.ts";
 import { generateAnimatedItem } from "./animated-item.ts";
 import {
   furnitureCanvas,
@@ -32,6 +33,7 @@ import {
 } from "./static-art.ts";
 import {
   artOutput,
+  checkedPath,
   findBoundMod,
   getPalette,
   jobPath,
@@ -114,9 +116,17 @@ export async function runArtGeneration(
       );
     }
     if (params.action !== "generate") throw new Error("INVALID_ACTION");
+    const first = params.delivery === "first_frame";
     const name =
       params.name ?? (out && createHash("sha256").update(out).digest("hex"));
-    const job = jobPath(workspace, mod, "art-", name);
+    // Retain the pending-job key until a PNG exists. A new paid request
+    // for a finished pose gets its own receipt and a new output group.
+    const job = jobPath(
+      workspace,
+      mod,
+      "art-",
+      first && out && checkedPath(workspace, out, "file") ? randomUUID() : name,
+    );
 
     const furniture =
       params.delivery === "furniture" ? furnitureLayout(params) : undefined;
@@ -138,21 +148,26 @@ export async function runArtGeneration(
       : food
         ? await foodReference(workspace, mod, signal)
         : withoutReference
-          ? staticTarget(params.size)
+          ? first
+            ? firstFrameTarget(params)
+            : staticTarget(params.size)
           : fitReference(
               readArtReference(workspace, mod, params.reference),
-              params.size,
+              first ? undefined : params.size,
             );
     const sample =
-      builtin?.sample ?? (terrain ? blockReference(source) : source);
+      first && !withoutReference
+        ? firstFrameTarget(params, source)
+        : (builtin?.sample ?? (terrain ? blockReference(source) : source));
     let grid = measureGrid(
       sample,
-      params.block ?? (withoutReference ? 2 : undefined),
+      params.block ?? (first || withoutReference ? 2 : undefined),
     );
     if (params.type === "image" && grid.uncertain)
       grid = measureGrid(sample, 1);
     validateItemPreview(params, grid.width, grid.height);
-    if (!withoutReference && !grid.visible) throw Error("EMPTY_REFERENCE");
+    if (!first && !withoutReference && !grid.visible)
+      throw Error("EMPTY_REFERENCE");
     if (grid.uncertain) throw Error("VERIFY_GRID");
     const canvas = furniture
       ? furnitureCanvas(furniture)
@@ -165,8 +180,9 @@ export async function runArtGeneration(
               ? [1024, 1024]
               : params.canvas,
         );
-    const styleSource =
-      furniture && (grid.width > canvas[0] || grid.height > canvas[1])
+    const styleSource = first
+      ? fitReference(source, [grid.width, grid.height])
+      : furniture && (grid.width > canvas[0] || grid.height > canvas[1])
         ? fitReference(sample, canvas)
         : sample;
     const style = withoutReference
@@ -201,6 +217,12 @@ export async function runArtGeneration(
         " Show one continuous animation loop." +
         " Keep the same position, scale, perspective and color palette." +
         " Transparent background. No text or grid lines.";
+    if (first) {
+      prompt +=
+        " Draw one complete full-body pixel art sprite. Use a transparent background. Keep the entire character and equipment inside the image.";
+      if (style)
+        prompt += " Use image 1 only for pixel art style and pixel scale.";
+    }
     if (identity)
       prompt += ` Use image ${references.length} as the primary design reference.`;
     if (palette)
@@ -278,7 +300,17 @@ export async function runArtGeneration(
       }),
       finish: async (_recipe, bytes, raw) => {
         let result;
-        if (grass || wall)
+        if (first)
+          result = await generateFirstFrame(
+            workspace,
+            mod,
+            params,
+            bytes,
+            withoutReference ? undefined : source,
+            palette,
+            signal,
+          );
+        else if (grass || wall)
           result = await (wall ? generateWall : generateGrass)(
             workspace,
             mod,

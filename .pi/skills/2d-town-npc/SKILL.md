@@ -14,9 +14,11 @@ For the Siamese cat, check for 28 cells of 44 by 40 pixels before editing the sh
 The Guide's normal and shimmer bodies both measure 40 by 1456. Verify head IDs 1 and 72 separately.
 Check a new resident's own registration. ExamplePerson registers 25 frames despite borrowing Guide animation.
 
-## Pose page
+## Character poses
 
-Obtain the player's approval for one representative pose before drawing the page. Use the original pose as reference and the approved design as playerRef.
+For a new animated resident, follow
+[character animation](../2d-animation/SKILL.md).
+
 Describe alternating steps and opposite arm swings. Keep one scale, facing and baseline across cells. Preserve natural foot lifts.
 For the Guide, keep standing 0 and airborne 1 separate. Walk uses 2 through 15.
 Check interactions at 16 through 20 and directional hands and accessories at 21 through 25 against actual reachable states.
