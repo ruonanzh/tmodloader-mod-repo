@@ -61,6 +61,46 @@ async function fixture(t, toolName) {
   return { cwd, ctx, file, reference, call, run, png, bytes };
 }
 
+test("concurrent first video calls both reach Ark settings under the desktop loader", async (t) => {
+  const { cwd, ctx, file, reference } = await fixture(t, "generate");
+  useArkImageCredential(t, cwd);
+  const { createJiti } =
+    await import("../../pi-desktop/node_modules/jiti/lib/jiti.mjs");
+  const loader = createJiti(import.meta.url, {
+    moduleCache: false,
+    tryNative: false,
+  });
+  const { runArtGeneration } = await loader.import(
+    "../.pi/lib/art-generation.ts",
+  );
+  // Stop before reading credentials or submitting a paid request.
+  const settings = {
+    getSettings() {
+      throw Error("TEST_STOP");
+    },
+  };
+  const generate = (name) =>
+    runArtGeneration(
+      {
+        action: "generate",
+        type: "video",
+        video: "submit",
+        name,
+        modDir: "your_mods/Star",
+        firstFrame: reference,
+        prompt: name,
+        videoOut: join(cwd, file(name + ".mp4")),
+      },
+      ctx,
+      settings,
+    );
+  const results = await Promise.all([generate("walk"), generate("attack")]);
+  assert.deepEqual(
+    results.map((r) => r.code),
+    ["TEST_STOP", "TEST_STOP"],
+  );
+});
+
 for (const action of ["recolor", "animate"]) {
   test(action + " writes one PNG and only the requested card", async (t) => {
     const { cwd, file, reference, run, bytes } = await fixture(t, "process");

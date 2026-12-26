@@ -86,6 +86,8 @@ export function artCanvas(
   return [canvas[0], canvas[1]];
 }
 
+let videoModule: Promise<typeof import("./battle-video-tool.ts")> | undefined;
+
 export async function runArtGeneration(
   params: ArtParams,
   ctx: ArtToolContext,
@@ -109,7 +111,12 @@ export async function runArtGeneration(
         if (!target.visible) throw Error("EMPTY_REFERENCE");
         if (target.uncertain) throw Error("VERIFY_GRID");
       }
-      const { runBattleVideoTool } = await import("./battle-video-tool.ts");
+      // Concurrent cold imports in Jiti can expose an unfinished module.
+      videoModule ??= import("./battle-video-tool.ts").catch((error) => {
+        videoModule = undefined;
+        throw error;
+      });
+      const { runBattleVideoTool } = await videoModule;
       return await runBattleVideoTool(
         workspace,
         mod,
