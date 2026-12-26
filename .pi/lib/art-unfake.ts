@@ -137,17 +137,46 @@ export async function unfakePixels(
 
 export const CHARACTER_COLORS = 48;
 
+// Count the shorter opaque span through an edge pixel, in logical blocks.
+// Darkening rises exponentially from 16% at one block to 48% at four.
+function edgeShade(image: PngImage, x: number, y: number, block: number) {
+  const { width, height, rgba } = image;
+  function span(dx: number, dy: number) {
+    let length = 1;
+    for (const sign of [-1, 1]) {
+      for (let n = 1; length < 4; n++) {
+        const px = x + sign * n * dx;
+        const py = y + sign * n * dy;
+        if (
+          px < 0 ||
+          py < 0 ||
+          px >= width ||
+          py >= height ||
+          !rgba[4 * (py * width + px) + 3]
+        )
+          break;
+        length++;
+      }
+    }
+    return length;
+  }
+  const thickness = Math.min(span(block, 0), span(0, block));
+  return 1 - 0.16 * 3 ** ((thickness - 1) / 3);
+}
+
 // Outline each frame independently, then quantize all frames together.
 export async function styleFrames(
   frames: PngImage[],
   block: number,
   signal?: AbortSignal,
   palette: number | readonly string[] = 24,
+  outline: "uniform" | "adaptive" = "uniform",
 ) {
   const step = 4 * block;
   const samples: Buffer[] = [];
   const offsets: number[][] = [];
-  for (const { width, height, rgba } of frames) {
+  for (const frame of frames) {
+    const { width, height, rgba } = frame;
     const row = width * step;
     const visible: number[] = [];
     offsets.push(visible);
@@ -166,8 +195,11 @@ export async function styleFrames(
           !rgba[alpha + step] ||
           !rgba[alpha - row] ||
           !rgba[alpha + row];
-        if (edge)
-          for (let c = 0; c < 3; c++) color[c] = Math.round(color[c] * 0.52);
+        if (edge) {
+          const shade =
+            outline === "adaptive" ? edgeShade(frame, x, y, block) : 0.52;
+          for (let c = 0; c < 3; c++) color[c] = Math.round(color[c] * shade);
+        }
         visible.push(i);
         samples.push(color);
       }

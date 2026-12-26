@@ -191,8 +191,8 @@ export async function generateFurniture(
   for (const cell of cells) frames.push(await fit(cell, target));
   const icon = await fit(cells[0], staticTarget([32, 32]));
   if (!palette) {
-    await styleFrames(frames, block, signal);
-    await styleFrames([icon], block, signal);
+    await styleFrames(frames, block, signal, 24, "adaptive");
+    await styleFrames([icon], block, signal, 24, "adaptive");
   }
   // Keep the shared scale, then ground each finished sprite before adding tile gaps.
   frames.forEach((frame, i) => {

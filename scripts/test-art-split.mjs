@@ -1045,6 +1045,50 @@ test("furniture ignores soft alpha differences on a half-covered edge but keeps 
   assert.deepEqual(bytes(source), encodePng(raw));
 });
 
+test("furniture darkens thicker outlines exponentially on both tiles and icons", async (t) => {
+  const { cwd, file, call, bytes } = await fixture(t, "generate");
+  const source = file("bars.png");
+  for (const transpose of [false, true]) {
+    const rgba = Buffer.alloc(32 * 32 * 4);
+    // Rotate the same bars. The last bar widens from four to seven blocks.
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        if ([1, 4, 8].includes(Math.floor(x / 2)) || (y < 16 && x >= 26))
+          continue;
+        const i = transpose ? x * 32 + y : y * 32 + x;
+        rgba.writeUInt32BE(0xc8c8c8ff, i * 4);
+      }
+    writeFileSync(
+      join(cwd, source),
+      encodePng({ width: 32, height: 32, rgba }),
+    );
+    const d = await call({
+      type: "furniture",
+      action: "finish",
+      tileSize: [2, 2],
+      source,
+      out: file("bar-sheet.png"),
+    });
+    for (const path of [d.path, d.item]) {
+      const im = decodePng(bytes(path));
+      const coord = (v) => (im.width === 32 || v < 16 ? v : v + 2);
+      const at = (x, y = 6) => {
+        const [col, row] = transpose
+          ? [coord(y), coord(x)]
+          : [coord(x), coord(y)];
+        return im.rgba.readUInt32BE(4 * (row * im.width + col));
+      };
+      assert.deepEqual(
+        [0, 4, 10, 18].map((x) => at(x) >>> 24),
+        [168, 154, 133, 104],
+      );
+      assert.equal(at(30, 24), at(18));
+      assert.equal(at(2), 0);
+      assert.equal(at(20), 0xc8c8c8ff);
+    }
+  }
+});
+
 test("furniture grounds each state after fitting at a shared scale", async (t) => {
   const { cwd, file, run, bytes, png } = await fixture(t, "generate");
   const raw = decodePng(png(160, 40));
