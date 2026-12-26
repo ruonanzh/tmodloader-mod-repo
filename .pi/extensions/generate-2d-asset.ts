@@ -74,7 +74,7 @@ export default function register(pi: ExtensionAPI) {
       firstFrame: Type.Optional(
         Type.String({
           description:
-            "Starting PNG for video generation. Use the approved high-resolution first frame. The tool sends the full image to Seedance.",
+            "Use the same approved high-resolution First Frame PNG for all actions of a character.",
         }),
       ),
       lastFrame: Type.Optional(
@@ -110,7 +110,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           minimum: 1,
           description:
-            "Pixel block size. The tool detects it from the reference. Without a reference, the default is 2. Food, terrain blocks, grass and walls use 2 × 2 pixels.",
+            "Pixel block size. Defaults to 2 for first_frame or without a reference. Food, terrain blocks, grass and walls use 2 × 2 pixels. For other images, the tool detects it from the reference.",
         }),
       ),
       palette: Type.Optional(

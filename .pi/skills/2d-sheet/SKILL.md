@@ -44,58 +44,27 @@ For layered previews, composite from back to front. Check timing, dyes, alignmen
 
 ## Combine character animations
 
-Use a common frame size, character scale and anchor for actions that share a vertical sprite sheet.
-
-Compare matching poses before assembly.
-
-- Ground characters. Compare the torso and planted feet.
-- Flying characters. Compare the torso or wing roots.
-- Mounts. Compare the saddle position.
-
-Apply the same adjustment to every frame of an action.
-Preserve movement within the action.
-
-### Match the frame size
-
-Example: place a 172 by 152 flight frame on a 224 by 152 canvas.
-
-```javascript
-const canvas = newImage(224, 152);
-blitNearest(canvas, flightFrame, 26, 0, 1);
-```
-
-### Preserve pixel scale
-
 Use the same starting frame, game frame size and
 pixel block size for all actions of a character.
 
-Keep the original pixel grid when combining sheets.
-Use transparent padding and position offsets to
-align frames.
+If the game uses separate textures, use the finished
+PNGs directly.
 
-For separate textures, adjust the drawing origin
-in the game code.
+If the game uses one vertical sprite sheet,
+combine the actions in playback order.
 
-### Match an anchor
+Example: combine eight walking frames and six
+attack frames.
 
-Example: the target anchor is (42, 54). The current anchor is (46, 54).
-
-```javascript
-const dx = 42 - 46;
-const dy = 54 - 54;
+```sh
+node tools/art-card/examples/combine-actions.mjs \
+  your_mods/assassin/.preview/walk_v1.png \
+  your_mods/assassin/.preview/attack_v1.png \
+  your_mods/assassin/.preview/assassin_actions_v1.png
 ```
-
-Move every frame of the action by the same offset.
-Check for clipping at the frame edges.
-Adapt the [alignment example](../../../tools/art-card/examples/align-actions.mjs) to the selected poses.
-
-### Assemble the sheet
-
-Example: combine eight walking frames and six attack
-frames of the same size.
 
 - Walk: frames 0 through 7.
 - Attack: frames 8 through 13.
 
-Adapt the [assembly example](../../../tools/art-card/examples/combine-actions.mjs)
-to the character's frame layout and drawing code.
+Keep the original pixel grid.
+Check the transition between actions in the game.

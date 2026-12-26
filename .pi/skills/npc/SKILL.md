@@ -132,7 +132,7 @@ public override void FindFrame(int frameHeight)
 
 Adapt the ranges and timing to the actual sheet.
 Use the AI to control movement, combat and transitions.
-See [combine character animations](../2d-sheet/SKILL.md#combine-character-animations) for frame alignment and assembly.
+See [combine character animations](../2d-sheet/SKILL.md#combine-character-animations) to assemble a single sheet.
 
 ### Draw separate action sheets
 

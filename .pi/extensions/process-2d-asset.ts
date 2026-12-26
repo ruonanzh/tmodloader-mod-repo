@@ -70,7 +70,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Width and height of one game frame in pixels, including transparent margins. Video processing preserves the full canvas and motion. Defaults to 64 × 64.",
+            "Width and height of one game frame in pixels. For character animations, use the size of the approved starting frame. Defaults to 64 × 64.",
         }),
       ),
       block: Type.Optional(

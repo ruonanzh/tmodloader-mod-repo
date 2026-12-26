@@ -20,43 +20,35 @@ test("character skills connect artwork to the correct frame selectors", () => {
     assert.ok(skill("2d-animation").includes(`../${name}/SKILL.md`), name);
     assert.ok(selector.test(skill(name)), name);
   }
-  assert.ok(skill("2d-sheet").includes("align-actions.mjs"));
 });
 
-test("alignment example keeps movement, order and separate frame boundaries", t => {
-  const dir = mkdtempSync(join(tmpdir(), "align-actions-"));
+test("the assembly example keeps all eight walk and six attack frames unchanged", t => {
+  const dir = mkdtempSync(join(tmpdir(), "combine-actions-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const files = ["fly.png", "cast.png", "combined.png"].map(n => join(dir, n));
-  for (const [i, width] of [172, 224].entries()) {
-    const sheet = newImage(width, 152 * 8);
-    for (let frame = 0; frame < 8; frame++) {
-      const x = 20 + 2 * frame;
-      for (let y = 0; y < 10; y++) {
-        const start = ((152 * frame + 40 + y) * width + x) * 4;
-        sheet.rgba.fill(Buffer.from([frame + 1, i, 255, 255]), start, start + 40);
-      }
+  const files = ["walk.png", "attack.png", "combined.png"].map(n => join(dir, n));
+  const inputs = [8, 6].map((count, i) => {
+    const sheet = newImage(144, 116 * count);
+    for (let frame = 0; frame < count; frame++) {
+      const offset = 4 * ((116 * frame + 40) * 144 + 20 + 2 * frame);
+      sheet.rgba.writeUInt32BE(((frame + 1) << 24) | (i << 16) | 255, offset);
     }
     writeFileSync(files[i], encodePng(sheet));
-  }
-  execFileSync(process.execPath, ["tools/art-card/examples/align-actions.mjs", ...files]);
+    return sheet.rgba;
+  });
+  execFileSync(process.execPath, ["tools/art-card/examples/combine-actions.mjs", ...files]);
   const { width, height, rgba } = decodePng(readFileSync(files[2]));
-  assert.deepEqual([width, height], [224, 152 * 16]);
-  for (let i = 0; i < 16; i++) {
-    const pixels = rgba.subarray(i * width * 152 * 4, (i + 1) * width * 152 * 4);
-    const first = pixels.findIndex((v, j) => j % 4 === 3 && v !== 0);
-    assert.ok(first >= 0);
-    assert.equal(pixels[first - 3], i % 8 + 1);
-    assert.equal(pixels[first - 2], i < 8 ? 0 : 1);
-    const x = Math.floor(first / 4) % width;
-    assert.equal(x % 2, 0);
-    assert.equal(x, (i < 8 ? 46 : 20) + 2 * (i % 8));
-    assert.equal(Math.floor(first / (4 * width)), 40);
-    assert.equal(pixels.filter((a,j) => j % 4 === 3 && a).length, 100);
-  }
+  assert.deepEqual([width, height], [144, 116 * 14]);
+  assert.deepEqual(rgba, Buffer.concat(inputs));
 });
 
 test("the animation examples share each character's approved frame and canvas", () => {
   const calls=[...skill("2d-animation").matchAll(/```json\s+([\s\S]*?)```/g)].map(m=>JSON.parse(m[1]));
+  const assassin = calls.filter(p => p.action === "animate" && p.source.includes("/assassin/"));
+  assert.deepEqual(assassin.map(p => [p.frames.length, p.duration]), [[8, 0.8], [6, 0.8]]);
+  const sheet = skill("2d-sheet").match(/combine-actions\.mjs([\s\S]*?)```/)[1];
+  const [walk, attack, combined] = sheet.match(/your_mods\/[^\s]+\.png/g);
+  assert.deepEqual([walk, attack], assassin.map(p => p.out));
+  assert.ok(combined && !calls.some(p => p.out === combined), combined);
   const firsts=new Map();
   for (const job of calls.filter(p=>p.type==="video"&&p.action==="generate")) {
     const project=job.out.split("/")[1];

@@ -251,8 +251,8 @@ of the approved starting frame.
   "type": "video",
   "source": "your_mods/assassin/.preview/walk_v1.mp4",
   "size": [144, 116],
-  "frames": [24, 26, 28, 29, 30, 31, 33, 35, 37, 39, 41, 43, 45, 46],
-  "duration": 1.4,
+  "frames": [24, 27, 30, 33, 36, 39, 42, 45],
+  "duration": 0.8,
   "out": "your_mods/assassin/.preview/walk_v1.png"
 }
 ```
@@ -310,14 +310,13 @@ Example: play a four-frame wingbeat in 0.4 seconds.
 Use the returned frame count and timing when writing
 the animation code.
 
-Compare matching poses when switching actions.
+Use the finished PNGs directly.
 
-Keep the game draw scale at 1. Use the draw origin
-and position to align the character. Use integer
-multiples for deliberate enlargement.
+Keep the game draw scale at 1.
+If the character changes position when switching
+actions, adjust the draw origin or position.
 
-Use separate PNGs or
-[combine the actions](../2d-sheet/SKILL.md#combine-character-animations)
+[Combine the actions](../2d-sheet/SKILL.md#combine-character-animations)
 when the game expects one sheet.
 
 Follow the relevant coding examples:
