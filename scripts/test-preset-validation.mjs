@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { isExcludedInput, readTmod } from "../.pi/lib/tml-build.ts";
+import { encodePng } from "../.pi/lib/art-png.ts";
 import { tmodBytes } from "./fixtures/tmod.mjs";
 
 let onBuild;
@@ -188,6 +189,30 @@ test("preset edits and removals block installation but allow continued developme
   rmSync(player, { recursive: true });
   assert.equal((await verified(mod)).artifact, artifact);
   await assert.rejects(installArtifact(), stale);
+});
+
+test("validate_mod warns only for fully transparent PNGs and keeps the build installable", async (t) => {
+  const { mod, source, validate, installArtifact } = setup(t);
+  const path = join(source(), "Mount.png");
+  const rgba = Buffer.from([255, 0, 0, 0, 0, 0, 0, 0]);
+  const png = () => encodePng({ width: 1, height: 2, rgba });
+  mkdirSync(join(mod, ".preview"));
+  writeFileSync(join(mod, ".preview", "draft.png"), png());
+  writeFileSync(path, png());
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.text, /\nWARN: Mount\.png: All pixels are transparent/);
+  assert.equal((await installArtifact()).name, "CoastMod");
+
+  rgba[7] = 1;
+  writeFileSync(path, png());
+  const fixed = await validate();
+  assert.ok(fixed.ok, fixed.text);
+  assert.deepEqual(fixed.warnings, []);
+
+  writeFileSync(path, "broken");
+  assert.equal((await validate()).ok, false);
 });
 
 test("code-only validation keeps its shape and detects later additions before installation", async (t) => {

@@ -105,7 +105,9 @@ export async function validate(path: string, signal?: AbortSignal) {
     if (root) {
       for (const f of list.filter((f) => /\.png$/i.test(f))) {
         try {
-          decodePng(readFileSync(join(root, f)));
+          const { rgba } = decodePng(readFileSync(join(root, f)));
+          if (!rgba.some((value, index) => index % 4 === 3 && value > 0))
+            warnings.push(f + ": All pixels are transparent. Check whether this is intentional.");
         } catch (e) {
           throw Error(f + " " + String(e), { cause: e });
         }
