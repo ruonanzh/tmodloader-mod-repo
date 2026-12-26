@@ -94,7 +94,7 @@ test("page feedback travels alone or with annotations in the same saved block", 
   for (const annotated of [false, true]) {
     const app = setup("Iris");
     const value = "More torches.\nKeep <everything> else.";
-    const field = { getAttribute: () => "playerFeedback", value, type: "textarea" };
+    const field = { getAttribute: () => "playerFeedback", value, type: "textarea", closest: () => null };
     app.get("page").querySelectorAll = selector => selector.includes("textarea[name]") ? [field] : [];
     if (annotated) app.addDraft();
     const sending = app.get("save").click();
@@ -109,6 +109,24 @@ test("page feedback travels alone or with annotations in the same saved block", 
     app.receive({ type: "editor:sent", requestId: prompt.requestId });
     await sending;
   }
+});
+
+test("animation playback controls stay local when sending card feedback", async () => {
+  const app = setup("Animation", { player: false });
+  const fields = [
+    { getAttribute: () => "feedback", value: "Hold pose 3", type: "textarea", closest: () => null },
+    { getAttribute: () => "speed", value: "2", type: "radio", checked: true, closest: selector => selector === "[data-preview-only]" },
+  ];
+  app.get("page").querySelectorAll = selector => selector.includes("textarea[name]") ? fields : [];
+  const sending = app.get("save").click();
+  const write = app.take("editor:save");
+  assert.match(write.data, /Hold pose 3/);
+  assert.doesNotMatch(write.data, /"speed"/);
+  app.receive({type: "editor:saved", requestId: write.requestId, revision: "saved"});
+  await new Promise(setImmediate);
+  const prompt = app.take("editor:sendPrompt");
+  app.receive({type: "editor:sent", requestId: prompt.requestId});
+  await sending;
 });
 
 test("an external change keeps the displayed player page and draft until Reload", () => {

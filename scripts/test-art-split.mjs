@@ -1933,3 +1933,84 @@ test("Seedance keeps the cached task independent of the exported MP4", async (t)
   await run(args);
   assert.equal(requests.length, 3);
 });
+
+test("video download includes a reusable numbered PNG and one inline image", async (t) => {
+  const { run, args, bytes, network } = await videoFixture(t);
+  const result = await run(args);
+  const { frameSheet, taskId } = result.details;
+  assert.equal(frameSheet, args.out.replace(".mp4", ".frames.png"));
+  const sheet = decodePng(bytes(frameSheet));
+  assert.ok(sheet.width >= 960 && sheet.height >= 960);
+  assert.match(
+    result.content[0].text,
+    /\[Frame Sheet\].*flight%20one.frames.png/,
+  );
+  assert.equal(result.content.length, 2);
+  assert.equal(result.content[1].type, "image");
+  assert.equal(result.content[1].data, bytes(frameSheet).toString("base64"));
+  const cached = await run({ action: "resume", type: "video", taskId });
+  assert.equal(cached.details.frameSheet, frameSheet);
+  assert.equal(network.mock.callCount(), 3);
+});
+
+test("video animation uses an independent MP4, defaults to eight frames and keeps playback order", async (t) => {
+  const { cwd, file, run, bytes } = await fixture(t, "process");
+  t.mock.method(globalThis, "fetch", () => assert.fail("offline"));
+  const source = file("clip #1.mp4"),
+    out = file("move.png");
+  writeFileSync(
+    join(cwd, source),
+    readFileSync(join(import.meta.dirname, "fixtures/battle-video.mp4")),
+  );
+  const req = { type: "video", action: "animate", source, out };
+  const first = await run(req);
+  assert.ok(first.details.ok, first.content[0].text);
+  assert.equal(first.details.ticksPerFrame, 6);
+  assert.equal(first.details.duration, 0.8);
+  assert.deepEqual(first.details.frames, [0, 12, 24, 36, 48, 59, 71, 83]);
+  const sheet = decodePng(bytes(out));
+  assert.deepEqual([sheet.width, sheet.height], [64, 512]);
+  const frames = [95, 12, 12, 0];
+  const p = await run({ ...req, frames, size: [48, 32], duration: 0.8 });
+  assert.notEqual(p.details.path, out);
+  assert.equal(p.details.ticksPerFrame, 12);
+  assert.deepEqual(p.details.frames, frames);
+  assert.match(p.content[0].text, /Source frames: 95, 12, 12, 0/);
+  assert.match(p.content[0].text, /Animation Art Card/);
+  assert.match(p.content[0].text, /Sprite Sheet PNG/);
+  const html = bytes(p.details.card).toString();
+  assert.ok(html.includes("clip%20%231.mp4"));
+  assert.ok(html.includes('name="feedback"'));
+  assert.doesNotMatch(html, /<script|data:video/);
+  const a = decodePng(bytes(p.details.path));
+  assert.deepEqual([a.width, a.height], [48, 128]);
+  const stride = 48 * 32 * 4;
+  assert.deepEqual(
+    a.rgba.subarray(stride, 2 * stride),
+    a.rgba.subarray(2 * stride, 3 * stride),
+  );
+  const faster = await run({ ...req, frames, size: [48, 32], duration: 0.4 });
+  assert.equal(faster.details.ticksPerFrame, 6);
+  assert.deepEqual(bytes(faster.details.path), bytes(p.details.path));
+  await assert.rejects(run({ ...req, frames: [96] }), /INVALID_FRAMES/);
+  const many = await run({ ...req, frames: Array(70).fill(2) });
+  assert.equal(decodePng(bytes(many.details.path)).height, 70 * 64);
+});
+
+test("selecting a whole video once preserves all source frames, including the last", async (t) => {
+  const { findVideoDecoder, decodeBattleVideo } =
+    await import("../.pi/lib/battle-video-decode.ts");
+  const decoder = await findVideoDecoder();
+  const clip = join(import.meta.dirname, "fixtures/battle-video.mp4");
+  const selected = await decodeBattleVideo(
+    decoder,
+    clip,
+    undefined,
+    96,
+    "animation",
+  );
+  assert.deepEqual(
+    selected.sampledFrames,
+    Array.from({ length: 96 }, (_, i) => i),
+  );
+});

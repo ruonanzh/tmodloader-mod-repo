@@ -6,6 +6,7 @@ import { decodePng } from "./art-png.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
+import { processVideo } from "./video-animation.ts";
 import { finishFirstFrame } from "./first-frame.ts";
 import { foodCard } from "./food-art.ts";
 import { itemCardScenes } from "./art-item-preview.ts";
@@ -50,7 +51,8 @@ export async function processArtwork(
       | "furniture"
       | "block"
       | "grass"
-      | "wall";
+      | "wall"
+      | "video";
     tileSize?: number[];
     states?: string[];
     crop?: number[];
@@ -60,7 +62,11 @@ export async function processArtwork(
     gradient?: string[];
     mask?: string;
     animation?: ArtParams["animation"];
-    frames?: number;
+    frames?: number | number[];
+    size?: number[];
+    block?: number;
+    palette?: string | string[];
+    chromaKey?: string;
     duration?: number;
     strength?: number;
   },
@@ -84,6 +90,12 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (type === "video") {
+    if (action !== "animate") throw Error("INVALID_ACTION");
+    if (!source || !out) throw Error("INVALID_PATH");
+    return processVideo(root, mod, { ...input, out }, signal);
+  }
+  if (Array.isArray(frames)) throw Error("INVALID_ITEM_ANIMATION");
   if (type === "animated_item") {
     if (action === "animate" || crop || animation || strength !== undefined)
       throw Error("INVALID_ACTION");
@@ -500,6 +512,12 @@ export async function artReply(
         "Frames: " + info.frameCount,
       );
     lines.push("", "[Source Video](" + markdownPath(output) + ")");
+    if (typeof details.frameSheet === "string")
+      lines.push("", "[Frame Sheet](" + markdownPath(details.frameSheet) + ")");
+    else
+      lines.push(
+        "NOTE: The source video is available. The numbered frame sheet could not be generated.",
+      );
   } else if (
     !details.ok &&
     (details.taskId || code === "VIDEO_SUBMIT_UNCERTAIN")
@@ -507,7 +525,23 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
-    if (typeof details.firstFrame === "string") {
+    if (Array.isArray(details.frames) && details.ticksPerFrame) {
+      lines.push(
+        "Frame size: " + details.width + " × " + details.height,
+        "Frames: " + details.frames.length,
+        "Source frames: " + details.frames.join(", "),
+        "Sheet size: " +
+          details.width +
+          " × " +
+          Number(details.height) * details.frames.length,
+        "Duration: " + details.duration + " s",
+        "Ticks per frame: " + details.ticksPerFrame,
+        "",
+        "[Animation Art Card](" + markdownPath(String(details.card)) + ")",
+        "",
+        "[Sprite Sheet PNG](" + markdownPath(output) + ")",
+      );
+    } else if (typeof details.firstFrame === "string") {
       lines.push(
         "Game frame: " + details.width + " × " + details.height,
         "Video canvas: 1024 × 1024",
@@ -588,5 +622,21 @@ export async function artReply(
   if (Array.isArray(details.notes)) text += "\n" + details.notes.join("\n");
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
-  return { content: [{ type: "text" as const, text }], details };
+  const image = details.frameSheetPng;
+  delete details.frameSheetPng;
+  return {
+    content: [
+      { type: "text" as const, text },
+      ...(Buffer.isBuffer(image)
+        ? [
+            {
+              type: "image" as const,
+              mimeType: "image/png",
+              data: image.toString("base64"),
+            },
+          ]
+        : []),
+    ],
+    details,
+  };
 }

@@ -235,6 +235,89 @@ ${pose.player ? figure(pose.player, "Player") : ""}${figure(game, "Character")}$
 <div class="choices">${controls}</div>${panels}</section></div>`;
 }
 
+type Motion = {
+  source: string;
+  width: number;
+  height: number;
+  ticksPerFrame: number;
+  duration: number;
+  indices: number[];
+  player?: Buffer;
+  animation: Buffer;
+  sourcePreview: Buffer;
+};
+
+function motionViews(title: string, m: Motion, sheet: Buffer) {
+  const { width: w, height: h, duration, indices, ticksPerFrame: ticks } = m;
+  const n = indices.length;
+  const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(470 / w, 250 / h))));
+  const sprite = (scale: number) =>
+    `<div class="motion-sprite" style="width:${w * scale}px;height:${h * scale}px"></div>`;
+  const radio = (
+    name: string,
+    value: string,
+    caption: string,
+    checked = false,
+  ) =>
+    `<label><input type="radio" name="${name}" value="${value}" ${checked ? "checked" : ""}>${caption}</label>`;
+  const cells = indices
+    .map((source, i) =>
+      radio(
+        "pose",
+        String(i),
+        `<span class="thumb" style="aspect-ratio:${w}/${h};background-position:0 ${(100 * i) / Math.max(1, n - 1)}%"></span><b>${i}</b> · #${source}`,
+      ),
+    )
+    .join("");
+  const link = (text: string, href: string, download: string) =>
+    `<a download="${escape(download)}" href="${escape(href)}">${text} ↓</a>`;
+  const data = "data:image/png;base64,";
+  return `<style>
+.art-card:has(.motion){max-width:1130px;padding:20px;overflow-wrap:anywhere}
+.art-card:has(.motion) :is(h1,h2){font-family:inherit;margin:0 0 12px;line-height:1.2}
+.motion{--speed:${duration}s;--scene:#394d67;--strip:url("${data + sheet.toString("base64")}");display:grid;gap:14px}
+.motion h2{font-size:17px}.motion small,.motion .stats{color:#becde0}
+.motion .stats,.motion nav,.motion .controls,.motion .line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.motion .stats{font-size:14px}.motion .stats b{color:var(--text)}
+.motion section{border-radius:14px}.motion .pair{display:grid;gap:14px;grid-template-columns:2fr 3fr}
+.motion .screen{background:var(--scene);display:grid;place-items:center;min-height:270px;overflow:auto;border-radius:9px}
+.motion video{display:block;width:100%;height:270px;background:#111827}
+.motion .source-sample,#page .motion .file-only{display:none}
+#page .motion .source-sample{display:grid}
+.motion .native-view{background:var(--scene);display:flex;align-items:flex-end;justify-content:safe center;gap:40px;min-height:90px;border-radius:8px;padding:12px;overflow:auto}
+.motion .native-view img,.motion-sprite{flex-shrink:0;max-width:none}
+.motion-sprite,.motion .thumb{background-image:var(--strip);background-size:100% ${n * 100}%;background-repeat:no-repeat;image-rendering:pixelated}
+.motion-sprite{animation:play-strip var(--speed) steps(${n},end) infinite}
+@keyframes play-strip{to{background-position:0 ${(100 * n) / Math.max(1, n - 1)}%}}
+.motion .controls{justify-content:center;margin-top:12px}
+.art-card .motion label{display:block;position:relative;cursor:pointer;background:#142034;border:1px solid var(--frame);border-radius:7px;margin:0;padding:6px 12px;color:var(--text)}
+.motion label:has(:checked){border-color:var(--accent);color:#94ffe3;background:#174148}
+.motion label:focus-within{outline:2px solid var(--accent)}
+.motion input{cursor:pointer;position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
+.motion:has([name=speed][value="0.5"]:checked){--speed:${2 * duration}s}
+.motion:has([name=speed][value="2"]:checked){--speed:${duration / 2}s}
+.motion:has([name=light]:checked){--scene:#a9bfd1}
+.motion:has([name=pose][value=pause]:checked) .motion-sprite{animation-play-state:paused}
+${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-sprite{animation:none;background-position:0 ${(100 * i) / Math.max(1, n - 1)}%}`).join("\n")}
+.motion .timeline{display:flex;overflow-x:auto;gap:8px;padding:4px 0 10px}
+.art-card .motion .timeline label{flex:1 0 92px;font:14px monospace;text-align:center;white-space:nowrap;padding:8px;color:#bed2ec}
+.motion .timeline b,.motion a{color:#8ce5cf;text-decoration:none}
+.motion .thumb{display:block;width:min(100%,${Math.min(128, (84 * w) / h)}px);margin:0 auto 8px}
+.motion nav{justify-content:center;gap:24px}
+@container(max-width:780px){.motion .pair{grid-template-columns:1fr}.motion .screen,.motion video{min-height:190px;height:auto;max-height:270px}}
+</style>
+<div class="motion" data-preview-only>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span><span>${Number(duration.toFixed(3))} s · ${Number((60 / ticks).toFixed(2))} FPS · ${ticks} ticks/frame</span></div>
+<div class="pair"><section><div class="file-only"><h2>Source video</h2><video controls muted loop playsinline preload="metadata" src="${escape(m.source)}"></video></div>
+<div class="source-sample"><h2>Selected source poses</h2><div class="screen"><div class="motion-sprite" style="width:240px;height:240px;--strip:url(data:image/png;base64,${m.sourcePreview.toString("base64")})"></div></div><small>Source video · ${escape(decodeURIComponent(m.source))}</small></div></section>
+<section><h2>Animation · ${zoom}×</h2><div class="screen">${sprite(zoom)}</div>
+<div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${[0.5, 1, 2].map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div></section></div>
+<section><h2>Game size · 1×</h2><div class="native-view">${m.player ? img(m.player, readPngSize(m.player).width, readPngSize(m.player).height, "Player") : ""}${sprite(1)}</div></section>
+<section><div class="line"><h2>Selected frames</h2><small>Game frame · #Source frame</small></div><div class="timeline">${cells}</div></section>
+<nav><span class="file-only">${link("Source video", m.source, decodeURIComponent(m.source.split("/").at(-1)!))}</span>${link("Animation", data + m.animation.toString("base64"), title + ".apng")}${link("Sprite sheet", data + sheet.toString("base64"), title + ".png")}</nav>
+</div>`;
+}
+
 export function renderArtCard(
   name: string,
   original: Buffer | undefined,
@@ -246,7 +329,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
-  placed?: Furniture | Terrain | FirstFrame,
+  placed?: Furniture | Terrain | FirstFrame | Motion,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -258,11 +341,13 @@ export function renderArtCard(
   }
   const placedViews =
     placed &&
-    ("frames" in placed
-      ? firstFrameViews(name, placed, original, asset)
-      : "surface" in placed
-        ? terrainViews(placed, original, asset)
-        : furnitureViews(placed, original, asset));
+    ("indices" in placed
+      ? motionViews(name, placed, asset)
+      : "frames" in placed
+        ? firstFrameViews(name, placed, original, asset)
+        : "surface" in placed
+          ? terrainViews(placed, original, asset)
+          : furnitureViews(placed, original, asset));
   const a = sheet?.animation;
   const facts = a
     ? `<p>${escape(a.animation ?? "Custom")} · ${a.frames} frames · ${a.frameWidth} × ${a.frameHeight} px · ${a.gap} px gap after each frame · ${a.ticksPerFrame} ticks per frame · ${a.duration} s per loop · World drop: ${a.world ? "animated" : "static image"}</p>`

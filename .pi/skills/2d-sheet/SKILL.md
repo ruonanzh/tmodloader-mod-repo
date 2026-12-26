@@ -41,3 +41,17 @@ Keep the original intact. Write a new PNG in the bound project and compare chang
 Item_75 has eight cells. Each cell is 22 by 26 pixels. The visible area is 22 by 24.
 With a 26-pixel stride, cell 3 begins at y=78. Preserve the two gap rows.
 For layered previews, composite from back to front. Check timing, dyes, alignment and occlusion in the client.
+
+## Combine character animations
+
+Use a common frame size for actions that share one
+vertical sprite sheet.
+
+Example: combine eight walking frames and six attack
+frames of the same size.
+
+- Walk: frames 0 through 7.
+- Attack: frames 8 through 13.
+
+Adapt the [assembly example](../../../tools/art-card/examples/combine-actions.mjs)
+to the character's frame layout and drawing code.

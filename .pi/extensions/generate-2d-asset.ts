@@ -20,7 +20,7 @@ export default function register(pi: ExtensionAPI) {
     name: "generate_2d_asset",
     label: "Generate Terraria artwork",
     description:
-      "Generate images, static or animated item icons, food, furniture, terrain blocks, grass, walls, character first frames and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Items, food, furniture, blocks, grass, walls and character first frames include an HTML Art Card. Furniture, blocks, grass and walls also include an inventory icon.",
+      "Generate images, static or animated item icons, food, furniture, terrain blocks, grass, walls, character first frames and videos with Ark after paid confirmation. Finish saved artwork offline or resume a submitted video. Videos include a numbered frame sheet when local decoding is available. Items, food, furniture, blocks, grass, walls and character first frames include an HTML Art Card. Furniture, blocks, grass and walls also include an inventory icon.",
     promptSnippet:
       "Generate Terraria images, static and animated items, food, furniture, terrain blocks, grass, walls, character first frames and videos. Finish saved artwork offline.",
     promptGuidelines: [

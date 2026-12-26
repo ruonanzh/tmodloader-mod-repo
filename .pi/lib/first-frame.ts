@@ -73,6 +73,41 @@ function stableColors(input: PngImage, reduced: PngImage, scale: number) {
     }
 }
 
+export async function playerPreview(
+  root: string,
+  mod: string,
+  signal?: AbortSignal,
+) {
+  const stage = await loadItemStage(root, mod, signal);
+  let player: Buffer | undefined;
+  if (stage) {
+    const sprite = stage.player;
+    for (let i = 0; i < sprite.rgba.length; i += 4)
+      if (sprite.rgba.readUInt32BE(i) === stage.world.rgba.readUInt32BE(i))
+        sprite.rgba.fill(0, i, i + 4);
+    player = encodePng(cropPixels(sprite, subjectBounds([sprite])));
+  }
+  return player;
+}
+
+export async function pixelatePose(
+  image: PngImage,
+  game: PngImage,
+  block: number,
+  bounds: ReturnType<typeof subjectBounds>,
+  signal?: AbortSignal,
+) {
+  const { input, scale } = fitSubject(
+    image,
+    Math.floor(game.width / block),
+    Math.floor(game.height / block),
+    bounds,
+  );
+  const logical = await unfakePixels(input, scale, undefined, signal);
+  stableColors(input, logical, scale);
+  blitNearest(game, logical, 0, 0, block);
+}
+
 export async function finishFirstFrame(
   root: string,
   mod: string,
@@ -153,27 +188,11 @@ export async function generateFirstFrame(
   ) {
     image.rgba.copy(game.rgba);
   } else {
-    const { input, scale } = fitSubject(
-      image,
-      Math.floor(game.width / block),
-      Math.floor(game.height / block),
-      subjectBounds([image]),
-    );
-    const logical = await unfakePixels(input, scale, undefined, signal);
-    stableColors(input, logical, scale);
-    blitNearest(game, logical, 0, 0, block);
+    await pixelatePose(image, game, block, subjectBounds([image]), signal);
   }
   await styleFrames([game], block, signal, palette ?? null);
   const png = encodePng(game);
-  const stage = await loadItemStage(root, mod, signal);
-  let player: Buffer | undefined;
-  if (stage) {
-    const sprite = stage.player;
-    for (let i = 0; i < sprite.rgba.length; i += 4)
-      if (sprite.rgba.readUInt32BE(i) === stage.world.rgba.readUInt32BE(i))
-        sprite.rgba.fill(0, i, i + 4);
-    player = encodePng(cropPixels(sprite, subjectBounds([sprite])));
-  }
+  const player = await playerPreview(root, mod, signal);
   signal?.throwIfAborted();
   const name = basename(out, extname(out));
   const html = renderArtCard(name, reference, png, 1, undefined, undefined, {

@@ -209,6 +209,11 @@ test('The animation example consumes a local PNG and records timing',()=>{
 })
 test('Character animation covers starting frames, optional endings and task recovery',()=>{
  const jobs=examples(read('2d-animation')).filter(p=>p.type==='video')
+ const offline=jobs.filter(p=>p.action==='animate')
+ assert.ok(offline.some(p=>p.frames===undefined))
+ assert.ok(offline.some(p=>Array.isArray(p.frames)&&new Set(p.frames).size<p.frames.length))
+ assert.ok(offline.some(p=>p.duration>0))
+ assert.ok(read('2d-sheet').includes('combine-actions.mjs'))
  assert.ok(jobs.some(p=>p.firstFrame && !p.lastFrame))
  assert.ok(jobs.some(p=>p.firstFrame && p.lastFrame===p.firstFrame))
  assert.ok(jobs.some(p=>p.action==='resume' && p.taskId && !p.firstFrame))

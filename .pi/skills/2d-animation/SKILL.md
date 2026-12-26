@@ -1,6 +1,6 @@
 ---
 name: 2d-animation
-description: Create starting frames and generate motion videos for NPCs, enemies, bosses, pets, minions and mounts.
+description: Create starting frames, generate motion videos and prepare animated sprite sheets for NPCs, enemies, bosses, pets, minions and mounts.
 ---
 
 # Character animation
@@ -203,3 +203,118 @@ Use the saved task ID.
 ```
 
 Keep the source MP4 for offline frame selection.
+
+## Select frames
+
+Read the numbered Frame Sheet.
+
+For a repeating action, look for one complete cycle.
+Check the transition from the last selected pose
+to the first.
+
+For an attack, include preparation, release and recovery.
+
+The frame numbers below are examples from individual
+videos. Select frames from the current video.
+
+## Finish the animation
+
+Use `process_2d_asset`.
+
+### Uniform sampling
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/frost/.preview/fly_v1.mp4",
+  "size": [172, 152],
+  "out": "your_mods/frost/.preview/fly_v1.png"
+}
+```
+
+### Select a walking cycle
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/assassin/.preview/walk_v1.mp4",
+  "size": [84, 56],
+  "frames": [24, 26, 28, 29, 30, 31, 33, 35, 37, 39, 41, 43, 45, 46],
+  "duration": 1.4,
+  "out": "your_mods/assassin/.preview/walk_v1.png"
+}
+```
+
+### Select an attack
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/assassin/.preview/attack_v1.mp4",
+  "size": [84, 56],
+  "frames": [0, 20, 46, 48, 55, 74],
+  "duration": 0.8,
+  "out": "your_mods/assassin/.preview/attack_v1.png"
+}
+```
+
+### Hold a pose
+
+Repeat the charging pose to extend the preparation.
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/frost/.preview/cast_v1.mp4",
+  "size": [224, 152],
+  "frames": [0, 18, 43, 43, 43, 54, 86, 96],
+  "duration": 1.2,
+  "out": "your_mods/frost/.preview/cast_v1.png"
+}
+```
+
+## Adjust playback
+
+Reuse the MP4 and selected frames for local changes.
+
+Example: play a four-frame wingbeat in 0.4 seconds.
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/frost/.preview/fly_v1.mp4",
+  "size": [172, 152],
+  "frames": [4, 12, 21, 29],
+  "duration": 0.4,
+  "out": "your_mods/frost/.preview/fly_v2.png"
+}
+```
+
+## Integrate the animation
+
+Use the returned frame count and timing when writing
+the animation code.
+
+For multiple actions, see
+[sprite sheets](../2d-sheet/SKILL.md).
+
+Check the character's size, position and facing
+when switching actions.
+
+## Deliver the animation card
+
+Open the Animation Art Card. Check the movement,
+silhouette and playback speed.
+
+Share the card and finished sprite sheet with the player.
+
+```md
+[Animation Art Card](your_mods/assassin/.preview/attack_v1.modpage.html)
+
+[Sprite Sheet PNG](your_mods/assassin/.preview/attack_v1.png)
+```

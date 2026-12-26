@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { PngImage } from "./art-png.ts";
+import { encodePng, type PngImage } from "./art-png.ts";
+import { newImage, blitNearest } from "./static-art.ts";
+import { bitmapLabel } from "../../tools/asset-image.ts";
 export const VIDEO_CANVAS = [1024, 1024] as const;
 
 const run = promisify(execFile);
@@ -120,7 +122,9 @@ type ProbeStream = {
 // Generating or recovering an MP4 does not require the local decoder.
 export async function downloadedVideoInfo(path: string, signal?: AbortSignal) {
   try {
-    return await inspectVideo(await findVideoDecoder(signal), path, signal);
+    const decoder = await findVideoDecoder(signal);
+    const video = await inspectVideo(decoder, path, signal);
+    return { decoder, video };
   } catch {
     return undefined;
   }
@@ -211,33 +215,74 @@ export async function decodeBattleVideo(
   decoder: VideoDecoder,
   path: string,
   signal?: AbortSignal,
-  selection?: number[],
-  mode: "native" | "legacy" = "legacy",
+  selection?: number[] | number,
+  mode: "native" | "legacy" | "animation" = "legacy",
 ) {
-  const video = await inspectVideo(decoder, path, signal, mode);
+  const video = await inspectVideo(
+    decoder,
+    path,
+    signal,
+    mode === "legacy" ? "legacy" : "native",
+  );
   const { width, height } = video;
-  const frameBytes = width * height * 4;
   const tailFrame = video.frameCount - 1;
-  const count = Math.min(VIDEO_FRAME_COUNT, video.frameCount);
-  const sampledFrames =
-    selection ??
-    Array.from({ length: count }, (_, i) =>
-      Math.round((i * tailFrame) / count),
-    );
+  const count =
+    typeof selection === "number"
+      ? selection
+      : Math.min(VIDEO_FRAME_COUNT, video.frameCount);
+  const sampledFrames = Array.isArray(selection)
+    ? selection
+    : Array.from({ length: count }, (_, i) =>
+        count >= video.frameCount
+          ? Math.floor((i * video.frameCount) / count)
+          : Math.round((i * tailFrame) / count),
+      );
   if (
     !sampledFrames.length ||
-    sampledFrames.length > 32 ||
+    (mode !== "animation" && sampledFrames.length > 32) ||
     sampledFrames.some(
       (n, i) =>
         !Number.isSafeInteger(n) ||
         n < 0 ||
-        n >= (mode === "native" ? video.frameCount : tailFrame) ||
-        (i > 0 && n <= sampledFrames[i - 1]),
+        n >= (mode === "legacy" ? tailFrame : video.frameCount) ||
+        (mode !== "animation" && i > 0 && n <= sampledFrames[i - 1]),
     )
   )
     throw new Error("INVALID_FRAMES");
-  const indices = [...new Set([0, ...sampledFrames, tailFrame])];
-  const expression = indices.map((index) => `eq(n,${index})`).join("+");
+  const indices = [...new Set([0, ...sampledFrames, tailFrame])].sort(
+    (a, b) => a - b,
+  );
+  const expression = indices.map((i) => "eq(n," + i + ")").join("+");
+  const decoded = await readFrames(
+    decoder,
+    path,
+    width,
+    height,
+    indices.length,
+    "select='" + expression + "'",
+    signal,
+  );
+  const lookup = new Map(indices.map((n, i) => [n, decoded[i]]));
+  return {
+    frames: sampledFrames.map((index) => lookup.get(index)!),
+    first: decoded[0],
+    tail: decoded.at(-1)!,
+    sampledFrames,
+    tailFrame,
+    video,
+  };
+}
+
+async function readFrames(
+  decoder: VideoDecoder,
+  path: string,
+  width: number,
+  height: number,
+  count: number,
+  filter: string,
+  signal?: AbortSignal,
+) {
+  const frameBytes = width * height * 4;
   let rgba: Buffer;
   try {
     const { stdout } = await run(
@@ -259,7 +304,7 @@ export async function decodeBattleVideo(
         "0:v:0",
         "-an",
         "-vf",
-        `select='${expression}'`,
+        filter,
         "-fps_mode",
         "passthrough",
         "-threads",
@@ -275,7 +320,7 @@ export async function decodeBattleVideo(
         encoding: "buffer",
         windowsHide: true,
         timeout: 120_000,
-        maxBuffer: indices.length * frameBytes,
+        maxBuffer: count * frameBytes,
       },
     );
     rgba = stdout;
@@ -283,22 +328,52 @@ export async function decodeBattleVideo(
     signal?.throwIfAborted();
     throw new Error("VIDEO_DECODE_FAILED");
   }
-  if (rgba.length !== frameBytes * indices.length)
+  if (rgba.length !== frameBytes * count)
     throw new Error("VIDEO_DECODE_FRAMES");
-  const decoded: PngImage[] = indices.map((_, index) => ({
+  return Array.from({ length: count }, (_, index): PngImage => ({
     width,
     height,
     rgba: rgba.subarray(index * frameBytes, (index + 1) * frameBytes),
   }));
-  const frames = sampledFrames.map((index) => decoded[indices.indexOf(index)]);
-  return {
-    frames,
-    first: decoded[0],
-    tail: decoded.at(-1)!,
-    sampledFrames,
-    tailFrame,
-    video,
-  };
+}
+
+export async function numberedFrameSheet(
+  decoder: VideoDecoder,
+  path: string,
+  video: VideoSource,
+  signal?: AbortSignal,
+) {
+  const count = video.frameCount;
+  const cols = Math.min(10, count);
+  const page = newImage(cols * 100, Math.ceil(count / cols) * 118);
+  page.rgba.fill(Buffer.from([27, 37, 52, 255]));
+  const label = bitmapLabel(page.rgba, page.width);
+  const scale = 96 / Math.max(video.width, video.height);
+  const w = Math.max(1, Math.round(video.width * scale)),
+    h = Math.max(1, Math.round(video.height * scale));
+  const cells = await readFrames(
+    decoder,
+    path,
+    w,
+    h,
+    count,
+    "scale=" + w + ":" + h,
+    signal,
+  );
+  cells.forEach((cell, i) => {
+    const x = (i % cols) * 100,
+      y = Math.floor(i / cols) * 118;
+    blitNearest(
+      page,
+      cell,
+      x + Math.floor((100 - w) / 2),
+      y + Math.floor((100 - h) / 2),
+      1,
+    );
+    const text = "#" + i;
+    label(x + 51 - 4 * text.length, y + 102, text);
+  });
+  return encodePng(page);
 }
 
 export async function encodeBattleVideoGif(

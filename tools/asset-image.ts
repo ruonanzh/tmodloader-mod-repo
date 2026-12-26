@@ -31,15 +31,8 @@ const glyphs: Record<string, string> = {
   "/": "11244",
   ".": "00002",
 };
-export function sheet(
-  rows: { position: number; source: string; png: string }[],
-) {
-  const cols = Math.min(rows.length, 3),
-    width = cols * 330,
-    height = Math.ceil(rows.length / cols) * 248;
-  const rgba = Buffer.alloc(width * height * 4);
-  for (let i = 0; i < rgba.length; i += 4) rgba.writeUInt32BE(0x252932ff, i);
-  function label(x: number, y: number, value: string) {
+export function bitmapLabel(rgba: Buffer, width: number) {
+  return function label(x: number, y: number, value: string) {
     for (const c of value) {
       const bits = glyphs[c];
       if (bits)
@@ -49,7 +42,18 @@ export function sheet(
               rgba.writeUInt32BE(0xffffffff, 4 * ((y + j) * width + x + k));
       x += 8;
     }
-  }
+  };
+}
+
+export function sheet(
+  rows: { position: number; source: string; png: string }[],
+) {
+  const cols = Math.min(rows.length, 3),
+    width = cols * 330,
+    height = Math.ceil(rows.length / cols) * 248;
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < rgba.length; i += 4) rgba.writeUInt32BE(0x252932ff, i);
+  const label = bitmapLabel(rgba, width);
   const scales = rows.map(({ position, source, png }, i) => {
     const image = decodePng(readFileSync(png)),
       w = image.width,

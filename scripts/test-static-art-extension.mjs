@@ -84,6 +84,10 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
     "type",
     "source",
     "out",
+    "size",
+    "block",
+    "palette",
+    "chromaKey",
     "crop",
     "mask",
     "mode",
@@ -95,7 +99,7 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
     "duration",
     "strength",
   ]);
-  assert.equal(local.frames.maximum, 64);
+  assert.deepEqual(local.frames.anyOf.map(f=>f.type),["integer","array"]);
   assert.equal(gen.frames.maxItems, 32);
   assert.equal(local.crop.minItems, 4);
   assert.match(local.out.description, /UUID/);

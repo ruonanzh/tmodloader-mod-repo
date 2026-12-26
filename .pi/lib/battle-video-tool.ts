@@ -30,6 +30,7 @@ import {
   decodeBattleVideo,
   findVideoDecoder,
   downloadedVideoInfo,
+  numberedFrameSheet,
 } from "./battle-video-decode.ts";
 import { askAssetPermissionResult } from "./asset-confirmation.ts";
 import { MAX_DOWNLOAD_BYTES, readDownloadBody } from "./download-body.ts";
@@ -424,10 +425,36 @@ export async function runBattleVideoTool(
         ? portablePath(workspace, target)
         : publishArtOutput(workspace, target, bytes);
     }
-    const video = await downloadedVideoInfo(path("source.mp4"), signal);
+    const info = await downloadedVideoInfo(path("source.mp4"), signal);
+    let frameSheet, frameSheetPng;
+    if (info) {
+      try {
+        const png = await numberedFrameSheet(
+          info.decoder,
+          path("source.mp4"),
+          info.video,
+          signal,
+        );
+        const dest = modFile(
+          workspace,
+          mod,
+          output.replace(/\.mp4$/i, ".frames.png"),
+          ".png",
+        );
+        frameSheet = readChecked(workspace, dest)?.equals(png)
+          ? portablePath(workspace, dest)
+          : publishArtOutput(workspace, dest, png);
+        frameSheetPng = png;
+      } catch {
+        signal?.throwIfAborted();
+        // A preview failure does not invalidate a downloaded MP4.
+      }
+    }
     return {
       ok: true,
-      video,
+      video: info?.video,
+      frameSheet,
+      frameSheetPng,
       raw,
       path: output,
       request,

@@ -44,7 +44,7 @@ Use [sprite sheets](../2d-sheet/SKILL.md) for multiple frames, layers or fixed s
 ## Choose a tool
 
 Use `find_game_asset` to extract game textures.
-Use `process_2d_asset` for offline recoloring, item animation and Art Cards.
+Use `process_2d_asset` for offline recoloring, item animation, video frame selection and Art Cards.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 
 | Type | Artwork |
@@ -58,7 +58,7 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | `grass` | Grass on dirt with a built-in vanilla reference and an inventory icon |
 | `wall` | Background walls with a built-in gray brick reference and an inventory icon |
 | `first_frame` | Character starting frames and a First Frame Card |
-| `video` | Video generation and frame extraction |
+| `video` | Generate motion videos or convert them to animated sprite sheets |
 
 For custom layouts, use local scripts with the PNG helpers in [sprite sheets](../2d-sheet/SKILL.md).
 Use the same selected PNG for scene previews and packaging.

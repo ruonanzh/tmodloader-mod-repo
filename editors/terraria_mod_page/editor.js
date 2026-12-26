@@ -200,6 +200,7 @@ function renderPage(content) {
 function readControls() {
   const values = {};
   page.querySelectorAll("input[name], select[name], textarea[name]").forEach((element) => {
+    if (element.closest("[data-preview-only]")) return;
     const name = element.getAttribute("name");
     if (!name) return;
     if (element.type === "checkbox" || element.type === "radio") {
@@ -215,6 +216,7 @@ function readControls() {
 function applyControls(values) {
   if (!values) return;
   page.querySelectorAll("input[name], select[name], textarea[name]").forEach((element) => {
+    if (element.closest("[data-preview-only]")) return;
     const name = element.getAttribute("name");
     if (!name || !(name in values)) return;
     const saved = values[name];
@@ -490,7 +492,8 @@ document.addEventListener("selectionchange", () => {
   showToolbar();
 });
 
-page.addEventListener("change", () => {
+page.addEventListener("change", (event) => {
+  if (event.target.closest("[data-preview-only]")) return;
   updateBar();
   if (comments.length === 0) say("Options changed. Click Send to agent to share them.");
 });

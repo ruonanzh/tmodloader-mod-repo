@@ -10,11 +10,11 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor PNGs and sprite sheets offline, including items, food, terrain blocks, grass, walls and furniture. Animate static item icons or create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible generated sheet.",
+      "Recolor PNGs and sprite sheets offline. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible sheet.",
     promptSnippet:
-      "Recolor PNGs, animate item icons or create Art Cards offline.",
+      "Recolor PNGs, animate item icons, convert videos to sprite sheets or create Art Cards offline.",
     promptGuidelines: [
-      "Use process_2d_asset for offline recoloring, item animation and Art Cards. Reuse the returned PNG for packaging.",
+      "Use process_2d_asset for offline recoloring, item animation, video frame selection and Art Cards. Reuse the returned PNG for packaging.",
     ],
     parameters: Type.Object({
       tileSize: Type.Optional(
@@ -47,21 +47,49 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("block"),
             Type.Literal("grass"),
             Type.Literal("wall"),
+            Type.Literal("video"),
           ],
           {
             description:
-              "Optional. Defaults to image. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets.",
+              "Optional. Defaults to image. Use video with animate to convert an MP4 to a sprite sheet. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets.",
           },
         ),
       ),
       source: Type.String({
         description:
-          "Project PNG or an extracted game PNG. Recolor accepts original and generated sprite sheets of any size.",
+          "Project MP4 for video animation. For other actions, use a project PNG or an extracted game PNG. Recolor accepts original and generated sprite sheets of any size.",
       }),
       out: Type.Optional(
         Type.String({
           description:
             "Workspace-relative PNG in the bound project. If the file exists, the tool appends a UUID. Use the returned path.",
+        }),
+      ),
+      size: Type.Optional(
+        Type.Array(Type.Integer({ minimum: 1 }), {
+          minItems: 2,
+          maxItems: 2,
+          description:
+            "Width and height of one game frame in pixels. Defaults to 64 × 64 for video animation.",
+        }),
+      ),
+      block: Type.Optional(
+        Type.Integer({
+          minimum: 1,
+          description: "Pixel block size for video animation. Defaults to 2.",
+        }),
+      ),
+      palette: Type.Optional(
+        Type.Union([Type.String(), Type.Array(color)], {
+          description:
+            "Optional color list or project palette file. Apply these colors after pixelation and outlining.",
+        }),
+      ),
+      chromaKey: Type.Optional(
+        Type.String({
+          pattern: colorPattern,
+          description:
+            "Background color to remove from video frames, in #RRGGBB. Defaults to the detected background color.",
         }),
       ),
       crop: Type.Optional(
@@ -117,15 +145,23 @@ export default function register(pi: ExtensionAPI) {
         ]),
       ),
       frames: Type.Optional(
-        Type.Integer({
-          minimum: 2,
-          maximum: 64,
-          description:
-            "Number of animation frames from 2 to 64. For an existing animation sheet, use its actual frame count.",
-        }),
+        Type.Union(
+          [
+            Type.Integer({ minimum: 1 }),
+            Type.Array(Type.Integer({ minimum: 0 }), { minItems: 1 }),
+          ],
+          {
+            description:
+              "For video, supply a frame count for uniform sampling or an array of zero-based source frame indices in playback order. Defaults to 8 frames. For item animations, supply the frame count from 2 to 64.",
+          },
+        ),
       ),
       duration: Type.Optional(
-        Type.Number({ exclusiveMinimum: 0, description: "Seconds per loop." }),
+        Type.Number({
+          exclusiveMinimum: 0,
+          description:
+            "Playback duration in seconds for the complete animation. Video animations default to 0.8 seconds.",
+        }),
       ),
       strength: Type.Optional(
         Type.Number({
