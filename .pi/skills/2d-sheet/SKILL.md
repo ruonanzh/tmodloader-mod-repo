@@ -64,17 +64,17 @@ const canvas = newImage(224, 152);
 blitNearest(canvas, flightFrame, 26, 0, 1);
 ```
 
-### Match the character scale
+### Preserve pixel scale
 
-Example: the torso is 30 pixels high in one action and 36 pixels high in another.
+Use the same starting frame, game frame size and
+pixel block size for all actions of a character.
 
-```javascript
-const scale = 30 / 36;
-```
+Keep the original pixel grid when combining sheets.
+Use transparent padding and position offsets to
+align frames.
 
-Apply this scale to the complete second action.
-Use nearest-neighbor scaling on the logical pixel grid.
-Check the result at game size.
+For separate textures, adjust the drawing origin
+in the game code.
 
 ### Match an anchor
 

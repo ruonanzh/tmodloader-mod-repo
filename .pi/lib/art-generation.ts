@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { toolFailure } from "./mod-artifacts.ts";
 import type { ArtParams } from "./static-art-tool.ts";
 import { validateItemPreview } from "./art-item-preview.ts";
-import { firstFrameTarget, generateFirstFrame } from "./first-frame.ts";
+import {
+  firstFrameTarget,
+  firstFrameCanvas,
+  generateFirstFrame,
+} from "./first-frame.ts";
 import { generateAnimatedItem } from "./animated-item.ts";
 import {
   furnitureCanvas,
@@ -174,11 +178,13 @@ export async function runArtGeneration(
       : artCanvas(
           grid.width,
           grid.height,
-          grass
-            ? [1536, 768]
-            : food || animated || terrain || wall
-              ? [1024, 1024]
-              : params.canvas,
+          first
+            ? firstFrameCanvas(grid.width, grid.height)
+            : grass
+              ? [1536, 768]
+              : food || animated || terrain || wall
+                ? [1024, 1024]
+                : params.canvas,
         );
     const styleSource = first
       ? fitReference(source, [grid.width, grid.height])

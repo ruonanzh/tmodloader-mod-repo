@@ -134,6 +134,64 @@ Adapt the ranges and timing to the actual sheet.
 Use the AI to control movement, combat and transitions.
 See [combine character animations](../2d-sheet/SKILL.md#combine-character-animations) for frame alignment and assembly.
 
+### Draw separate action sheets
+
+Use `PreDraw()` to select a texture and drawing origin
+for each action.
+
+Example: an assassin uses separate walking and attack
+sheets. Both sheets have 144 by 116 frames.
+
+```csharp
+public override bool PreDraw(
+    SpriteBatch spriteBatch,
+    Vector2 screenPos,
+    Color drawColor)
+{
+    bool attacking = NPC.ai[0] == 1f;
+
+    Texture2D texture = attacking
+        ? attackTexture.Value
+        : walkTexture.Value;
+
+    int ticks = (int)NPC.ai[1];
+    int frame = attacking
+        ? Math.Min(ticks / 8, 5)
+        : (ticks / 6) % 8;
+
+    Rectangle source = new Rectangle(
+        0, frame * 116, 144, 116
+    );
+
+    Vector2 origin = new Vector2(72, 84);
+
+    bool flip = NPC.spriteDirection == 1;
+
+    if (flip)
+        origin.X = source.Width - origin.X;
+
+    spriteBatch.Draw(
+        texture,
+        NPC.Bottom - screenPos,
+        source,
+        NPC.GetAlpha(drawColor),
+        NPC.rotation,
+        origin,
+        1f,
+        flip
+            ? SpriteEffects.FlipHorizontally
+            : SpriteEffects.None,
+        0f
+    );
+
+    return false;
+}
+```
+
+Load the action textures on the client.
+Adapt the frame ranges and origin to the artwork.
+Check both directions and the transition between actions.
+
 ## Modify an existing NPC
 
 Use `AppliesToEntity()` to scope per-NPC hooks to the intended type.

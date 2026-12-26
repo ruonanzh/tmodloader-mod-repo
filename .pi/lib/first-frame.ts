@@ -15,8 +15,6 @@ import {
   blitNearest,
   cropPixels,
   fitImage,
-  fitSubject,
-  checkStatic,
   isMagentaBackground,
   newImage,
   removeChromaKey,
@@ -27,7 +25,17 @@ import {
 import type { ArtParams } from "./static-art-tool.ts";
 
 const sizes = { compact: 75, standard: 60, wide: 45 };
-const side = 1024;
+
+export function firstFrameCanvas(
+  width: number,
+  height: number,
+): [number, number] {
+  const multiple =
+    width === height && 1024 % width === 0
+      ? 1024 / width
+      : Math.ceil(Math.sqrt(921600 / (width * height)));
+  return [width * multiple, height * multiple];
+}
 
 export function firstFrameTarget(params: ArtParams, reference?: Buffer) {
   if (params.size) return staticTarget(params.size);
@@ -90,19 +98,20 @@ export async function playerPreview(
   return player;
 }
 
-export async function pixelatePose(
+// The canvas, including the empty space around a pose, is the coordinate system.
+export async function pixelateCanvas(
   image: PngImage,
   game: PngImage,
   block: number,
-  bounds: ReturnType<typeof subjectBounds>,
   signal?: AbortSignal,
 ) {
-  const { input, scale } = fitSubject(
-    image,
-    Math.floor(game.width / block),
-    Math.floor(game.height / block),
-    bounds,
-  );
+  const cols = Math.floor(game.width / block),
+    rows = Math.floor(game.height / block);
+  const scale = Math.ceil(Math.max(image.width / cols, image.height / rows));
+  const w = cols * scale,
+    h = rows * scale;
+  const input =
+    image.width === w && image.height === h ? image : fitImage(image, w, h);
   const logical = await unfakePixels(input, scale, undefined, signal);
   stableColors(input, logical, scale);
   blitNearest(game, logical, 0, 0, block);
@@ -150,7 +159,7 @@ export async function generateFirstFrame(
     throw Error("INVALID_BLOCK");
   const image = decodePng(raw);
   if (params.chromaKey) removeChromaKey(image, params.chromaKey, palette);
-  // Keep the video source independent of the game grid and the outline.
+  // The approved video frame stays free of the game outline.
   const colors = new Set<string>(palette);
   let visible = false;
   for (let i = 0; i < image.rgba.length; i += 4) {
@@ -167,31 +176,40 @@ export async function generateFirstFrame(
   if (!visible) throw Error("EMPTY_REFERENCE");
   const key = selectStaticChromaKey(colors.size ? [...colors] : undefined);
   const subject = cropPixels(image, subjectBounds([image]));
-  const frames = Object.entries(sizes).map(([name, percent]) => {
-    const span = Math.round((side * percent) / 100);
-    const scaled = fitImage(subject, span, span);
-    const video = newImage(side, side);
+  const [canvasWidth, canvasHeight] = firstFrameCanvas(game.width, game.height);
+  const frames = [];
+  for (const [name, percent] of Object.entries(sizes)) {
+    signal?.throwIfAborted();
+    const scaled = fitImage(
+      subject,
+      Math.round((canvasWidth * percent) / 100),
+      Math.round((canvasHeight * percent) / 100),
+    );
+    const video = newImage(canvasWidth, canvasHeight);
     const bounds = subjectBounds([scaled]);
     const [, , width, height] = bounds;
-    const x = Math.floor((side - width) / 2);
-    const y = Math.floor((side - height) / 2);
+    const x = Math.floor((canvasWidth - width) / 2);
+    const y = Math.floor((canvasHeight - height) / 2);
     blitNearest(video, cropPixels(scaled, bounds), x, y, 1);
+    const pose = newImage(game.width, game.height);
+    await pixelateCanvas(video, pose, block, signal);
+    await styleFrames([pose], block, signal, palette ?? null);
     const fill = Number.parseInt(key.slice(1), 16) * 256 + 255;
     for (let i = 0; i < video.rgba.length; i += 4)
       if (!video.rgba[i + 3]) video.rgba.writeUInt32BE(fill, i);
-    return { name, percent, x, y, width, height, png: encodePng(video) };
-  });
-  if (
-    image.width === game.width &&
-    image.height === game.height &&
-    checkStatic(target, encodePng(image), block).styleOk
-  ) {
-    image.rgba.copy(game.rgba);
-  } else {
-    await pixelatePose(image, game, block, subjectBounds([image]), signal);
+    frames.push({
+      name,
+      percent,
+      x,
+      y,
+      width,
+      height,
+      png: encodePng(video),
+      game: encodePng(pose),
+    });
   }
-  await styleFrames([game], block, signal, palette ?? null);
-  const png = encodePng(game);
+  const selected = frames.find((f) => f.name === framing)!;
+  const png = selected.game;
   const player = await playerPreview(root, mod, signal);
   signal?.throwIfAborted();
   const name = basename(out, extname(out));
@@ -204,7 +222,7 @@ export async function generateFirstFrame(
     key,
     block,
   });
-  const firstFrame = frames.find((f) => f.name === framing)!.png;
+  const firstFrame = selected.png;
   return {
     ok: true,
     ...publishArtwork(root, mod, out, png, html, undefined, {
@@ -213,6 +231,8 @@ export async function generateFirstFrame(
     }),
     width: game.width,
     height: game.height,
+    canvasWidth,
+    canvasHeight,
     framing,
     percent: sizes[framing],
     chromaKey: key,

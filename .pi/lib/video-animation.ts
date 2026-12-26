@@ -15,13 +15,12 @@ import {
 } from "./art-tool-files.ts";
 import { styleFrames } from "./art-unfake.ts";
 import { decodeBattleVideo, findVideoDecoder } from "./battle-video-decode.ts";
-import { pixelatePose, playerPreview } from "./first-frame.ts";
+import { pixelateCanvas, playerPreview } from "./first-frame.ts";
 import {
   blitNearest,
   fitImage,
   isMagentaBackground,
   newImage,
-  subjectBounds,
   validateChromaKey,
 } from "./static-art.ts";
 
@@ -91,7 +90,7 @@ export async function processVideo(
   const count = Array.isArray(p.frames) ? p.frames.length : (p.frames ?? 8);
   if (!Number.isSafeInteger(count) || count < 1) throw Error("INVALID_FRAMES");
   checkDimensions(width, height * count);
-  const { frames, sampledFrames } = await decodeBattleVideo(
+  const { frames, sampledFrames, first } = await decodeBattleVideo(
     await findVideoDecoder(signal),
     source,
     signal,
@@ -104,7 +103,7 @@ export async function processVideo(
   );
   const duration = (ticksPerFrame * frames.length) / 60;
   const sheet = newImage(width, height * frames.length);
-  const key = p.chromaKey ?? background(frames[0]);
+  const key = p.chromaKey ?? background(first);
   const delay = [ticksPerFrame, 60] as const;
   const unique = [...new Set(frames)];
   const thumbSize = Math.min(
@@ -122,11 +121,10 @@ export async function processVideo(
     ),
   );
   for (const f of unique) keyFrame(f, key);
-  const bounds = subjectBounds(unique);
   const scaled = new Map<PngImage, PngImage>();
   for (const frame of unique) {
     const game = newImage(width, height);
-    await pixelatePose(frame, game, block, bounds, signal);
+    await pixelateCanvas(frame, game, block, signal);
     scaled.set(frame, game);
   }
   await styleFrames(

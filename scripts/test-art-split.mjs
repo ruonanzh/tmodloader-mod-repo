@@ -1479,7 +1479,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
     );
 });
 
-test("first_frame: offline framing changes only the video PNG and groups paths on conflict", async (t) => {
+test("first_frame: offline framing changes both PNGs and groups paths on conflict", async (t) => {
   const { cwd, file, run, bytes, png, ctx } = await fixture(t, "generate");
   t.mock.method(globalThis, "fetch", () => assert.fail("offline"));
   const source = file("pose.png"),
@@ -1487,7 +1487,6 @@ test("first_frame: offline framing changes only the video PNG and groups paths o
   const raw = png(80, 40);
   writeFileSync(join(cwd, source), raw);
   writeFileSync(join(cwd, file("my fox.first.png")), "existing");
-  let game;
   for (const [framing, side] of [
     [undefined, 614],
     ["wide", 461],
@@ -1521,13 +1520,11 @@ test("first_frame: offline framing changes only the video PNG and groups paths o
     assert.equal(pixel(x), 0x204080ff);
     assert.equal(pixel(x + side - 1), 0x204080ff);
     assert.equal(pixel(x + side), 0xff00ffff);
-    game ??= bytes(d.path);
-    assert.deepEqual(bytes(d.path), game);
-    const p = decodePng(game);
+    const p = decodePng(bytes(d.path));
     assert.deepEqual([p.width, p.height], [64, 64]);
     const row = p.rgba.subarray(64 * 32 * 4, 64 * 33 * 4);
     const edge = row.findIndex((v, i) => i % 4 === 3 && v === 255) - 3;
-    assert.ok(edge >= 0);
+    assert.ok(Math.abs(edge / 4 - x / 16) <= 1);
     assert.equal(row.readUInt32BE(edge), 0x112143ff);
     assert.equal(row.readUInt32BE(edge + 8), 0x204080ff);
   }
@@ -1617,10 +1614,10 @@ test("first_frame: retain more than 24 colors, key out conflicts and map a suppl
     .details;
   const b = decodePng(bytes(mapped.path)).rgba;
   for (let i = 0; i < b.length; i += 4)
-    assert.ok([0x103060ff, 0x204080ff].includes(b.readUInt32BE(i)));
+    assert.ok([0, 0x103060ff, 0x204080ff].includes(b.readUInt32BE(i)));
 });
 
-test("first_frame: preserve game-grid padding and outline the visible silhouette", async (t) => {
+test("first_frame: reframe a padded sprite once and outline the resulting silhouette", async (t) => {
   const { cwd, file, call, bytes } = await fixture(t, "generate");
   const source = file("native.png"),
     rgba = Buffer.alloc(20 * 20 * 4);
@@ -1636,11 +1633,12 @@ test("first_frame: preserve game-grid padding and outline the visible silhouette
     out: file("native-out.png"),
   });
   const frame = decodePng(bytes(d.path)).rgba;
-  for (let i = 3; i < frame.length; i += 4) assert.equal(frame[i], rgba[i]);
-  assert.equal(frame.readUInt32BE(4 * (4 * 20 + 2)), 0x112143ff);
+  assert.equal(frame.readUInt32BE(4 * (4 * 20 + 2)), 0);
+  assert.equal(frame.readUInt32BE(4 * (4 * 20 + 6)), 0x112143ff);
+  assert.equal(frame.readUInt32BE(4 * (8 * 20 + 8)), 0x204080ff);
 });
 
-test("first_frame: keep tied dominant colors stable across offline framing changes", async (t) => {
+test("first_frame: keep tied dominant colors stable on repeated exports", async (t) => {
   const { cwd, file, call, bytes } = await fixture(t, "generate");
   const source = file("stripe.png"),
     rgba = Buffer.alloc(64 * 64 * 4);
@@ -1655,7 +1653,7 @@ test("first_frame: keep tied dominant colors stable across offline framing chang
     out: file("preview.png"),
   };
   const a = await call(options),
-    b = await call({ ...options, framing: "wide" });
+    b = await call(options);
   assert.ok(bytes(a.path).equals(bytes(b.path)));
 });
 
@@ -2013,4 +2011,38 @@ test("selecting a whole video once preserves all source frames, including the la
     selected.sampledFrames,
     Array.from({ length: 96 }, (_, i) => i),
   );
+});
+
+test("first_frame: the entire rectangular video canvas maps to the game PNG",async t=>{
+  const {cwd,file,run,bytes,png}=await fixture(t,"generate");
+  const source=file("sword.png");
+  writeFileSync(join(cwd,source),png(128,128));
+  const {details:d,content}=await run({type:"first_frame",action:"finish",source,out:file("actor.png"),size:[112,88],framing:"wide"});
+  const video=decodePng(bytes(d.firstFrame));
+  assert.deepEqual([video.width,video.height],[1120,880]);
+  assert.match(content[0].text,/1120 × 880/);
+  const {subjectBounds,removeChromaKey}=await import("../.pi/lib/static-art.ts");
+  removeChromaKey(video,d.chromaKey);
+  const expected=subjectBounds([video]).map(x=>x/10);
+  const actual=subjectBounds([decodePng(bytes(d.path))]);
+  assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<=2));
+  const html=bytes(d.card).toString();
+  assert.ok(html.includes("1120 × 880"));
+  assert.equal((html.match(/download="actor\.(compact|standard|wide)\.png"/g)??[]).length,3);
+});
+
+test("video: selecting a different motion range preserves the same source frame",async t=>{
+  const {cwd,file,call,bytes}=await fixture(t,"process");
+  const source=file("clip.mp4");
+  writeFileSync(join(cwd,source),readFileSync(join(import.meta.dirname,"fixtures/battle-video.mp4")));
+  const run=async frames=>{
+    const d=await call({action:"animate",type:"video",source,frames,size:[96,64],out:file("compare.png")});
+    const {rgba}=decodePng(bytes(d.path));
+    return rgba.subarray(0,96*64*4)
+  }
+  const a=await run([0]), b=await run([0,36,60,90]);
+  assert.ok(a.equals(b));
+  const {subjectBounds}=await import("../.pi/lib/static-art.ts");
+  const [x,,w]=subjectBounds([{width:96,height:64,rgba:a}]);
+  assert.deepEqual([x,w],[38,20]);
 });

@@ -55,7 +55,7 @@ export default function register(pi: ExtensionAPI) {
           ],
           {
             description:
-              "For first_frame, fit the character's longest side to 75% (compact), 60% (standard) or 45% (wide) of the video canvas. Default: standard. The game frame size stays the same.",
+              "For first_frame, fit the character within 75% (compact), 60% (standard) or 45% (wide) of the canvas. Default: standard. The game PNG and video first frame use the same framing.",
           },
         ),
       ),
@@ -103,7 +103,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Target width and height in game pixels. For animated_item and first_frame, this is the size of one frame. Defaults to the reference size. Without a reference, first_frame defaults to 64 × 64. Other image types default to 32 × 32. Food uses a fixed size. Furniture uses tileSize. Terrain blocks and grass use a fixed 16 × 16 tile size. Wall sheets are 468 × 252 pixels.",
+            "Target width and height in game pixels. For animated_item and first_frame, this is the size of one frame. For first_frame, include room for the character's actions. Defaults to the reference size. Without a reference, first_frame defaults to 64 × 64. Other image types default to 32 × 32. Food uses a fixed size. Furniture uses tileSize. Terrain blocks and grass use a fixed 16 × 16 tile size. Wall sheets are 468 × 252 pixels.",
         }),
       ),
       block: Type.Optional(

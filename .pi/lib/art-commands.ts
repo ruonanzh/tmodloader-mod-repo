@@ -544,7 +544,7 @@ export async function artReply(
     } else if (typeof details.firstFrame === "string") {
       lines.push(
         "Game frame: " + details.width + " × " + details.height,
-        "Video canvas: 1024 × 1024",
+        "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
         "Framing: " + details.framing + " (" + details.percent + "%)",
         "",
         "[First Frame Card](" + markdownPath(String(details.card)) + ")",

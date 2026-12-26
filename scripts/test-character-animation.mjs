@@ -49,7 +49,22 @@ test("alignment example keeps movement, order and separate frame boundaries", t 
     assert.equal(pixels[first - 2], i < 8 ? 0 : 1);
     const x = Math.floor(first / 4) % width;
     assert.equal(x % 2, 0);
-    if (i < 8) assert.equal(x, 46 + 2 * i);
-    else assert.ok(Math.abs(x - (0.86 * (20 + 2 * (i - 8)) - 4)) <= 2);
+    assert.equal(x, (i < 8 ? 46 : 20) + 2 * (i % 8));
+    assert.equal(Math.floor(first / (4 * width)), 40);
+    assert.equal(pixels.filter((a,j) => j % 4 === 3 && a).length, 100);
   }
+});
+
+test("the animation examples share each character's approved frame and canvas", () => {
+  const calls=[...skill("2d-animation").matchAll(/```json\s+([\s\S]*?)```/g)].map(m=>JSON.parse(m[1]));
+  const firsts=new Map();
+  for (const job of calls.filter(p=>p.type==="video"&&p.action==="generate")) {
+    const project=job.out.split("/")[1];
+    const pose=calls.find(p=>p.type==="first_frame"&&p.out.replace(/\.png$/, ".first.png")===job.firstFrame);
+    assert.ok(pose);
+    if(firsts.has(project))assert.equal(firsts.get(project),job.firstFrame);
+    firsts.set(project,job.firstFrame);
+    for(const action of calls.filter(p=>p.source===job.out))assert.deepEqual(action.size,pose.size);
+  }
+  assert.ok(firsts.size>=2);
 });
