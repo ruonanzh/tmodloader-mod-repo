@@ -10,11 +10,11 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor PNGs and sprite sheets offline. Add a colored inner outline to a PNG when needed. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for compatible artwork. Wearable previews show equipment on a character and return a try-on image.",
+      "Recolor PNGs and sprite sheets offline. Use pixelate to restore a consistent 2 × 2 pixel grid without changing the PNG dimensions. Add a colored inner outline to a PNG when needed. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for compatible artwork. Wearable previews show equipment on a character and return a try-on image.",
     promptSnippet:
-      "Recolor or outline PNGs, animate item icons, convert videos to sprite sheets, preview equipment or create Art Cards offline.",
+      "Recolor, pixelate or outline PNGs, animate item icons, convert videos to sprite sheets, preview equipment or create Art Cards offline.",
     promptGuidelines: [
-      "Use process_2d_asset for offline recoloring, optional outlines, item animation, video frame selection, equipment previews and Art Cards. Use the selected PNG for packaging.",
+      "Use process_2d_asset for offline recoloring, pixel grid repair (action=pixelate), optional outlines, item animation, video frame selection, equipment previews and Art Cards. Use the selected PNG for packaging.",
     ],
     parameters: Type.Object({
       tileSize: Type.Optional(
