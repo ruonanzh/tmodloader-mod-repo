@@ -53,8 +53,8 @@ between frames. See [sprite sheets](../2d-sheet/SKILL.md).
 
 ## Draw on the logical grid
 
-Work in logical pixels. Draw the shape, details and outline
-on the same grid.
+Work in logical pixels. Draw the shape and details
+on the same grid. If you draw an outline, use the same grid.
 
 Use a drawing method that fits the design.
 You can use pixel patterns, lines, curves, polygons or
@@ -154,7 +154,8 @@ blitNearest(png, grid, 0, 0, 2);
 
 Check the outline colors and thickness of the vanilla reference.
 
-Use a darker shade of the local color along the silhouette.
+Use a darker shade of the local color along the silhouette
+when the design needs more contrast.
 Keep thin details visible.
 
 Examples:
@@ -166,6 +167,35 @@ Examples:
 
 Check the light direction across all parts of the sprite.
 For an animation, reuse the palette across frames.
+
+### Optional outline
+
+If the silhouette is hard to see, you can use
+`process_2d_asset` to strengthen the outline.
+
+Example: improve the contrast of a helmet.
+
+```json
+{
+  "action": "outline",
+  "source": "your_mods/knight/.preview/helmet_v1.png",
+  "out": "your_mods/knight/.preview/helmet_v2.png"
+}
+```
+
+Example: apply uniform edge shading to a crystal.
+
+```json
+{
+  "action": "outline",
+  "source": "your_mods/crystal/.preview/crystal_v1.png",
+  "outline": "uniform",
+  "out": "your_mods/crystal/.preview/crystal_v2.png"
+}
+```
+
+Compare the results at native size.
+Keep the original version if it looks better.
 
 ## Edit part of an existing sprite
 

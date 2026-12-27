@@ -4,6 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type WornTextures } from "./wearable.ts";
 import { decodePng } from "./art-png.ts";
+import { outlinePng } from "./art-unfake.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -24,6 +25,7 @@ import {
   modFile,
   portablePath,
   publishArtOutput,
+  readArtReference,
   readRequired,
   readChecked,
   type ArtSettingsSource,
@@ -43,6 +45,7 @@ export async function processArtwork(
   input: {
     action: string;
     source: string | WornTextures;
+    outline?: "adaptive" | "uniform";
     out?: string;
     type?:
       | "image"
@@ -92,6 +95,14 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (action === "outline") {
+    if (typeof source !== "string" || !source || !out)
+      throw Error("INVALID_PATH");
+    const target = modFile(root, mod, out, ".png");
+    signal?.throwIfAborted();
+    const png = outlinePng(readArtReference(root, mod, source), input.outline);
+    return { ok: true, path: publishArtOutput(root, target, png) };
+  }
   if (type === "wearable") {
     if (action !== "preview") throw Error("INVALID_ACTION");
     if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");

@@ -185,7 +185,7 @@ test('All examples use public tool parameters',()=>{
     if(call.type==='video')assert.ok(call.firstFrame)
   }
   if (call.action === 'preview') assert.ok(call.keys?.length || call.source)
-  if (['recolor', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
+  if (['recolor', 'outline', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
  }
 })

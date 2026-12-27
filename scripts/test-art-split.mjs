@@ -61,6 +61,56 @@ async function fixture(t, toolName) {
   return { cwd, ctx, file, reference, call, run, png, bytes };
 }
 
+test("optional outline shades thick and thin edges without changing the source or interior", async (t) => {
+  const { cwd, reference, file, bytes, run } = await fixture(t, "process");
+  const src = decodePng(bytes(reference));
+  const solid = Buffer.from([200, 100, 50, 255]);
+  src.rgba.fill(solid);
+  writeFileSync(join(cwd, reference), encodePng(src));
+  const original = bytes(reference);
+  const params = { action: "outline", source: reference, out: file("edge.png") };
+  const result = await run(params);
+  assert.equal(result.content[0].text, "PASS\nPNG: " + params.out);
+  assert.equal(result.details.card, undefined);
+  const adaptive = decodePng(bytes(params.out));
+  assert.deepEqual([...adaptive.rgba.subarray(0, 4)], [40, 20, 10, 255]);
+  assert.deepEqual(adaptive.rgba.subarray(136, 140), solid);
+  const uniform = await run({ ...params, outline: "uniform" });
+  assert.match(uniform.content[0].text, /OUTPUT_CONFLICT/);
+  const flat = decodePng(bytes(uniform.details.path));
+  assert.deepEqual([...flat.rgba.subarray(0, 4)], [104, 52, 26, 255]);
+  assert.deepEqual(bytes(reference), original);
+  src.rgba.fill(0);
+  for (const offset of [0, 4, 64, 68]) src.rgba.set(solid, offset);
+  writeFileSync(join(cwd, reference), encodePng(src));
+  const thin = await run({ ...params, out: file("thin.png"), outline: "adaptive" });
+  const image = decodePng(bytes(thin.details.path));
+  for (const offset of [0, 4, 64, 68])
+    assert.deepEqual([...image.rgba.subarray(offset, offset + 4)], [168, 84, 42, 255]);
+});
+
+test("outline preserves odd canvas sizes, per-pixel alpha, transparent pixels and unrestricted colors", async (t) => {
+  const { cwd, reference, file, bytes, call } = await fixture(t, "process");
+  const width = 21, height = 19;
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) rgba.set([i % 256, 128, 50, i % 13 ? 150 : 0], i * 4);
+  const source = encodePng({ width, height, rgba });
+  writeFileSync(join(cwd, reference), source);
+  const out = file("outlined.png");
+  await call({ action: "outline", source: reference, out });
+  const image = decodePng(bytes(out));
+  assert.deepEqual([image.width, image.height], [width, height]);
+  const colors = new Set();
+  for (let i = 0; i < rgba.length; i += 4) {
+    assert.equal(image.rgba[i + 3], rgba[i + 3]);
+    if (!rgba[i + 3]) assert.equal(image.rgba.readUInt32BE(i), rgba.readUInt32BE(i));
+    else colors.add(image.rgba.readUInt32BE(i));
+  }
+  assert.ok(colors.size > 48);
+  assert.ok(image.rgba.at(-3) < 128);
+  await assert.rejects(call({ action: "outline", source: reference, out: "your_mods/Other/out.png" }));
+});
+
 test("concurrent first video calls both reach Ark settings under the desktop loader", async (t) => {
   const { cwd, ctx, file, reference } = await fixture(t, "generate");
   useArkImageCredential(t, cwd);
@@ -222,7 +272,7 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
     /INVALID_PATH/,
   );
   await assert.rejects(run({ ...input, type: undefined }), /INVALID_PREVIEW/);
-  for (const action of ["recolor", "animate"])
+  for (const action of ["recolor", "outline", "animate"])
     await assert.rejects(run({ action, source }), /INVALID_PATH/);
 });
 

@@ -165,6 +165,52 @@ function edgeShade(image: PngImage, x: number, y: number, block: number) {
   return 1 - 0.16 * 5 ** ((thickness - 1) / (maxThickness - 1));
 }
 
+function shadeEdge(
+  frame: PngImage,
+  x: number,
+  y: number,
+  block: number,
+  outline: "uniform" | "adaptive",
+  color: Buffer,
+  offset: number,
+) {
+  const shade = outline === "adaptive" ? edgeShade(frame, x, y, block) : 0.52;
+  for (let c = offset; c < offset + 3; c++)
+    color[c] = Math.round(color[c] * shade);
+}
+
+// Sample one logical pixel away. Process each physical pixel separately so
+// partial blocks and translucent edges retain their original alpha.
+export function outlinePng(
+  bytes: Buffer,
+  outline: "adaptive" | "uniform" = "adaptive",
+) {
+  const image = decodePng(bytes);
+  const { width, height, rgba } = image;
+  const block = 2,
+    step = block * 4,
+    row = width * step;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alpha = (y * width + x) * 4 + 3;
+      if (!rgba[alpha]) continue;
+      if (
+        x < block ||
+        x + block >= width ||
+        y < block ||
+        y + block >= height ||
+        !rgba[alpha - step] ||
+        !rgba[alpha + step] ||
+        !rgba[alpha - row] ||
+        !rgba[alpha + row]
+      ) {
+        shadeEdge(image, x, y, block, outline, rgba, alpha - 3);
+      }
+    }
+  }
+  return encodePng(image);
+}
+
 // Outline each frame independently, then quantize all frames together.
 export async function styleFrames(
   frames: PngImage[],
@@ -196,11 +242,7 @@ export async function styleFrames(
           !rgba[alpha + step] ||
           !rgba[alpha - row] ||
           !rgba[alpha + row];
-        if (edge) {
-          const shade =
-            outline === "adaptive" ? edgeShade(frame, x, y, block) : 0.52;
-          for (let c = 0; c < 3; c++) color[c] = Math.round(color[c] * shade);
-        }
+        if (edge) shadeEdge(frame, x, y, block, outline, color, 0);
         visible.push(i);
         samples.push(color);
       }

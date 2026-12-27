@@ -125,7 +125,7 @@ Check the furniture style and frame layout in
 ## Choose a tool
 
 Use `find_game_asset` to find, compare and extract game textures.
-Use `process_2d_asset` for offline recoloring, item animation, video frame selection, equipment previews and Art Cards.
+Use `process_2d_asset` for offline recoloring, optional outlines, item animation, video frame selection, equipment previews and Art Cards.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 
 | Type | Artwork |
