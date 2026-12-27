@@ -3,7 +3,7 @@ import { drawSprites } from "../../../vendor/tmodmanager/sprites.mjs";
 import { MAX_IMAGE_PIXELS } from "../../../.pi/lib/art-png.ts";
 import { visitModLayer } from "../twld.mjs";
 import { loadSheets } from "./sheets.mjs";
-import { shade } from "./light.mjs";
+import { shade, lightPadding } from "./light.mjs";
 
 // tModManager uses Canvas drawImage. These crops use nearest-neighbor sampling
 // on an opaque RGBA surface. No browser or native canvas is needed.
@@ -53,7 +53,7 @@ function typesForWorld() {
 }
 
 // Assign local sprite IDs, independent of the load order and saved mod IDs.
-function modCells(tiles, twld, rect, types, names) {
+function modCells(tiles, twld, rect, types, names, pad) {
   const cells = new Map(),
     ids = new Map();
   const firstId = types.frameImportant.length;
@@ -64,7 +64,7 @@ function modCells(tiles, twld, rect, types, names) {
       (index, entry, color, frameX, frameY) => {
         const x = Math.floor(index / tiles.height),
           y = index % tiles.height;
-        if (x < rect.x - 2 || x > rect.x + rect.width + 2 || y < rect.y - 2 || y > rect.y + rect.height + 2)
+        if (x < rect.x - pad || x > rect.x + rect.width + pad || y < rect.y - pad || y > rect.y + rect.height + pad)
           return;
         const key = layer + ":" + entry.value;
         if (!ids.has(key)) {
@@ -161,9 +161,9 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
   } = wld;
   const types = typesForWorld(),
     names = new Map();
-  const mods = modCells(tiles, twld, rect, types, names);
+  const mods = modCells(tiles, twld, rect, types, names, fullBright ? 2 : lightPadding);
   const cellAt = (x, y) => Object.assign(tiles.getTile(x, y), mods.get(tiles.index(x, y)));
-  const { sheet, missing } = loadSheets(workspace, project, names, types.glow);
+  const { sheet, missing } = loadSheets(workspace, project, names, fullBright ? undefined : types.glow);
   const zoom = Math.min(16, maxEdge / Math.max(rect.width, rect.height),
     Math.sqrt(MAX_IMAGE_PIXELS / (rect.width * rect.height)));
   // Rounding both edges up can exceed the PNG budget.
@@ -185,6 +185,6 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
     { types, vanilla: true, chunk: chunks(tiles, cellAt, types), sheet },
   );
   drawDisplays(ctx, rect, zoom, wld, twld, names, sheet);
-  if (!fullBright) shade(ctx, rect, zoom, tiles, cellAt, types);
+  if (!fullBright) shade(ctx, rect, zoom, tiles, cellAt, types, header.worldSurface);
   return { image: ctx, missing: [...missing] };
 }

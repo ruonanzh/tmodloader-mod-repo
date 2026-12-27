@@ -1,25 +1,39 @@
 // Approximate neutral daylight and a few common indoor lights. This grid is
 // local to the preview; it never runs a game's lighting or Mod drawing hooks.
+export const lightPadding = 16;
+
+// TileLightScanner.ApplySurfaceLight, using neutral daylight.
+const stainedGlass = [
+  [0.9, 0.15, 0.9],
+  [0.9, 0.9, 0.15],
+  [0.15, 0.15, 0.9],
+  [0.15, 0.9, 0.15],
+  [0.9, 0.15, 0.15],
+  [0.6, 0.6, 0.6],
+];
+
 function emission(tile) {
   const { blockId, frameX = 0, frameY = 0 } = tile;
   switch (blockId) {
     case 4:
       return frameX < 66 ? [1.37, 1.07, 0.71] : null;
     case 33:
-      return frameX === 0 ? [1.37, 1.07, 0.71] : null;
+      return frameX === 0 ? [1, 0.95, 0.65] : null;
     case 42:
-      return frameX === 0 && frameY % 36 > 0 ? [1.37, 1.07, 0.71] : null;
+      return frameX === 0 ? [0.7, 0.65, 0.55] : null;
     case 34:
-      return frameX % 108 === 18 && frameY % 54 === 18 ? [1.5, 1.31, 0.88] : null;
+      return frameX % 108 < 54 ? [1, 0.95, 0.8] : null;
+    case 93: // Floor lamps
+      return frameX === 0 ? [1, 0.97, 0.85] : null;
     case 405:
       return frameX % 108 === 18 && frameY % 36 === 18 ? [1.52, 0.64, 0.29] : null;
   }
 }
 
-export function shade(ctx, rect, zoom, tiles, cellAt, types) {
+export function shade(ctx, rect, zoom, tiles, cellAt, types, surface) {
   // For large crops keep at most one lighting sample per output pixel.
   const step = Math.max(1, Math.ceil(1 / zoom)),
-    pad = 16;
+    pad = Math.ceil(lightPadding / step);
   const width = Math.ceil(rect.width / step) + pad * 2,
     height = Math.ceil(rect.height / step) + pad * 2;
   const plane = width * height;
@@ -27,7 +41,6 @@ export function shade(ctx, rect, zoom, tiles, cellAt, types) {
     fall = new Float32Array(plane);
   for (let x = 0; x < width; x++) {
     const tx = rect.x + (x - pad) * step;
-    let sky = true;
     for (let y = 0; y < height; y++) {
       const i = y * width + x,
         ty = rect.y + (y - pad) * step;
@@ -35,35 +48,31 @@ export function shade(ctx, rect, zoom, tiles, cellAt, types) {
       const tile = cellAt(tx, ty),
         id = tile.blockId;
       const solid = types.solid[id] && !tile.actuated && id !== 54;
-      if (solid) sky = false;
-      fall[i] = solid ? 0.58 : tile.wallId ? 0.926 : 0.927;
-      const rgb = emission(tile) ?? types.glow.get(id);
-      if (rgb) {
-        for (let c = 0; c < 3; c++) grid[i + c * plane] = rgb[c];
-      } else if (sky && (!tile.wallId || tile.wallId === 21 || id === 54)) {
-        grid[i] = grid[i + plane] = grid[i + plane * 2] = 1;
-      }
+      fall[i] = (solid ? 0.56 : 0.91) ** step;
+      const rgb = emission(tile) ?? types.glow.get(id)?.(tile);
+      const day = !solid && ty <= surface && (tile.liquidAmount ?? 0) < 200;
+      const sun = day && (!tile.wallId || tile.wallId === 21) ? 1 : 0;
+      const glass = day && stainedGlass[tile.wallId - 88];
+      for (let c = 0; c < 3; c++) grid[i + c * plane] = Math.max(rgb?.[c] ?? 0, glass?.[c] ?? sun);
     }
   }
-  // Propagate in both directions. Diagonal light travels farther per step.
-  for (let c = 0; c < 3; c++) {
-    for (let sweep = 0; sweep < 2; sweep++)
-      for (const dir of [1, -1]) {
-        for (
-          let i = dir === 1 ? width + 1 : plane - width - 2;
-          i >= width + 1 && i < plane - width - 1;
-          i += dir
-        ) {
-          if (i % width === 0 || i % width === width - 1) continue;
-          const j = i + c * plane,
-            a = fall[i];
-          grid[j] = Math.max(
-            grid[j],
-            Math.max(grid[j - dir], grid[j - dir * width]) * a,
-            Math.max(grid[j - dir * width - dir], grid[j - dir * width + dir]) * a ** 1.414,
-          );
-        }
-      }
+  // Two vertical/horizontal passes, as in LightMap.Blur. Light decays
+  // when it leaves a cell. Sources combine by channel maximum.
+  function sweep(start, stride, length) {
+    for (let n = 1, i = start; n < length; n++, i += stride) {
+      const decay = fall[i];
+      for (let j = i; j < grid.length; j += plane) grid[j + stride] = Math.max(grid[j + stride], grid[j] * decay);
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let x = 0; x < width; x++) {
+      sweep(x, width, height);
+      sweep(plane - width + x, -width, height);
+    }
+    for (let y = 0; y < plane; y += width) {
+      sweep(y, 1, width);
+      sweep(y + width - 1, -1, width);
+    }
   }
   const pixels = ctx.rgba;
   // Interpolate the samples and keep a small amount of ambient light.
@@ -81,7 +90,7 @@ export function shade(ctx, rect, zoom, tiles, cellAt, types) {
         const l =
           (grid[j] * (1 - dx) + grid[j + 1] * dx) * (1 - dy) +
           (grid[j + width] * (1 - dx) + grid[j + width + 1] * dx) * dy;
-        pixels[k] = Math.min(255, Math.round(pixels[k] * Math.min(1.14, 0.115 + 0.885 * l ** 1.22)));
+        pixels[k] = Math.min(255, Math.round(pixels[k] * Math.max(0.115, Math.min(1, l * 1.2))));
       }
     }
   }
