@@ -7,15 +7,22 @@ description: Choose a Terraria pixel art workflow for a texture specification, r
 
 Read [mod-creator](../mod-creator/SKILL.md) first.
 
-Use existing game art by default. For new content, consider
-recoloring a suitable vanilla texture to give it a distinct
-appearance during playtesting.
+The preferred way to create new artwork is to find
+a suitable vanilla texture and recolor it with
+`process_2d_asset`.
 
-Use `process_2d_asset` with `action=recolor`.
-Preserve the original dimensions, transparency and frame layout.
-For animated sprites, keep colors consistent across frames.
+Choose a texture with a similar shape and purpose.
+The original colors can differ from the player's request.
+
+Reuse the original texture when it already fits.
+
+Draw artwork with a script only as a last resort,
+when no suitable vanilla texture is available.
 
 Use AI image generation only when the player explicitly requests it.
+
+Preserve the original dimensions, transparency and frame layout
+when replacing an existing texture.
 
 For a specification question, give the resource key, pixel dimensions and a matching original sample. Stop without creating a project.
 
@@ -35,15 +42,89 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 
 Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.
 
+Before you draw or modify pixels with a script,
+read [scripted drawing](../2d-drawing/SKILL.md).
+
 Use [character animation](../2d-animation/SKILL.md)
 to create and approve a starting frame for an NPC,
 enemy, boss, pet, minion or mount.
 
 Use [sprite sheets](../2d-sheet/SKILL.md) for multiple frames, layers or fixed sprite positions.
 
+## Find a vanilla reference
+
+Choose a vanilla asset that the game uses in the same way
+as the requested artwork.
+
+Match the asset type, drawing method and frame layout first.
+Use additional references for shape, materials, colors and details.
+
+Search by English or Simplified Chinese name.
+One name can match several textures.
+
+### Reference examples
+
+| Artwork | Vanilla reference example |
+|---|---|
+| Inventory icon | `Images/Item_156` |
+| Animated item | `Images/Item_520` |
+| Food | `Images/Item_4037` |
+| Helmet or hat | `Images/Armor_Head_26` |
+| Chest armor | `Images/Armor/Armor_1` |
+| Leg armor | `Images/Armor_Legs_1` |
+| Worn accessory | `Images/Acc_Shield_1` |
+| Wings | `Images/Wings_25` |
+| Hair | `Images/Player_Hair_65` |
+| Player body | `Images/Player_0_0` |
+| Terrain | `Images/Tiles_1` |
+| Grass | `Images/Tiles_2` |
+| Furniture | `Images/Tiles_15` |
+| Background wall | `Images/Wall_5` |
+| Enemy or boss | `Images/NPC_4` |
+| Town NPC | `Images/TownNPCs/Guide_Default` |
+| Projectile or pet | `Images/Projectile_380` |
+| Mount | `Images/Mount_Bunny` |
+| Buff | `Images/Buff_2` |
+| Dust | `Images/Dust` |
+
+Example: find references for a shield with a diamond emblem.
+
+```json
+{"action":"search","query":"Cobalt Shield"}
+```
+
+```json
+{"action":"search","query":"Diamond","type":"Item"}
+```
+
+Compare the inventory icon, worn shield and diamond.
+
+```json
+{
+  "action": "preview",
+  "keys": [
+    "Images/Item_156",
+    "Images/Acc_Shield_1",
+    "Images/Item_182"
+  ]
+}
+```
+
+Use the shield for dimensions and placement.
+Use the diamond for the emblem design.
+
+Example: find a reference for a new wooden chair.
+
+```json
+{"action":"search","query":"Wooden Chair","type":"Tiles"}
+```
+
+Check the furniture style and frame layout in
+[game data](../../../docs/game-data/INDEX.md).
+
 ## Choose a tool
 
-Use `find_game_asset` to extract game textures.
+Use `find_game_asset` to find, compare and extract game textures.
 Use `process_2d_asset` for offline recoloring, item animation, video frame selection and Art Cards.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 
@@ -60,7 +141,7 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | `first_frame` | Character starting frames and a First Frame Card |
 | `video` | Generate motion videos or convert them to animated sprite sheets |
 
-For custom layouts, use local scripts with the PNG helpers in [sprite sheets](../2d-sheet/SKILL.md).
+For custom layouts, follow [sprite sheets](../2d-sheet/SKILL.md).
 Use the same selected PNG for scene previews and packaging.
 
 ## Agree on the design

@@ -41,7 +41,7 @@ const routes = {
 }
 const examples = text => [...text.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)].map(m => JSON.parse(m[1]))
 const read = name => readFileSync(new URL('../' + name + '/SKILL.md', overview), 'utf8')
-const pages = ['animation', 'static', 'sheet', 'tile', 'item', ...Object.keys(routes)]
+const pages = ['animation', 'static', 'drawing', 'sheet', 'tile', 'item', ...Object.keys(routes)]
 function checkPage(name) {
   const text = read(name)
   assert.equal(text.match(/^---\r?\nname: ([\w-]+)\r?\ndescription: .+/)?.[1], name)
@@ -53,9 +53,12 @@ function checkPage(name) {
   }
   return text
 }
-test('Art overview delegates examples to specialized pages', () => {
+test('Art overview uses examples to find and compare vanilla references', () => {
   const text = checkPage('2d-art')
-  assert.doesNotMatch(text, /```json/i)
+  const calls = examples(text)
+  assert.ok(calls.some(p => p.action === 'search' && p.query))
+  assert.ok(calls.some(p => p.action === 'preview' && p.keys?.length > 1))
+  assert.ok(calls.every(p => p.action === 'search' || (p.action === 'preview' && p.keys)))
   for (const name of [...pages.map(n => '2d-' + n), 'mod-creator', 'mod-page']) {
     assert.ok(text.includes('](../' + name + '/SKILL.md)'), name)
   }
@@ -173,7 +176,7 @@ for(const [name,[type,template,width,height]] of Object.entries(routes)){
 test('All examples use public tool parameters',()=>{
  const tools={}
  for(const load of [register,processArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
- for(const call of pages.flatMap(name=>examples(read('2d-'+name)))){
+ for(const call of ['art', ...pages].flatMap(name=>examples(read('2d-'+name)))){
   const fields=tools[['search','extract','batch'].includes(call.action)||call.keys?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
@@ -181,7 +184,8 @@ test('All examples use public tool parameters',()=>{
     if(call.type==='food')assert.ok(!call.reference)
     if(call.type==='video')assert.ok(call.firstFrame)
   }
-  if(["recolor","animate","preview"].includes(call.action))assert.ok(call.source && (call.action==='preview' || call.out))
+  if (call.action === 'preview') assert.ok(call.keys?.length || call.source)
+  if (['recolor', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
  }
 })

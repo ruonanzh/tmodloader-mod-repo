@@ -1,0 +1,216 @@
+---
+name: 2d-drawing
+description: Draw and edit Terraria sprites with local scripts. Match the vanilla pixel grid, silhouette, shading and outlines.
+---
+
+# Draw Terraria sprites with a script
+
+Follow [Terraria pixel art](../2d-art/SKILL.md) for reference
+selection, approval and delivery.
+
+## Before drawing
+
+Drawing artwork with a script is a last resort.
+
+First, look for a suitable vanilla texture with
+`find_game_asset`. Prefer recoloring it with
+`process_2d_asset`.
+
+A similar shape and purpose can be sufficient,
+even when the original colors and theme are different.
+
+See [recoloring](../2d-static/SKILL.md#recolor-an-image).
+
+Continue with scripted drawing only when no suitable
+vanilla texture is available.
+
+## Measure the reference
+
+Use the original-size PNG to measure the artwork.
+The comparison image can display a different scale.
+
+Example: extract a diamond icon.
+
+```json
+{"action":"extract","key":"Images/Item_182"}
+```
+
+Check the canvas dimensions, visible area, transparent margins
+and pixel block size.
+
+Most Terraria sprites use 2 × 2 pixel blocks.
+Each block represents one logical pixel.
+
+| Game PNG | Logical drawing grid |
+|---|---|
+| 18 × 18 | 9 × 9 |
+| 24 × 24 | 12 × 12 |
+| 32 × 32 | 16 × 16 |
+| 40 × 56 | 20 × 28 |
+
+For a sprite sheet, measure one frame and check the spacing
+between frames. See [sprite sheets](../2d-sheet/SKILL.md).
+
+## Draw on the logical grid
+
+Work in logical pixels. Draw the shape, details and outline
+on the same grid.
+
+Use a drawing method that fits the design.
+You can use pixel patterns, lines, curves, polygons or
+procedural shapes.
+
+Use a clear silhouette, broad color areas and a few highlights.
+Choose light and shadow colors from a similar vanilla sprite.
+
+Enlarge the finished grid with nearest-neighbor scaling.
+Keep the edges sharp.
+
+### Example: Draw a blue crystal
+
+Use the canvas dimensions of the vanilla Diamond.
+Draw on a 9 × 9 grid and save an 18 × 18 PNG.
+
+Run the script from the workspace root.
+Adapt the example to the player's design and project.
+
+```js
+import { mkdirSync, writeFileSync } from "node:fs";
+import { encodePng } from "./.pi/lib/art-png.ts";
+import { newImage, blitNearest } from "./.pi/lib/static-art.ts";
+
+const dir = "your_mods/crystal/.preview";
+mkdirSync(dir, { recursive: true });
+
+const rows = [
+  ".........",
+  "...OOO...",
+  "..OHHCO..",
+  ".OHCCCSO.",
+  ".OCCBBSO.",
+  ".OCBBSSO.",
+  "..OBSSO..",
+  "...OOO...",
+  ".........",
+];
+
+const colors = {
+  O: 0x18234aff,
+  S: 0x29489aff,
+  B: 0x347edbff,
+  C: 0x55d1efff,
+  H: 0xd6ffffff,
+};
+
+const grid = newImage(9, 9);
+
+for (const [y, row] of rows.entries()) {
+  for (const [x, cell] of [...row].entries()) {
+    if (cell !== ".") {
+      grid.rgba.writeUInt32BE(
+        colors[cell],
+        4 * (y * grid.width + x)
+      );
+    }
+  }
+}
+
+const png = newImage(18, 18);
+blitNearest(png, grid, 0, 0, 2);
+
+writeFileSync(
+  `${dir}/crystal_v1.png`,
+  encodePng(png)
+);
+```
+
+### Example: Draw a round gem
+
+You can calculate the shape directly on the logical grid.
+
+```js
+const grid = newImage(12, 12);
+
+for (let y = 0; y < 12; y++) {
+  for (let x = 0; x < 12; x++) {
+    const distance = Math.hypot(x - 5.5, y - 5.5);
+    if (distance > 5.5) continue;
+
+    let color = 0x398b99ff;
+
+    if (distance > 4.5) color = 0x17374aff;
+    else if (x + y < 8) color = 0xa3efddff;
+    else if (x + y > 13) color = 0x255674ff;
+
+    grid.rgba.writeUInt32BE(color, 4 * (y * 12 + x));
+  }
+}
+
+const png = newImage(24, 24);
+blitNearest(png, grid, 0, 0, 2);
+```
+
+## Draw outlines and shading
+
+Check the outline colors and thickness of the vanilla reference.
+
+Use a darker shade of the local color along the silhouette.
+Keep thin details visible.
+
+Examples:
+
+- Gold trim. Use dark brown along the edge and pale yellow for highlights.
+- Ice. Use dark blue along the edge and light cyan on the upper surface.
+- A thin strap. Use a single dark line when a full outline would hide the strap.
+- A glowing crystal. Keep the bright center and use a colored outer edge.
+
+Check the light direction across all parts of the sprite.
+For an animation, reuse the palette across frames.
+
+## Edit part of an existing sprite
+
+Read the original PNG with `decodePng`.
+Keep the original canvas and preserve pixels outside the edit.
+
+### Example: Add a gold highlight
+
+Add one logical pixel to the crystal from the first example.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { decodePng, encodePng } from "./.pi/lib/art-png.ts";
+import { newImage, blitNearest } from "./.pi/lib/static-art.ts";
+
+const dir = "your_mods/crystal/.preview";
+const image = decodePng(
+  readFileSync(`${dir}/crystal_v1.png`)
+);
+
+const mark = newImage(1, 1);
+mark.rgba.writeUInt32BE(0xffdc73ff, 0);
+
+blitNearest(image, mark, 8, 8, 2);
+
+writeFileSync(
+  `${dir}/crystal_v2.png`,
+  encodePng(image)
+);
+```
+
+For a worn sprite, check the position against the player's body.
+For a tile, check the visible area and frame spacing.
+For an animation, apply the change to each relevant pose.
+
+## Check the result
+
+Compare the finished PNG with the vanilla reference
+at native size and integer zoom.
+
+Check the silhouette, pixel scale, outline, colors and transparency.
+Check that small details remain visible at native size.
+
+If a detail disappears, simplify its shape or increase its size
+on the logical grid.
+
+Use the relevant artwork skill for assembly, game integration
+and delivery.

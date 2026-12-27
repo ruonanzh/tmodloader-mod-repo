@@ -47,6 +47,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
   assert.deepEqual(skills, [
     "2d-animation",
     "2d-art",
+    "2d-drawing",
     "2d-equipment",
     "2d-hair",
     "2d-item",
