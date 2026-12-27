@@ -66,6 +66,22 @@ test("item and NPC subsets retain base game identities", () => {
   assert.ok(!rows("enemies").some((x) => x.key === "Guide"));
 });
 
+test("NPC frame counts follow the base type across variants and filtered tables", () => {
+  const npcs = rows("npcs");
+  const byId = new Map(npcs.map(n => [n.id, n]));
+  assert.equal(byId.get("359").npcFrameCount, "6"); // Snail
+  assert.equal(byId.get("1").npcFrameCount, "2"); // Blue Slime
+  assert.equal(byId.get("4").npcFrameCount, "6"); // Eye of Cthulhu
+  for (const npc of npcs) {
+    assert.match(npc.npcFrameCount, /^[1-9]\d*$/, npc.key);
+    assert.equal(npc.npcFrameCount, byId.get(npc.type).npcFrameCount, npc.key);
+  }
+  for (const table of ["enemies", "bosses"]) {
+    for (const npc of rows(table))
+      assert.equal(npc.npcFrameCount, byId.get(npc.id).npcFrameCount, npc.key);
+  }
+});
+
 test("equipment includes the worn accessory slots without expanding unrelated tables", () => {
   const equipment = new Map(rows("equipment").map(item => [item.key, item]));
   const slots = [

@@ -16,15 +16,15 @@
     },
     "npcs": {
       "rows": 752,
-      "sha256": "95866e0b503c61063cd00cffaa278ca7c2bedea9a4ea6f0bf8c187be549a1687"
+      "sha256": "6785cbf1d6ea0762d741383d8f6f806d29027d118321067b2d0c4275066ccaa5"
     },
     "enemies": {
       "rows": 598,
-      "sha256": "ccf6f7c2451d9f8e64228b0a9a275ef41c155a4c5e6268cfd60019a25ad94145"
+      "sha256": "9828589ad061e5925b7617525a96574441ff8566ee54752ed06d472ab64fd156"
     },
     "bosses": {
       "rows": 27,
-      "sha256": "866672aa123e57c273f9f326c14ed897fdcd297cb033fb4d062f1017c0c7534b"
+      "sha256": "80b46c3626a6b10bb80fb53f714ea2a40388603af3ed0654f20a18bede641727"
     },
     "projectiles": {
       "rows": 1021,

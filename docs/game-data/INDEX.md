@@ -20,7 +20,7 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Foods](foods.tsv) | Items marked by ItemID.Sets.IsFood |
 | [Recipes](recipes.tsv) | Output, quantities, ingredients, crafting stations, groups and conditions |
 | [Recipe groups](recipe-groups.tsv) | Representative item and accepted alternatives |
-| [NPCs](npcs.tsv) | NPC net IDs, including negative variants. The type column identifies the base type. |
+| [NPCs](npcs.tsv) | NPC net IDs, including negative variants. The type column identifies the base type. All three NPC tables include `npcFrameCount` from `Main.npcFrameCount[type]`. |
 | [Enemies](enemies.tsv) | NPCs with both friendly and critter flags false. Includes boss parts and special entities. |
 | [Bosses](bosses.tsv) | NPCs with boss or countsAsBoss set. A fight can have multiple entries. |
 | [Projectiles](projectiles.tsv) | ProjectileID, friendly and hostile flags, AI style, penetration, lifetime and collision |

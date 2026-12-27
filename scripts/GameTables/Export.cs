@@ -74,7 +74,8 @@ public sealed class Export : ModSystem
                 return new {
                     id, key = NPCID.Search.GetName(id), n.type, n.friendly, n.townNPC,
                     critter = n.CountsAsACritter, n.boss, countsAsBoss = NPCID.Sets.ShouldBeCountedAsBoss[n.type],
-                    n.lifeMax, n.damage, n.defense, n.aiStyle, n.width, n.height, n.knockBackResist, n.catchItem
+                    n.lifeMax, n.damage, n.defense, n.aiStyle, n.width, n.height, n.knockBackResist, n.catchItem,
+                    npcFrameCount = Main.npcFrameCount[n.type]
                 };
             }).ToArray();
             var projectiles = Enumerable.Range(1, ProjectileID.Count - 1).Select(id => {
