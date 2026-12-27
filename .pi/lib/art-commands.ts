@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
+import { previewWearable, type WornTextures } from "./wearable.ts";
 import { decodePng } from "./art-png.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
@@ -41,7 +42,7 @@ function binding(ctx: ArtToolContext) {
 export async function processArtwork(
   input: {
     action: string;
-    source: string;
+    source: string | WornTextures;
     out?: string;
     type?:
       | "image"
@@ -52,6 +53,7 @@ export async function processArtwork(
       | "block"
       | "grass"
       | "wall"
+      | "wearable"
       | "video";
     tileSize?: number[];
     states?: string[];
@@ -90,10 +92,16 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
+  if (type === "wearable") {
+    if (action !== "preview") throw Error("INVALID_ACTION");
+    if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
+    return previewWearable(root, mod, source, signal);
+  }
+  if (typeof source !== "string") throw Error("INVALID_PATH");
   if (type === "video") {
     if (action !== "animate") throw Error("INVALID_ACTION");
     if (!source || !out) throw Error("INVALID_PATH");
-    return processVideo(root, mod, { ...input, out }, signal);
+    return processVideo(root, mod, { ...input, source, out }, signal);
   }
   if (Array.isArray(frames)) throw Error("INVALID_ITEM_ANIMATION");
   if (type === "animated_item") {
@@ -104,6 +112,7 @@ export async function processArtwork(
       mod,
       {
         ...input,
+        source,
         modDir,
         type: "item_sheet",
         reference: source,
@@ -116,7 +125,8 @@ export async function processArtwork(
   if (action === "preview") {
     if (type === "block" || type === "grass" || type === "wall")
       return previewBlock(root, mod, source, type === "wall");
-    if (type === "furniture") return previewFurniture(root, mod, input);
+    if (type === "furniture")
+      return previewFurniture(root, mod, { ...input, source });
     if (type === "image") throw Error("INVALID_PREVIEW");
     if (
       Object.entries(input).some(
@@ -524,7 +534,17 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
-    if (Array.isArray(details.frames) && details.ticksPerFrame) {
+    if (Array.isArray(details.wearable)) {
+      lines.push(
+        "Offline try-on preview.",
+        "",
+        "[Art Card](" + markdownPath(String(details.card)) + ")",
+      );
+      for (const { slot, path } of details.wearable) {
+        const label = details.wearable.length === 1 ? "Finished" : slot;
+        lines.push("", "[" + label + " PNG](" + markdownPath(path) + ")");
+      }
+    } else if (Array.isArray(details.frames) && details.ticksPerFrame) {
       lines.push(
         "Frame size: " + details.width + " × " + details.height,
         "Frames: " + details.frames.length,
@@ -542,7 +562,10 @@ export async function artReply(
       );
     } else if (typeof details.firstFrame === "string") {
       lines.push(
-        "Character size: " + details.characterWidth + " × " + details.characterHeight,
+        "Character size: " +
+          details.characterWidth +
+          " × " +
+          details.characterHeight,
         "Game frame: " + details.width + " × " + details.height,
         "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
         "",
@@ -613,6 +636,7 @@ export async function artReply(
   let text = lines.join("\n");
   if (
     details.ok &&
+    !details.wearable &&
     out &&
     typeof output === "string" &&
     output !== out.replaceAll("\\", "/")

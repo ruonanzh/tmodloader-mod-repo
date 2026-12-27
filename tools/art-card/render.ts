@@ -285,6 +285,66 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 </div>`;
 }
 
+type Wearable = {
+  worn: { slot: string; name: string; png: Buffer }[];
+  poses: Buffer[][];
+};
+
+function wearableViews(bare: Buffer, { worn, poses }: Wearable) {
+  const { width, height } = readPngSize(bare);
+  const options = (name: string, labels: string[], selected: number) =>
+    labels
+      .map(
+        (text, i) =>
+          `<label><input type="radio" name="${name}" value="${i}"${selected === i ? " checked" : ""}><span>${text}</span></label>`,
+      )
+      .join("");
+  const figures = (label: string, images: Buffer[], equipped = false) =>
+    `<figure${equipped ? ' class="equipped"' : ""}><figcaption>${label}</figcaption><div>${images.map((image, i) => img(image, width, height, label + " " + (i + 1))).join("")}</div></figure>`;
+  const first = poses.length === 4 ? 2 : 0;
+  return `<style>
+.art-card:has(.wear){max-width:1380px}
+.art-card .wear {--z:2;font-family:system-ui,sans-serif}
+.wear .bar,.wear .choice,.wear .part{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wear .bar,.wear .part{justify-content:space-between}
+.wear .bar{margin:0 0 18px;color:#bacce1;font-size:14px}
+.wear .choice label{position:relative;margin:0;cursor:pointer}
+.wear input{position:absolute;opacity:0}
+.wear span{display:inline-block;min-width:38px;text-align:center;border:1px solid var(--frame);border-radius:6px;padding:5px 10px;color:var(--text)}
+.wear input:checked+span{background:var(--accent);color:var(--ground);border-color:var(--accent)}
+.wear input:focus-visible+span{outline:2px solid #fff}
+.wear .lineup{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.wear figure{margin:0;flex:1 1 calc(${width}px * var(--z));min-width:0;text-align:center}
+.wear figcaption{padding:7px;background:var(--panel);border-radius:8px 8px 0 0}
+.wear figure div{display:grid;justify-content:safe center;align-items:center;min-height:160px;overflow:auto;background:#a6bed2;border-radius:0 0 8px 8px}
+.wear figure img{width:calc(${width}px * var(--z));max-width:none;height:auto}
+.wear .equipped img{display:none}
+${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:checked){--z:${z}}`).join("")}
+${poses.length === 1 ? ".wear .equipped img{display:block}" : poses.map((_, i) => `.wear:has(input[name=wing][value="${i}"]:checked) .equipped img:nth-child(${i + 1}){display:block}`).join("")}
+.wear .part{padding:10px 0;border-bottom:1px solid var(--frame);overflow-wrap:anywhere}
+.wear .part small{color:#c4d5e9;margin-left:auto}.wear a{color:var(--accent);margin-left:12px}
+.wear h2{font:600 18px system-ui;margin:22px 0 0}
+</style>
+<div class="wear" data-preview-only>
+<div class="bar">Equipment · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
+<div class="lineup">${figures("Unequipped", [bare])}${["Right", "Left"]
+    .map((label, i) =>
+      figures(
+        label,
+        poses.map((pair) => pair[i]),
+        true,
+      ),
+    )
+    .join("")}</div>
+${poses.length === 4 ? '<div class="choice">Wing frame ' + options("wing", ["1", "2", "3", "4"], first) + "</div>" : ""}
+<h2>Equipment</h2>${worn
+    .map(({ slot, name, png }) => {
+      const { width: w, height: h } = readPngSize(png);
+      return `<div class="part"><b>${slot}</b><small>${w} × ${h}</small><a download="${escape(name)}" href="data:image/png;base64,${png.toString("base64")}">PNG ↓</a></div>`;
+    })
+    .join("")}</div>`;
+}
+
 export function renderArtCard(
   name: string,
   original: Buffer | undefined,
@@ -296,7 +356,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
-  placed?: Furniture | Terrain | FirstFrame | Motion,
+  placed?: Furniture | Terrain | FirstFrame | Motion | Wearable,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -308,13 +368,15 @@ export function renderArtCard(
   }
   const placedViews =
     placed &&
-    ("indices" in placed
-      ? motionViews(name, placed, asset)
-      : "firstFrame" in placed
-        ? firstFrameViews(name, placed, original, asset)
-        : "surface" in placed
-          ? terrainViews(placed, original, asset)
-          : furnitureViews(placed, original, asset));
+    ("worn" in placed
+      ? wearableViews(asset, placed)
+      : "indices" in placed
+        ? motionViews(name, placed, asset)
+        : "firstFrame" in placed
+          ? firstFrameViews(name, placed, original, asset)
+          : "surface" in placed
+            ? terrainViews(placed, original, asset)
+            : furnitureViews(placed, original, asset));
   const a = sheet?.animation;
   const facts = a
     ? `<p>${escape(a.animation ?? "Custom")} · ${a.frames} frames · ${a.frameWidth} × ${a.frameHeight} px · ${a.gap} px gap after each frame · ${a.ticksPerFrame} ticks per frame · ${a.duration} s per loop · World drop: ${a.world ? "animated" : "static image"}</p>`

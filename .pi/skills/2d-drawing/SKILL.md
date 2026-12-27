@@ -197,7 +197,8 @@ writeFileSync(
 );
 ```
 
-For a worn sprite, check the position against the player's body.
+For worn equipment, use the [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment)
+to check the position and visible shape on the character.
 For a tile, check the visible area and frame spacing.
 For an animation, apply the change to each relevant pose.
 

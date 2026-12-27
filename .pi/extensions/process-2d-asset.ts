@@ -10,11 +10,11 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor PNGs and sprite sheets offline. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for a compatible sheet.",
+      "Recolor PNGs and sprite sheets offline. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for compatible artwork. Wearable previews show equipment on a character and return a try-on image.",
     promptSnippet:
-      "Recolor PNGs, animate item icons, convert videos to sprite sheets or create Art Cards offline.",
+      "Recolor PNGs, animate item icons, convert videos to sprite sheets, preview equipment or create Art Cards offline.",
     promptGuidelines: [
-      "Use process_2d_asset for offline recoloring, item animation, video frame selection and Art Cards. Reuse the returned PNG for packaging.",
+      "Use process_2d_asset for offline recoloring, item animation, video frame selection, equipment previews and Art Cards. Reuse the returned PNG for packaging.",
     ],
     parameters: Type.Object({
       tileSize: Type.Optional(
@@ -47,18 +47,31 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("block"),
             Type.Literal("grass"),
             Type.Literal("wall"),
+            Type.Literal("wearable"),
             Type.Literal("video"),
           ],
           {
             description:
-              "Optional. Defaults to image. Use video with animate to convert an MP4 to a sprite sheet. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets.",
+              "Optional. Defaults to image. Use video with animate to convert an MP4 to a sprite sheet. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets. Use wearable with preview to try on one or more equipment textures.",
           },
         ),
       ),
-      source: Type.String({
-        description:
-          "Project MP4 for video animation. For other actions, use a project PNG or an extracted game PNG. Recolor accepts original and generated sprite sheets of any size.",
-      }),
+      source: Type.Union(
+        [
+          Type.String(),
+          Type.Object({
+            head: Type.Optional(Type.String()),
+            body: Type.Optional(Type.String()),
+            legs: Type.Optional(Type.String()),
+            back: Type.Optional(Type.String()),
+            wings: Type.Optional(Type.String()),
+          }),
+        ],
+        {
+          description:
+            "For wearable previews, supply worn PNG paths by equipment slot. For video animation, use a project MP4. For other actions, use a project PNG or an extracted game PNG. Recolor accepts sprite sheets of any size.",
+        },
+      ),
       out: Type.Optional(
         Type.String({
           description:

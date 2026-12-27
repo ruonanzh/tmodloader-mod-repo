@@ -36,7 +36,7 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Enemies and critters](../2d-npc/SKILL.md) for poses shared across animation states.
 - [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, heads, variants and walk cycles.
 - [Projectiles](../2d-projectile/SKILL.md) for following pets and rotating sprites drawn as projectiles.
-- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default.
+- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default. Check the worn appearance with a [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment).
 - [Hair](../2d-hair/SKILL.md) for normal and under-hat styles.
 - [Player skin](../2d-player-skin/SKILL.md) for shared base parts.
 
@@ -125,7 +125,7 @@ Check the furniture style and frame layout in
 ## Choose a tool
 
 Use `find_game_asset` to find, compare and extract game textures.
-Use `process_2d_asset` for offline recoloring, item animation, video frame selection and Art Cards.
+Use `process_2d_asset` for offline recoloring, item animation, video frame selection, equipment previews and Art Cards.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 
 | Type | Artwork |
@@ -138,6 +138,7 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 | `block` | Terrain blocks with continuous textures and an inventory icon |
 | `grass` | Grass on dirt with a built-in vanilla reference and an inventory icon |
 | `wall` | Background walls with a built-in gray brick reference and an inventory icon |
+| `wearable` | Offline equipment try-on and a Wearable Art Card |
 | `first_frame` | Character starting frames and a First Frame Card |
 | `video` | Generate motion videos or convert them to animated sprite sheets |
 

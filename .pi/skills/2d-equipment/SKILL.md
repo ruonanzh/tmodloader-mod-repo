@@ -1,9 +1,9 @@
 ---
 name: 2d-equipment
-description: Recolor armor, vanity items, wings and accessories.
+description: Recolor and preview armor, vanity items, wings and accessories on a character.
 ---
 
-# Recolor armor, vanity items, wings and accessories
+# Equipment artwork
 
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
@@ -17,6 +17,100 @@ For a 360 by 224 copper coat, columns 0 and 1 hold torso and shoulder parts acro
 Columns 2 through 6 hold arm poses. Columns 7 and 8 hold four stretch levels.
 Check for a glow layer before treating a 448-row texture as one coat.
 
-Review the torso, shoulders and arms alone and together. Preserve empty cells.
-Check seams on both body types while the character walks, jumps, sits and raises the arms. Compare both facing directions. Check dyes, vanity overrides and removal.
+Preserve empty cells. Check the torso, shoulders and arms together.
 If a sleeve crosses the wrong shoulder, check the layer and cell mapping before redrawing.
+
+Check movement, dyes, vanity overrides and removal in the game
+when they affect the requested design.
+
+## Try on the equipment
+
+Use `process_2d_asset` to preview new or modified worn textures.
+
+Use the worn sprite sheet for each equipment slot.
+See [item artwork](../2d-item/SKILL.md) for inventory icons.
+
+### Example: A helmet
+
+```json
+{
+  "action": "preview",
+  "type": "wearable",
+  "source": {
+    "head": "your_mods/knight/.preview/helmet_v1.png"
+  }
+}
+```
+
+### Example: A complete armor set
+
+```json
+{
+  "action": "preview",
+  "type": "wearable",
+  "source": {
+    "head": "your_mods/knight/.preview/helmet_v1.png",
+    "body": "your_mods/knight/.preview/body_v1.png",
+    "legs": "your_mods/knight/.preview/legs_v1.png"
+  }
+}
+```
+
+### Example: A backpack
+
+```json
+{
+  "action": "preview",
+  "type": "wearable",
+  "source": {
+    "back": "your_mods/traveler/.preview/backpack_v1.png"
+  }
+}
+```
+
+### Example: Wings
+
+```json
+{
+  "action": "preview",
+  "type": "wearable",
+  "source": {
+    "wings": "your_mods/phoenix/.preview/wings_v1.png"
+  }
+}
+```
+
+### Example: Check a revised design
+
+Compare the equipped character with the player's request.
+Check the visible shape, position and overlap with other layers.
+
+If you change the artwork, preview the revised PNG.
+
+```json
+{
+  "action": "preview",
+  "type": "wearable",
+  "source": {
+    "head": "your_mods/knight/.preview/helmet_v2.png",
+    "body": "your_mods/knight/.preview/body_v1.png",
+    "legs": "your_mods/knight/.preview/legs_v1.png",
+    "wings": "your_mods/knight/.preview/wings_v1.png"
+  }
+}
+```
+
+The preview is an offline simulation.
+Check custom drawing and animation in the game when needed.
+
+### Deliver the design card
+
+Share the final Art Card and worn PNG links with the player.
+
+Example:
+
+```markdown
+[Art Card](your_mods/knight/.preview/helmet_v2.modpage.html)
+
+[Finished PNG](your_mods/knight/.preview/helmet_v2.png)
+```

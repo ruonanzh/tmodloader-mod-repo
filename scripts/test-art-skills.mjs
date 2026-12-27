@@ -46,7 +46,7 @@ function checkPage(name) {
   const text = read(name)
   assert.equal(text.match(/^---\r?\nname: ([\w-]+)\r?\ndescription: .+/)?.[1], name)
   assert.doesNotMatch(text, /champion|zodiac|godot/i)
-  const prose = text.replace(/^```md\r?\n[\s\S]*?^```$/gm, "")
+  const prose = text.replace(/^```(?:md|markdown)\r?\n[\s\S]*?^```$/gm, "")
   for (const [, href] of prose.matchAll(/\]\(([^)#]+)/g)) {
     const target = new URL(href, new URL('../' + name + '/SKILL.md', overview))
     if (target.protocol === 'file:') assert.ok(existsSync(target), href)
@@ -222,4 +222,11 @@ test('Character animation covers starting frames, optional endings and task reco
  assert.ok(jobs.some(p=>p.firstFrame && p.lastFrame===p.firstFrame))
  assert.ok(jobs.some(p=>p.action==='resume' && p.taskId && !p.firstFrame))
  assert.ok(!examples(read('2d-town-npc')).some(p=>p.type==='video'))
+})
+
+test('equipment examples use the wearable preview slots and include a combined outfit', () => {
+  const calls = examples(read('2d-equipment')).filter(p => p.type === 'wearable')
+  assert.ok(calls.some(p => p.source.head && p.source.body && p.source.legs))
+  assert.ok(calls.every(p => p.action === 'preview' && Object.values(p.source).every(path => path.endsWith('.png'))))
+  assert.deepEqual(new Set(calls.flatMap(p => Object.keys(p.source))), new Set(['head','body','legs','back','wings']))
 })

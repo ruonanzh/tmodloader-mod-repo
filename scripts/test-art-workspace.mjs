@@ -72,7 +72,11 @@ test("the trusted workspace exposes direct art tools without loading project art
       assert.ok(props.tileSize && props.states);
     }
     assert.ok(!Object.hasOwn(local.properties, "preview"));
-    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "video"]);
+    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "wearable", "video"]);
+    const [file, outfit] = local.properties.source.anyOf;
+    assert.equal(file.type, "string");
+    assert.deepEqual(Object.keys(outfit.properties).sort(), ["back", "body", "head", "legs", "wings"]);
+    assert.ok(Object.values(outfit.properties).every(slot => slot.type === "string"));
     const registered = definitions.map((tool) => tool.name);
     assert.equal(registered.includes("subagent"), false);
     assert.deepEqual(
