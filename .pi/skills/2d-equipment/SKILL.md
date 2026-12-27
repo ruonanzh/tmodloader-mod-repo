@@ -77,10 +77,10 @@ Use the worn sprite sheets for `head`, `body`, `legs`,
 `back` and `wings`.
 See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
-Compare the separate equipment with its appearance
-on the character. Both preview images use the same zoom.
+Compare the two returned images at 4× zoom.
+The second image shows the standing pose from the Art Card.
 
-The Art Card shows movement and highlights the corresponding
+Use the Art Card to check movement and the corresponding
 cells in the original sprite sheets.
 
 ### Example: A helmet

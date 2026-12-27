@@ -31,6 +31,11 @@ Use `inspect_game_api` and `inspect_game_code` to verify the loading key, regist
 Record the canvas, sampled rectangles, grid origin, pixel block size, anchor, flips, layers and related files.
 For sheets, map each state to its frame, stride and visible area. Never infer frame count from aspect ratio.
 
+For vanilla NPCs, check `npcFrameCount` in
+[NPCs](../../../docs/game-data/npcs.tsv),
+[enemies](../../../docs/game-data/enemies.tsv)
+or [bosses](../../../docs/game-data/bosses.tsv).
+
 ## Assemble locally
 
 Use a local script from the workspace root. Import `decodePng` and `encodePng` from `.pi/lib/art-png.ts`.

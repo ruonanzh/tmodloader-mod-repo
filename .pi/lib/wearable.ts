@@ -90,6 +90,7 @@ function describeImages(
   lines.push(
     "",
     "Image 2: The character before and after equipping " + target + ".",
+    "This is the same standing pose shown in the Art Card.",
     "Left: Unequipped.",
     "Right: Equipped.",
     "",
