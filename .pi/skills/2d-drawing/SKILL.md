@@ -53,8 +53,8 @@ between frames. See [sprite sheets](../2d-sheet/SKILL.md).
 
 ## Draw on the logical grid
 
-Work in logical pixels. Draw the shape and details
-on the same grid. If you draw an outline, use the same grid.
+Prefer drawing the shape, details and outline on the same logical grid.
+If you draw at full resolution, check the pixel grid in the finished PNG.
 
 Use a drawing method that fits the design.
 You can use pixel patterns, lines, curves, polygons or
@@ -231,6 +231,35 @@ For worn equipment, use the [try-on preview](../2d-equipment/SKILL.md#try-on-the
 to check the position and visible shape on the character.
 For a tile, check the visible area and frame spacing.
 For an animation, apply the change to each relevant pose.
+
+## Repair the pixel grid
+
+If the preview reports a grid warning and the reference uses
+2 × 2 pixels, try `pixelate` on the affected PNG.
+It keeps the canvas size and position. It does not add an outline
+or limit the palette.
+
+Example: repair a shield and preview the new version.
+
+```json
+{
+  "action": "pixelate",
+  "source": "your_mods/shield/.preview/shield_v1.png",
+  "out": "your_mods/shield/.preview/shield_v2.png"
+}
+```
+
+```json
+{
+  "action": "preview",
+  "type": "item",
+  "source": "your_mods/shield/.preview/shield_v2.png"
+}
+```
+
+Compare both versions at native size. Check thin lines and small details.
+Repair gaps on the logical grid and preview the result again.
+Use the version that best matches the game and the player's request.
 
 ## Check the result
 

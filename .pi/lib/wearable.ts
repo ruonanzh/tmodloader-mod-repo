@@ -1,5 +1,6 @@
 import { basename, extname, join, resolve } from "node:path";
 import { runAssetWorker } from "./asset-worker.ts";
+import { gridNotes } from "./static-art.ts";
 import {
   portablePath,
   publishArtOutput,
@@ -66,6 +67,9 @@ export async function previewWearable(
     path,
     card,
     wearable,
+    notes: wearable.flatMap(({ slot, path }) =>
+      gridNotes(path, images[slot.toLowerCase()]),
+    ),
     frameSheetPng: Buffer.from(result.strip),
   };
 }

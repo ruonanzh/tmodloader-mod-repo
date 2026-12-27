@@ -15,6 +15,7 @@ import { prepareAnimation } from "./item-animation.ts";
 import { readGenerationReceipt } from "./paid-art-job.ts";
 import {
   cropPixels,
+  gridNotes,
   processStatic,
   recolorStatic,
   staticTarget,
@@ -57,7 +58,14 @@ async function deliver(
           ),
         }
       : publishArtwork(root, mod, artOutput(root, mod, p), png, html);
-  return { ok: true, ...files, animation, issues, review: issues.length > 0 };
+  return {
+    ok: true,
+    ...files,
+    animation,
+    issues,
+    review: issues.length > 0,
+    notes: p.action === "preview" ? gridNotes(file, png) : undefined,
+  };
 }
 
 export async function generateAnimatedItem(

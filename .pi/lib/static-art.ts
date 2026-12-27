@@ -503,6 +503,69 @@ function inspectGrid(
     }
   return { mixed, visible, partial, samples };
 }
+
+function mixedBlocks(image: PngImage) {
+  return inspectGrid(image, 2, visibleOrigin(image, 2)).mixed;
+}
+
+export function gridNotes(path: string, source: Buffer | PngImage): string[] {
+  const image = Buffer.isBuffer(source) ? decodePng(source) : source;
+  if (!mixedBlocks(image)) return [];
+  return [
+    `WARN: ${path} has an inconsistent 2 × 2 pixel grid. Use process_2d_asset with action=pixelate to restore the pixel grid. Compare both versions and select the better result.`,
+  ];
+}
+
+export async function pixelatePng(bytes: Buffer, signal?: AbortSignal) {
+  const source = decodePng(bytes);
+  if (!mixedBlocks(source)) return bytes;
+  const { width, height } = source;
+  // Pad only the right and bottom for odd sizes. Never fit or move the subject.
+  const padded =
+    width % 2 || height % 2
+      ? newImage(width + (width % 2), height + (height % 2))
+      : source;
+  if (padded !== source) blitNearest(padded, source, 0, 0, 1);
+  const grid = await unfakePixels(padded, 2, undefined, signal);
+  signal?.throwIfAborted();
+  // Unfake can pick different winners on ties. Keep the top-left sample
+  // for equally frequent opaque colors so repeated frames do not flicker.
+  const { rgba, width: stride } = padded;
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      const dst = (y * grid.width + x) * 4;
+      if (!grid.rgba[dst + 3]) {
+        grid.rgba.writeUInt32BE(0, dst);
+        continue;
+      }
+      const i = (y * stride + x) * 8,
+        j = i + stride * 4;
+      if (
+        rgba[i + 3] !== 255 ||
+        rgba[i + 7] !== 255 ||
+        rgba[j + 3] !== 255 ||
+        rgba[j + 7] !== 255
+      )
+        continue;
+      const a = rgba.readUInt32BE(i),
+        b = rgba.readUInt32BE(i + 4);
+      const c = rgba.readUInt32BE(j),
+        d = rgba.readUInt32BE(j + 4);
+      if (a === b && a === c && a === d) continue;
+      const colors = new Set([a, b, c, d]);
+      if (
+        colors.size === 4 ||
+        (colors.size === 2 && [b, c, d].filter((v) => v === a).length === 1)
+      )
+        grid.rgba.writeUInt32BE(a, dst);
+    }
+  }
+  blitNearest(padded, grid, 0, 0, 2);
+  return encodePng(
+    padded === source ? source : cropPixels(padded, [0, 0, width, height]),
+  );
+}
+
 export function measureGrid(png: Buffer, requested?: number) {
   const image = decodePng(png);
   const { width, height } = image;

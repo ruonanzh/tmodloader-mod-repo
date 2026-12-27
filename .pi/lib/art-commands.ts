@@ -5,6 +5,7 @@ import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type WornTextures } from "./wearable.ts";
 import { decodePng } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
+import { gridNotes, pixelatePng } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -95,12 +96,16 @@ export async function processArtwork(
     strength,
   } = input;
   const type = input.type ?? "image";
-  if (action === "outline") {
+  if (action === "outline" || action === "pixelate") {
     if (typeof source !== "string" || !source || !out)
       throw Error("INVALID_PATH");
     const target = modFile(root, mod, out, ".png");
     signal?.throwIfAborted();
-    const png = outlinePng(readArtReference(root, mod, source), input.outline);
+    const bytes = readArtReference(root, mod, source);
+    const png =
+      action === "pixelate"
+        ? await pixelatePng(bytes, signal)
+        : outlinePng(bytes, input.outline);
     return { ok: true, path: publishArtOutput(root, target, png) };
   }
   if (type === "wearable") {
@@ -171,7 +176,12 @@ export async function processArtwork(
       join(mod, ".preview", name + ".modpage.html"),
       Buffer.from(html),
     );
-    return { ok: true, path: portablePath(root, path), card };
+    return {
+      ok: true,
+      path: portablePath(root, path),
+      card,
+      notes: gridNotes(source, bytes),
+    };
   }
   if (!source || !out) throw Error("INVALID_PATH");
   if (crop && crop.length !== 4) throw Error("INVALID_CROP");
@@ -653,7 +663,8 @@ export async function artReply(
     output !== out.replaceAll("\\", "/")
   )
     text += "\nNOTE: OUTPUT_CONFLICT. Renamed to " + output + ".";
-  if (Array.isArray(details.notes)) text += "\n" + details.notes.join("\n");
+  if (Array.isArray(details.notes) && details.notes.length)
+    text += "\n" + details.notes.join("\n");
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
   const image = details.frameSheetPng;

@@ -61,6 +61,64 @@ async function fixture(t, toolName) {
   return { cwd, ctx, file, reference, call, run, png, bytes };
 }
 
+test("mixed grid preview keeps the card and names the source for optional repair", async (t) => {
+  const { cwd, reference, file, run, bytes } = await fixture(t, "process");
+  const image = decodePng(bytes(reference));
+  image.rgba[0] = 235;
+  const mixed = encodePng(image);
+  writeFileSync(join(cwd, reference), mixed);
+  const preview = await run({ action: "preview", type: "item", source: reference });
+  assert.match(preview.content[0].text, /^PASS\n/);
+  assert.match(preview.content[0].text, /WARN: .*ref\.png.*2 × 2.*action=pixelate/s);
+  assert.ok(bytes(preview.details.card).toString().includes(mixed.toString("base64")));
+  assert.deepEqual(bytes(reference), mixed);
+  await assert.rejects(run({ action: "pixelate", source: reference, out: "your_mods/Other/icon.png" }));
+  await assert.rejects(run({ action: "pixelate", source: reference }));
+  const clean = file("clean.png");
+  image.rgba[0] = 32;
+  writeFileSync(join(cwd, clean), encodePng(image));
+  const again = await run({ action: "preview", type: "item", source: clean });
+  assert.doesNotMatch(again.content[0].text, /pixelate|WARN/);
+});
+
+test("pixelate uses the dominant color offline and preserves canvas, placement and prior versions", {
+  skip: !process.env.UNFAKE_BIN && !(process.platform === "darwin" && process.arch === "arm64") &&
+    !(process.platform === "win32" && process.arch === "x64"),
+}, async t => {
+  const { cwd, reference, file, run, bytes, ctx } = await fixture(t, "process");
+  t.mock.method(globalThis, "fetch", () => assert.fail("network"));
+  for (const [width, height] of [[20, 18], [21, 19]]) {
+    const rgba = Buffer.alloc(width * height * 4);
+    for (let y = 2; y < 16; y++) for (let x = 2; x < 18; x++)
+      rgba.set([Math.floor(x / 2) + 10 * Math.floor(y / 2), 64, 128, 255], 4 * (y * width + x));
+    const expected = Buffer.from(rgba);
+    rgba[4 * (2 * width + 2)] = 235;
+    // Equal frequencies must give identical colors across frames and retries.
+    for (let x = 2; x < 18; x += 2) {
+      const i = (6 * width + x) * 4;
+      rgba[i + 4] = 198;
+      rgba[i + 4 * width] = x % 4 ? 198 : 180;
+      if (!(x % 4)) rgba[i + 4 * width + 4] = 220;
+    }
+    const source = encodePng({ width, height, rgba });
+    writeFileSync(join(cwd, reference), source);
+    const request = { action: "pixelate", source: reference, out: file("grid" + width + ".png") };
+    const result = await run(request);
+    assert.equal(result.content[0].text, "PASS\nPNG: " + request.out);
+    assert.equal(result.details.card, undefined);
+    assert.deepEqual(bytes(reference), source);
+    const image = decodePng(bytes(request.out));
+    assert.deepEqual([image.width, image.height], [width, height]);
+    assert.deepEqual(image.rgba, expected);
+    const copy = await run({ ...request, source: request.out });
+    assert.match(copy.content[0].text, /OUTPUT_CONFLICT/);
+    assert.deepEqual(bytes(copy.details.path), bytes(request.out));
+    const checked = await run({action:"preview",type:"item",source:request.out});
+    assert.doesNotMatch(checked.content[0].text, /pixelate|WARN/);
+  }
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+});
+
 test("optional outline shades thick and thin edges without changing the source or interior", async (t) => {
   const { cwd, reference, file, bytes, run } = await fixture(t, "process");
   const src = decodePng(bytes(reference));

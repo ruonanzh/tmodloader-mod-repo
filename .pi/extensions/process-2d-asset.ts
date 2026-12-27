@@ -33,6 +33,7 @@ export default function register(pi: ExtensionAPI) {
       ),
       action: Type.Union([
         Type.Literal("recolor"),
+        Type.Literal("pixelate"),
         Type.Literal("outline"),
         Type.Literal("animate"),
         Type.Literal("preview"),

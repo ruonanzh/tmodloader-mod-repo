@@ -16,7 +16,7 @@ import {
   readRequired,
 } from "./art-tool-files.ts";
 import { readGenerationReceipt } from "./paid-art-job.ts";
-import { cropPixels, newImage } from "./static-art.ts";
+import { cropPixels, gridNotes, newImage } from "./static-art.ts";
 import { paste } from "./static-pose-tool.ts";
 
 const W = 288,
@@ -396,6 +396,7 @@ export function previewBlock(
   const html = card(name, sheet, icon, undefined, undefined, wall);
   return {
     ok: true,
+    notes: gridNotes(source, sheet),
     terrain: true,
     ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     path: portablePath(root, path),

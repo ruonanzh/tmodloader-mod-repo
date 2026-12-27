@@ -125,7 +125,7 @@ Check the furniture style and frame layout in
 ## Choose a tool
 
 Use `find_game_asset` to find, compare and extract game textures.
-Use `process_2d_asset` for offline recoloring, optional outlines, item animation, video frame selection, equipment previews and Art Cards.
+Use `process_2d_asset` for offline recoloring, pixel grid repair, optional outlines, item animation, video frame selection, equipment previews and Art Cards.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 
 | Type | Artwork |
@@ -170,6 +170,8 @@ If generation is unavailable, use an approved local image or report the missing 
 
 Review the result at native size. Compare it with the original when available.
 Check silhouette, shading, pixel scale and transparency.
+If an Art Card preview reports an inconsistent 2 × 2 grid,
+check the reference and see [pixel grid repair](../2d-drawing/SKILL.md#repair-the-pixel-grid).
 For animations, check transitions and the loop. Verify that untouched regions and empty cells remain unchanged.
 Use [mod-page](../mod-page/SKILL.md) for annotations and revisions.
 Keep the previous valid result until the revision passes.

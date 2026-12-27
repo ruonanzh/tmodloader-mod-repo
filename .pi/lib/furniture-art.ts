@@ -16,6 +16,7 @@ import {
 import { readGenerationReceipt } from "./paid-art-job.ts";
 import {
   cropPixels,
+  gridNotes,
   newImage,
   processStatic,
   removeChromaKey,
@@ -264,9 +265,11 @@ export function previewFurniture(
   const sibling = join(dirname(path), name + ".item.png");
   const icon = readChecked(root, sibling);
   const furniture = furnitureLayout(p);
-  const html = card(name, readRequired(root, path), furniture, icon);
+  const png = readRequired(root, path);
+  const html = card(name, png, furniture, icon);
   return {
     ok: true,
+    notes: gridNotes(p.source, png),
     furniture,
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,

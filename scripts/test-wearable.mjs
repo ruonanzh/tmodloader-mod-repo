@@ -99,6 +99,10 @@ test(
     ]) {
       const image = newImage(w, h);
       image.rgba.writeUInt32BE(0x883377ff, 4 * (16 * w + 14));
+      if (slot === "legs") {
+        for (const offset of [1, w, w + 1])
+          image.rgba.writeUInt32BE(0x883377ff, 4 * (16 * w + 14 + offset));
+      }
       source[slot] = dir + "/" + slot + " v1.png";
       writeFileSync(join(cwd, source[slot]), encodePng(image));
     }
@@ -118,6 +122,9 @@ test(
     assert.match(card, /86 × 248/);
     assert.match(all.content[0].text, /\[Wings PNG\]/);
     assert.match(all.content[0].text, /\[Body PNG\]/);
+    assert.match(all.content[0].text, /WARN: .*head v1\.png.*pixelate/);
+    assert.match(all.content[0].text, /WARN: .*wings v1\.png/);
+    assert.doesNotMatch(all.content[0].text, /WARN: .*legs v1\.png/);
     const cache = ".preview/terraria-assets-v1";
     mkdirSync(join(cwd, cache), { recursive: true });
     const back = cache + "/Acc_Back_9_HivePack_0d67e42f.png";

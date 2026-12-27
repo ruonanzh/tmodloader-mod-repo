@@ -65,7 +65,7 @@ test("the trusted workspace exposes direct art tools without loading project art
     ).parameters;
     assert.deepEqual(
       local.properties.action.anyOf.map((v) => v.const),
-      ["recolor", "outline", "animate", "preview"],
+      ["recolor", "pixelate", "outline", "animate", "preview"],
     );
     assert.deepEqual(local.properties.outline.anyOf.map(v => v.const), ["adaptive", "uniform"]);
     assert.deepEqual(local.required, ["action", "source"]);
