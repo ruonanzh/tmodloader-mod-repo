@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Preview existing Terraria artwork offline. Create Art Cards for items, food, furniture, terrain, walls and wearable equipment. Check the pixel grid and report inconsistencies without changing the source PNG.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it.",
+      "Preview existing Terraria artwork offline. Create Art Cards for items, food, furniture, terrain, walls and wearable equipment. Check the pixel grid and report inconsistencies without changing the source PNG.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
     promptSnippet:
       "Preview existing artwork, try on equipment and create Art Cards offline.",
     promptGuidelines: [

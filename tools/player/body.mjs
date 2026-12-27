@@ -69,7 +69,21 @@ function helmetFrame(slot, hair, tallHat) {
   return tallHat ? { height: 48 } : undefined;
 }
 
-export async function renderBody(summary, gear, read) {
+// PlayerDrawSet.CreateCompositeData. Arm and shoulder cells are not sequential poses.
+export function bodyPose(i, female = 0) {
+  const col = [2,3,4,5,6,2,3,4,4,4,4,3,3,3,5,6,6,5,3,3][i];
+  const row = i >= 5 ? 1 : 0;
+  const dy = [7,8,9,14,15,16].includes(i) ? -2 : 0;
+  return {
+    torso: { col: i === 5 ? 1 : 0, row: female, dy },
+    backShoulder: { col: 1, row: 1 + female, dy },
+    backArm: { col, row: row + 2, dy },
+    frontShoulder: { col: 0, row: 1 + female, dy },
+    frontArm: { col, row, dy },
+  };
+}
+
+export async function renderBody(summary, gear, read, pose = 0) {
   const { head, body, legs, features = {} } = gear;
   const [helmet, torsoArmor, armArmor, legArmor] = await Promise.all(
     [head?.texture, body?.texture, body?.armsTexture, legs?.texture].map(
@@ -89,23 +103,22 @@ export async function renderBody(summary, gear, read) {
   };
   const layers = [];
   const draw = (texture, color = WHITE, crop) => layers.push({ texture, color, crop });
-  const player = (piece, color, crop) => draw(playerTexture(variant, piece), color, crop);
+  const legRow = pose < 5 ? 0 : pose;
+  const player = (piece, color, crop) =>
+    draw(playerTexture(variant, piece), color, crop ?? { row: [10,11,12].includes(piece) ? legRow : piece === 15 ? 0 : pose });
   const composite = !torsoArmor || body.composite;
   const female = MALE_VARIANTS.has(variant) ? 0 : 2;
-  // PlayerDrawSet.CreateCompositeData uses frame zero for a still character.
-  const torso = { row: female };
-  const backShoulder = { col: 1, row: 1 + female };
-  const backArm = { col: 2, row: 2 };
-  const frontShoulder = { row: 1 + female };
-  const frontArm = { col: 2 };
+  const { torso, backShoulder, backArm, frontShoulder, frontArm } = bodyPose(pose, female);
   const hidesTopSkin = (torsoArmor || legArmor) && features.hideTopSkin;
   const hidesBottomSkin = (torsoArmor || legArmor) && features.hideBottomSkin;
   const missingArm = features.missingArm;
   const missingHand = features.missingHand;
-  const frontShoulderOverArm = features.frontShoulderOverArm !== false;
+  const frontShoulderOverArm = features.frontShoulderOverArm !== false && ![1, 2, 5].includes(pose);
   const hairMode = helmet ? features.hairMode : "full";
   const longHair = BACK_HAIR.has(hair);
   const hairOffset = {
+    // PlayerDrawSet.SetupHairFrames starts the hair sheet at walk frame 6.
+    row: Math.max(0, pose - 6),
     dx: hair === 164 ? -2 : 0,
     dy: hair === 163 && hairMode !== "hat" ? -2 : 0,
   };
@@ -145,7 +158,7 @@ export async function renderBody(summary, gear, read) {
     }
   }
   if (legArmor) {
-    if (legs.slot !== 169) draw(legArmor, WHITE, { dx: legs.slot === 226 ? -6 : 0 });
+    if (legs.slot !== 169) draw(legArmor, WHITE, { row: legRow, dx: legs.slot === 226 ? -6 : 0 });
   } else {
     player(11, tint(summary.pantsColor));
     player(12, tint(summary.shoeColor));
@@ -172,7 +185,7 @@ export async function renderBody(summary, gear, read) {
   const drawHelmet = () => draw(
     helmet,
     features.headUsesSkinColor ? skin : WHITE,
-    helmetFrame(head.slot, hair, features.tallHat),
+    { row: pose, ...helmetFrame(head.slot, hair, features.tallHat) },
   );
   if (helmet && hairMode === "full") drawHelmet();
   if (hairMode === "full") draw(fullHair, hairColor, frontHairCrop);

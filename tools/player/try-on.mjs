@@ -1,5 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { renderBody } from "./body.mjs";
+import { bodyPose, renderBody } from "./body.mjs";
 import { openTextureReader } from "./xnb.mjs";
 import {
   readPaths,
@@ -23,7 +23,7 @@ const starter = {
   shoeColor: "#543931",
 };
 
-export async function tryOn(parts, read) {
+export async function tryOn(parts, read, pose = 0) {
   const { head, body, legs, back, wings } = parts;
   const gear = {
     head: head && { texture: "head" },
@@ -31,11 +31,12 @@ export async function tryOn(parts, read) {
     legs: legs && { texture: "legs" },
     features: { hairMode: "hide", missingArm: true },
   };
-  const base = await renderBody(starter, {}, read);
+  const base = await renderBody(starter, {}, read, pose);
   const equipped = await renderBody(
     starter,
     gear,
     (name) => parts[name] ?? read(name),
+    pose,
   );
   const wingHeight = wings ? Math.floor(wings.height / 4) : 0;
   if (wings && !wingHeight) throw Error("INVALID_PREVIEW");
@@ -49,10 +50,15 @@ export async function tryOn(parts, read) {
   function compose(player, index) {
     const layers = [];
     if (index !== undefined) {
-      if (back)
+      if (back && pose * 56 < back.height)
         layers.push({
           frame: 1,
-          crop: [0, 0, Math.min(40, back.width), Math.min(56, back.height)],
+          crop: [
+            0,
+            pose * 56,
+            Math.min(40, back.width),
+            Math.min(56, back.height - pose * 56),
+          ],
           offset: [x, y],
         });
       if (wings)
@@ -134,6 +140,32 @@ export async function inspectionImages(parts, { bare, frames }) {
   };
 }
 
+// Stack both views in one PNG. The card mirrors the equipped view for left.
+async function motionStrip(parts, read, idle) {
+  const { width, height } = idle.bare;
+  const count = parts.wings ? 24 : 20;
+  const strip = newImage(width * count, height * 2);
+  const cells = [];
+  let jump;
+  for (let i = 0; i < count; i++) {
+    const pose = i < 20 ? i : 5;
+    const view =
+      i === 0 ? idle : i >= 20 ? jump : await tryOn(parts, read, pose);
+    if (i === 5) jump = view;
+    const wing = parts.wings ? (i === 0 ? 2 : i % 4) : 0;
+    blitNearest(strip, view.bare, width * i, 0, 1);
+    blitNearest(strip, view.frames[wing][0], width * i, height, 1);
+    cells.push({
+      Head: [pose],
+      Back: [pose],
+      Legs: [pose < 5 ? 0 : pose],
+      Wings: [wing],
+      Body: Object.values(bodyPose(pose)).map(({ col, row }) => row * 9 + col),
+    });
+  }
+  return { strip: encodePng(strip), cells };
+}
+
 async function preview({ cwd, images }) {
   const dirs = vanillaContentDirs(readPaths(cwd));
   const parts = Object.fromEntries(
@@ -151,11 +183,11 @@ async function preview({ cwd, images }) {
     return cache.get(name);
   }
   try {
-    const { bare, frames } = await tryOn(parts, read);
+    const idle = await tryOn(parts, read);
     return {
-      bare: encodePng(bare),
-      frames: frames.map((pair) => pair.map((image) => encodePng(image))),
-      ...(await inspectionImages(parts, { bare, frames })),
+      bare: encodePng(idle.bare),
+      ...(await motionStrip(parts, read, idle)),
+      ...(await inspectionImages(parts, idle)),
     };
   } finally {
     await reader.close();

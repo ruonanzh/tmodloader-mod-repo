@@ -34,6 +34,8 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 Compare the separate equipment with its appearance
 on the character. Both preview images use the same zoom.
 
+The Art Card also shows movement and the original sprite sheets.
+
 ### Example: A helmet
 
 ```json

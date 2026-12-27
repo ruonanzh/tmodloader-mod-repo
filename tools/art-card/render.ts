@@ -287,10 +287,11 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 
 type Wearable = {
   worn: { slot: string; name: string; png: Buffer }[];
-  poses: Buffer[][];
+  strip: Buffer;
+  cells: Record<string, number[]>[];
 };
 
-function wearableViews(bare: Buffer, { worn, poses }: Wearable) {
+function wearableViews(bare: Buffer, { worn, strip, cells }: Wearable) {
   const { width, height } = readPngSize(bare);
   const options = (name: string, labels: string[], selected: number) =>
     labels
@@ -299,11 +300,47 @@ function wearableViews(bare: Buffer, { worn, poses }: Wearable) {
           `<label><input type="radio" name="${name}" value="${i}"${selected === i ? " checked" : ""}><span>${text}</span></label>`,
       )
       .join("");
-  const figures = (label: string, images: Buffer[], equipped = false) =>
-    `<figure${equipped ? ' class="equipped"' : ""}><figcaption>${label}</figcaption><div>${images.map((image, i) => img(image, width, height, label + " " + (i + 1))).join("")}</div></figure>`;
-  const first = poses.length === 4 ? 2 : 0;
+  const actions = [
+    { label: "Idle", frames: [0] },
+    { label: "Walk", frames: Array.from({ length: 14 }, (_, i) => i + 6) },
+    { label: "Use item", frames: [1, 2, 3, 4] },
+    { label: "Jump", frames: [5] },
+  ];
+  if (cells.length > 20)
+    actions.push({ label: "Wings", frames: [20, 21, 22, 23] });
+  const grid = (slot: string) =>
+    slot === "Body" ? 9 : slot === "Wings" ? 4 : 5;
+  // One CSS timeline drives all three characters and the source sheet markers.
+  function pose(i: number) {
+    const vars = [`--pose:${i}`];
+    for (const { slot } of worn) {
+      const cols = grid(slot);
+      cells[i][slot].forEach((cell, j) =>
+        vars.push(
+          `--${slot}${j}:translate(${(cell % cols) * 100}%,${Math.floor(cell / cols) * 100}%)`,
+        ),
+      );
+    }
+    return vars.join(";");
+  }
+  const choice = (value: string | number, label: string, checked = false) =>
+    `<label><input type="radio" name="pose" value="${value}"${checked ? " checked" : ""}><span${typeof value === "number" ? ` style="--index:${value}"` : ""}>${label}</span></label>`;
+  const selector = (v: string | number) =>
+    `.art-card .wear:has(input[name=pose][value="${v}"]:checked)`;
+  const motion = actions
+    .map(({ label, frames }) => {
+      const name = "wear-" + label.toLowerCase().replace(" ", "-");
+      if (frames.length === 1) return `${selector(label)}{${pose(frames[0])}}`;
+      const steps = frames
+        .map((i, j) => `${(j * 100) / frames.length}%{${pose(i)}}`)
+        .join("");
+      return `@keyframes ${name}{${steps}100%{${pose(frames[0])}}}
+${selector(label)}{animation:${name} ${frames.length * 140}ms steps(1,end) infinite}`;
+    })
+    .join("\n");
   return `<style>
 .art-card:has(.wear){max-width:1380px}
+.art-card:has(.wear) h1{overflow-wrap:anywhere}
 .art-card .wear {--z:2;font-family:system-ui,sans-serif}
 .wear .bar,.wear .choice,.wear .part{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .wear .bar,.wear .part{justify-content:space-between}
@@ -317,32 +354,67 @@ function wearableViews(bare: Buffer, { worn, poses }: Wearable) {
 .wear figure{margin:0;flex:1 1 calc(${width}px * var(--z));min-width:0;text-align:center}
 .wear figcaption{padding:7px;background:var(--panel);border-radius:8px 8px 0 0}
 .wear figure div{display:grid;justify-content:safe center;align-items:center;min-height:160px;overflow:auto;background:#a6bed2;border-radius:0 0 8px 8px}
-.wear figure img{width:calc(${width}px * var(--z));max-width:none;height:auto}
-.wear .equipped img{display:none}
+${motion}
+${cells.map((_, i) => `${selector(i)}{${pose(i)}}`).join("\n")}
+.art-card .wear:has(input[type=checkbox][name=pause]:checked){animation-play-state:paused}
+.wear .sprite{display:block;width:calc(${width}px * var(--z));height:calc(${height}px * var(--z));image-rendering:pixelated;background-image:url(data:image/png;base64,${strip.toString("base64")});background-size:${cells.length * 100}% 200%;background-position:calc(-${width}px * var(--pose) * var(--z)) 100%}
+.wear figure:first-child .sprite{background-position-y:0}
+.wear figure:last-child .sprite{transform:scaleX(-1)}
+.wear .steps{margin:12px 0;gap:4px}
+.wear .steps span{min-width:25px;padding:3px 5px;font-size:13px}
+.wear .steps span{border-color:color-mix(in srgb,var(--frame) min(100%,calc(abs(var(--pose) - var(--index)) * 100%)),var(--accent))}
+${worn.length > 1 ? worn.map(({ slot }, i) => `.wear:not(:has(input[name=part][value="${i}"]:checked)) [data-piece="${slot}"]{display:none}`).join("") : ""}
+.wear .grid{display:grid;position:relative;width:max-content;margin:10px auto;image-rendering:pixelated;background:#a6bed2}
+.wear .grid i{background-image:var(--sheet);box-shadow:inset 0 0 0 1px #18233455}
+.wear .grid em{position:absolute;top:0;left:0;box-shadow:inset 0 0 0 3px #ffce63;pointer-events:none}
+.wear .sheet{overflow:auto}
+.wear .sheet img{margin:8px auto;background:#a6bed2}
+.wear summary{cursor:pointer;color:var(--accent)}
 ${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:checked){--z:${z}}`).join("")}
-${poses.length === 1 ? ".wear .equipped img{display:block}" : poses.map((_, i) => `.wear:has(input[name=wing][value="${i}"]:checked) .equipped img:nth-child(${i + 1}){display:block}`).join("")}
+
 .wear .part{padding:10px 0;border-bottom:1px solid var(--frame);overflow-wrap:anywhere}
 .wear .part small{color:#c4d5e9;margin-left:auto}.wear a{color:var(--accent);margin-left:12px}
 .wear h2{font:600 18px system-ui;margin:22px 0 0}
 </style>
 <div class="wear" data-preview-only>
 <div class="bar">Equipment · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
-<div class="lineup">${figures("Unequipped", [bare])}${["Right", "Left"]
-    .map((label, i) =>
-      figures(
-        label,
-        poses.map((pair) => pair[i]),
-        true,
-      ),
-    )
-    .join("")}</div>
-${poses.length === 4 ? '<div class="choice">Wing frame ' + options("wing", ["1", "2", "3", "4"], first) + "</div>" : ""}
-<h2>Equipment</h2>${worn
-    .map(({ slot, name, png }) => {
-      const { width: w, height: h } = readPngSize(png);
-      return `<div class="part"><b>${slot}</b><small>${w} × ${h}</small><a download="${escape(name)}" href="data:image/png;base64,${png.toString("base64")}">PNG ↓</a></div>`;
-    })
-    .join("")}</div>`;
+<div class="choice">${actions.map((a) => choice(a.label, a.label, a.label === "Walk")).join("")}<label><input type="checkbox" name="pause"><span>Pause</span></label></div>
+<div class="lineup">${["Unequipped", "Right", "Left"].map((label) => `<figure><figcaption>${label}</figcaption><div><i class="sprite"></i></div></figure>`).join("")}</div>
+<div class="choice steps">Frame ${cells.map((_, i) => choice(i, i < 20 ? String(i + 1) : "W" + (i - 19))).join("")}</div>
+<h2>Equipment</h2>
+${
+  worn.length > 1
+    ? `<div class="choice">${options(
+        "part",
+        worn.map((p) => p.slot),
+        0,
+      )}</div>`
+    : ""
+}
+${worn
+  .map(({ slot, name, png }) => {
+    const { width: w, height: h } = readPngSize(png);
+    const wing = slot === "Wings",
+      cols = grid(slot);
+    const cw = wing ? w : 40,
+      ch = wing ? Math.floor(h / 4) : 56;
+    const scale = slot === "Body" || wing ? 1 : 2;
+    const size = `width:${cw * scale}px;height:${ch * scale}px`;
+    const url = "data:image/png;base64," + png.toString("base64");
+    const count = slot === "Body" ? 36 : wing ? 4 : 20;
+    const gridCells = Array.from({ length: count }, (_, i) => {
+      const x = slot === "Body" ? i % cols : 0,
+        y = slot === "Body" ? Math.floor(i / cols) : i;
+      return `<i style="${size};background-repeat:no-repeat;background-size:${w * scale}px ${h * scale}px;background-position:${-x * cw * scale}px ${-y * ch * scale}px"></i>`;
+    }).join("");
+    const markers = cells[0][slot]
+      .map((_, i) => `<em style="${size};transform:var(--${slot}${i})"></em>`)
+      .join("");
+    return `<div data-piece="${slot}"><div class="part"><b>${slot}</b><small>${w} × ${h}</small><a download="${escape(name)}" href="${url}">PNG ↓</a></div>
+<div class="sheet" data-slot="${slot}"><div class="grid" style="grid-template-columns:repeat(${cols},auto);--sheet:url(${url})">${gridCells}${markers}</div>
+<details><summary>Original PNG · ${escape(name)}</summary>${img(png, w, h, name)}</details></div></div>`;
+  })
+  .join("")}</div>`;
 }
 
 export function renderArtCard(

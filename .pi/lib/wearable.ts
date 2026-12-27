@@ -125,7 +125,8 @@ export async function previewWearable(
   const result = await runAssetWorker<{
     error?: string;
     bare: Uint8Array;
-    frames: [Uint8Array, Uint8Array][];
+    strip: Uint8Array;
+    cells: Record<string, number[]>[];
     equipment: Uint8Array;
     comparison: Uint8Array;
   }>({ cwd: root, images }, signal, "tools/player/try-on.mjs");
@@ -146,9 +147,8 @@ export async function previewWearable(
         name: basename(path),
         png: images[slot.toLowerCase()],
       })),
-      poses: result.frames.map((pair) =>
-        pair.map((bytes) => Buffer.from(bytes)),
-      ),
+      strip: Buffer.from(result.strip),
+      cells: result.cells,
     },
   );
   const card = publishArtOutput(

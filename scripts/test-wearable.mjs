@@ -110,6 +110,52 @@ test("equipment context shows separate standing parts and then the same pose on 
   }
 });
 
+test("hair remains visible at both ends of the walk cycle", async () => {
+  const { tryOn } = await import("../tools/player/try-on.mjs");
+  const hair = newImage(40, 784);
+  const blank = newImage(40, 1120);
+  for (const row of [0, 13])
+    hair.rgba.writeUInt32BE(0xffffffff, (row * 56 + 12) * 40 * 4);
+  for (const pose of [6, 19]) {
+    const { bare } = await tryOn(
+      {},
+      (name) => (name === "Player_Hair_1" ? hair : blank),
+      pose,
+    );
+    assert.equal(bare.rgba[(20 * bare.width + 20) * 4 + 3], 255);
+  }
+});
+
+test("walking and item poses use the matching head, arm, back and leg cells", async () => {
+  const { tryOn } = await import("../tools/player/try-on.mjs");
+  const blank = newImage(40, 1120);
+  const head = newImage(40, 1120),
+    legs = newImage(40, 1120);
+  const back = newImage(40, 1120),
+    body = newImage(360, 224);
+  function mark(im, col, row, x, color) {
+    im.rgba.writeUInt32BE(
+      color,
+      ((row * 56 + 20) * im.width + col * 40 + x) * 4,
+    );
+  }
+  mark(head, 0, 7, 1, 0xff0000ff);
+  mark(back, 0, 7, 2, 0x00ff00ff);
+  mark(body, 4, 1, 3, 0x0000ffff);
+  mark(legs, 0, 7, 4, 0xffff00ff);
+  mark(legs, 0, 0, 4, 0xff00ffff);
+  const render = async (i) =>
+    (await tryOn({ head, body, legs, back }, () => blank, i)).frames[0][0];
+  const pixel = (im, x, y) =>
+    im.rgba.readUInt32BE(((8 + y) * im.width + 20 + x) * 4);
+  const walk = await render(7);
+  assert.equal(pixel(walk, 1, 20), 0xff0000ff);
+  assert.equal(pixel(walk, 2, 20), 0x00ff00ff);
+  assert.equal(pixel(walk, 3, 18), 0x0000ffff);
+  assert.equal(pixel(walk, 4, 20), 0xffff00ff);
+  assert.equal(pixel(await render(3), 4, 20), 0xff00ffff);
+});
+
 test(
   "wearable preview links the input PNGs, returns two ordered images and retains earlier cards",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
@@ -182,6 +228,14 @@ test(
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
     const card = readFileSync(join(cwd, all.details.card), "utf8");
     assert.equal((card.match(/download=/g) || []).length, 5);
+    assert.doesNotMatch(card, /<script/i);
+    assert.match(card, /@keyframes wear-walk/);
+    assert.match(card, /name="pose" value="19"/);
+    assert.match(card, /name="pose" value="23"/);
+    assert.match(card, /data-slot="Body"/);
+    assert.equal((card.match(/name="part"/g) || []).length, 5);
+    assert.doesNotMatch(html, /name="part"/);
+    assert.doesNotMatch(html, /name="pose" value="20"/);
     assert.match(card, /86 × 248/);
     assert.match(all.content[0].text, /\[Wings PNG\]/);
     assert.match(all.content[0].text, /\[Body PNG\]/);
