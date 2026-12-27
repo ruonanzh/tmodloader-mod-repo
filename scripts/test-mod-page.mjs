@@ -134,4 +134,63 @@ for (const item of [null, ...["shown", "pending", "hidden"].map(held => ({ ...sc
     }
   }
 }
+// Keep generated labels in sync with the editor, including nested controls.
+const placed = (view) => renderArtCard("Walk", png, png, 2, undefined, undefined, view);
+const terrain = { surface: png, shapes: png, dirt: png, icon: png, reference: png };
+const examples = [
+  renderArtCard("Walk", undefined, png, 2, {
+    views: ["Inventory and world", "Held", "Plated"].map(name => ({ name, strip: png })),
+  }, { ...scenes, plate: pair, held: "shown" }),
+  placed({ width: 5, height: 4, icon: png, views: [{ label: "Custom state", png }, { label: "Custom state", png }] }),
+  placed(terrain), placed({ ...terrain, wall: true }),
+  placed({ firstFrame: png, character: png, key: "#ff00ff", block: 2, raw: png, transparent: png, player: png }),
+  placed({ source: "a%20b.mp4", width: 8, height: 12, duration: 0.4, ticksPerFrame: 6,
+    indices: [5, 7, 9, 11], player: png, animation: png, sourcePreview: png }),
+  placed({ strip: png, worn: ["Head", "Body", "Legs", "Back", "Wings"].map(slot => ({ slot, name: "Walk.png", png })),
+    cells: Array(24).fill({ Head:[0], Body:[0], Legs:[0], Back:[0], Wings:[0] }) }),
+];
+for (const html of examples) {
+  const body = html.split("<h1>Walk</h1>")[1].replace(/<style>[\s\S]*?<\/style>/g, "");
+  for (const text of body.split(/<[^>]+>/).map(s => s.trim())) {
+    if (!/[A-Za-z]/.test(text) || /^(PNG ↓|W\d+|Custom state)$/.test(text)) continue;
+    assert.equal(labels.cardLabel(text, "en-US"), text);
+    for (const locale of ["zh-CN", "zh-TW"]) {
+      assert.notEqual(labels.cardLabel(text, locale), text, locale + " " + text);
+    }
+  }
+}
+assert.match(labels.cardLabel("Original PNG · Walk.png", "zh-TW"), /Walk\.png$/);
+assert.match(labels.cardLabel("Source video · a b.mp4", "zh-CN"), /a b\.mp4$/);
+assert.match(labels.cardLabel("Placed furniture · 5 × 4 tiles", "zh-CN"), /5 × 4/);
+assert.notEqual(labels.cardLabel("Equipment", "zh-CN"), labels.cardLabel("Equipment", "zh-TW"));
+// Labels can follow an input or precede controls. Keep the original nodes and whitespace.
+const button = { nodeType: 1 };
+const word = value => ({ nodeType: 3, nodeValue: value });
+const makeLabel = (...childNodes) => ({ childNodes, firstChild: childNodes[0], querySelector: noop });
+const after = makeLabel(button, word(" Play"));
+const before = makeLabel(word("Frame "), button);
+const nested = makeLabel(word("Walk"));
+const card = { querySelectorAll: selector => selector.includes("label") && !selector.includes("[aria-label]")
+  ? [after, before, ...(selector.includes("span") ? [nested] : [])] : [] };
+const localize = runInNewContext(editor + "\n;collectCardLabels(); locale => { language = locale; for (const apply of cardLabels) apply(); }", {
+  document: {
+    getElementById: () => ({ addEventListener: noop, querySelector: () => card }),
+    addEventListener: noop,
+  },
+  Node: { TEXT_NODE: 3 }, window: { addEventListener: noop }, setTimeout,
+});
+for (const lang of ["zh-CN", "zh-TW", "en-US"]) {
+  localize(lang);
+  assert.equal(after.childNodes[1].nodeValue, " " + labels.cardLabel("Play", lang));
+  assert.equal(before.firstChild.nodeValue, labels.cardLabel("Frame", lang) + " ");
+  assert.equal(nested.firstChild.nodeValue, labels.cardLabel("Walk", lang));
+  assert.equal(after.firstChild, button);
+}
+const alt = runInNewContext(read("editors/terraria_mod_page/locale.js") +
+  "\n;(locale, text) => { language = locale; return cardAlt(text); }");
+for (const lang of ["zh-CN", "zh-TW"]) {
+  assert.doesNotMatch(alt(lang, "inventory native loop"), /[a-z]/i);
+  assert.notEqual(labels.cardLabel("State 2", lang), "State 2");
+}
+assert.equal(alt("en-US", "inventory native loop"), "inventory native loop");
 console.log("PASS: mod-page feedback, controls and art card localization");

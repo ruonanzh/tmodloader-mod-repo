@@ -89,20 +89,32 @@ function collectCardLabels() {
   cardLabels = [];
   const card = page.querySelector(":scope > .art-card");
   if (!card) return;
-  for (const node of card.querySelectorAll("h2, th, p, label")) {
-    const text = node.firstChild;
-    if (text?.nodeType !== Node.TEXT_NODE) continue;
-    const original = text.nodeValue;
-    if (cardLabel(original, "zh-CN") !== original) {
+  // Furniture state descriptions and the card title belong to the player.
+  const labels = "h2, th, p:not(.states p), label, figcaption, summary, nav a, " +
+    ".poses header strong, .poses header span, .poses small, .motion .stats b, .motion .stats span, " +
+    ".motion small, .wear .bar, .wear .steps, .wear label span, .wear .part b";
+  for (const node of card.querySelectorAll(labels)) {
+    node.childNodes.forEach((text, index) => {
+      if (text.nodeType !== Node.TEXT_NODE) return;
+      const original = text.nodeValue.trim();
+      if (!original || cardLabel(original, "zh-CN") === original) return;
+      const value = text.nodeValue;
       cardLabels.push(() => {
         if (node.querySelector("mark")) return;
-        if (node.firstChild?.nodeType === Node.TEXT_NODE) node.firstChild.nodeValue = cardLabel(original);
+        const current = node.childNodes[index];
+        if (current?.nodeType === Node.TEXT_NODE) {
+          current.nodeValue = value.replace(original, () => cardLabel(original));
+        }
       });
-    }
+    });
   }
-  for (const image of card.querySelectorAll("img[alt]")) {
+  for (const image of card.querySelectorAll("img[alt]:not(.states .sprite img, .wear .sheet img)")) {
     const original = image.alt;
     cardLabels.push(() => { image.alt = cardAlt(original); });
+  }
+  for (const input of card.querySelectorAll(".picker input[aria-label]")) {
+    const original = input.getAttribute("aria-label");
+    cardLabels.push(() => input.setAttribute("aria-label", cardLabel(original)));
   }
   for (const apply of cardLabels) apply();
 }

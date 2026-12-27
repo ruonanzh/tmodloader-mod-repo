@@ -42,6 +42,60 @@ const translations = new Map([
   [". You have the latest version.", ["\u3002\u5f53\u524d\u4e3a\u6700\u65b0\u7248\u672c\u3002", "\u3002\u76ee\u524d\u70ba\u6700\u65b0\u7248\u672c\u3002"]],
   ["Showing previous comments.", ["\u6b63\u5728\u663e\u793a\u4e4b\u524d\u7684\u6279\u6ce8\u3002", "\u6b63\u5728\u986f\u793a\u5148\u524d\u7684\u8a3b\u89e3\u3002"]],
   ["Select text to add a comment.", ["\u9009\u4e2d\u6587\u5b57\u6dfb\u52a0\u6279\u6ce8\u3002", "\u9078\u53d6\u6587\u5b57\u65b0\u589e\u8a3b\u89e3\u3002"]],
+  ["Food platter", ["\u98df\u7269\u76d8", "\u98df\u7269\u76e4"]],
+  ["Inventory and world", ["\u7269\u54c1\u680f\u4e0e\u4e16\u754c\u6389\u843d", "\u7269\u54c1\u6b04\u8207\u4e16\u754c\u6389\u843d"]],
+  ["Held", ["\u624b\u6301", "\u624b\u6301"]],
+  ["Plated", ["\u6446\u76d8", "\u64fa\u76e4"]],
+  ["Inventory icon", ["\u7269\u54c1\u680f\u56fe\u6807", "\u7269\u54c1\u6b04\u5716\u793a"]],
+  ["Inventory icon at native size", ["\u539f\u5c3a\u5bf8\u7269\u54c1\u680f\u56fe\u6807", "\u539f\u5c3a\u5bf8\u7269\u54c1\u6b04\u5716\u793a"]],
+  ["Original artwork", ["\u539f\u56fe", "\u539f\u5716"]],
+  ["Finished tile sheet", ["\u6210\u54c1\u56fe\u96c6", "\u6210\u54c1\u5716\u96c6"]],
+  ["Tile connections", ["\u65b9\u5757\u8fde\u63a5", "\u65b9\u584a\u9023\u63a5"]],
+  ["Wall connections", ["\u80cc\u666f\u5899\u8fde\u63a5", "\u80cc\u666f\u7246\u9023\u63a5"]],
+  ["Continuous surface", ["\u8fde\u7eed\u94fa\u8bbe", "\u9023\u7e8c\u92ea\u8a2d"]],
+  ["Dirt transition", ["\u4e0e\u6ce5\u571f\u7684\u8854\u63a5", "\u8207\u6ce5\u571f\u7684\u929c\u63a5"]],
+  ["Window opening", ["\u7a97\u6d1e\u8fb9\u7f18", "\u7a97\u6d1e\u908a\u7de3"]],
+  ["Reference", ["\u53c2\u8003\u56fe", "\u53c3\u8003\u5716"]],
+  ["Generated texture", ["\u751f\u6210\u7684\u8d34\u56fe", "\u7522\u751f\u7684\u8cbc\u5716"]],
+  ["Tile sheet \u00b7 page 1 of 16", ["\u65b9\u5757\u56fe\u96c6 \u00b7 \u7b2c 1 \u9875\uff0c\u5171 16 \u9875", "\u65b9\u584a\u5716\u96c6 \u00b7 \u7b2c 1 \u9801\uff0c\u5171 16 \u9801"]],
+  ["Wall sheet \u00b7 468 \u00d7 252", ["\u80cc\u666f\u5899\u56fe\u96c6 \u00b7 468 \u00d7 252", "\u80cc\u666f\u7246\u5716\u96c6 \u00b7 468 \u00d7 252"]],
+  ["4 \u00d7 4 repeat \u00b7 16 \u00d7 16 px per tile \u00b7 Offline preview", ["4 \u00d7 4 \u5faa\u73af\u94fa\u8bbe \u00b7 \u6bcf\u683c 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u79bb\u7ebf\u9884\u89c8", "4 \u00d7 4 \u5faa\u74b0\u92ea\u8a2d \u00b7 \u6bcf\u683c 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u96e2\u7dda\u9810\u89bd"]],
+  ["2 \u00d7 2 repeat \u00b7 16 \u00d7 16 px per wall cell \u00b7 Offline preview", ["2 \u00d7 2 \u5faa\u73af\u94fa\u8bbe \u00b7 \u6bcf\u683c\u80cc\u666f\u5899 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u79bb\u7ebf\u9884\u89c8", "2 \u00d7 2 \u5faa\u74b0\u92ea\u8a2d \u00b7 \u6bcf\u683c\u80cc\u666f\u7246 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u96e2\u7dda\u9810\u89bd"]],
+  ["Single block / Row / Corner / Cluster", ["\u5355\u5757 / \u6a2a\u6392 / \u8f6c\u89d2 / \u6210\u7247", "\u55ae\u584a / \u6a6b\u6392 / \u8f49\u89d2 / \u6210\u7247"]],
+  ["First Frame", ["\u9996\u5e27", "\u9996\u5e40"]],
+  ["Source", ["\u539f\u56fe", "\u539f\u5716"]],
+  ["Character", ["\u89d2\u8272", "\u89d2\u8272"]],
+  ["Player", ["\u73a9\u5bb6", "\u73a9\u5bb6"]],
+  ["Game PNG", ["\u6e38\u620f PNG", "\u904a\u6232 PNG"]],
+  ["Game size", ["\u6e38\u620f\u5185\u5c3a\u5bf8", "\u904a\u6232\u5167\u5c3a\u5bf8"]],
+  ["Video first frame", ["\u89c6\u9891\u9996\u5e27", "\u5f71\u7247\u9996\u5e40"]],
+  ["Raw PNG", ["\u539f\u59cb PNG", "\u539f\u59cb PNG"]],
+  ["First Frame PNG", ["\u9996\u5e27 PNG", "\u9996\u5e40 PNG"]],
+  ["Source video", ["\u539f\u89c6\u9891", "\u539f\u59cb\u5f71\u7247"]],
+  ["Selected source poses", ["\u9009\u4e2d\u7684\u539f\u59cb\u59ff\u52bf", "\u9078\u53d6\u7684\u539f\u59cb\u59ff\u52e2"]],
+  ["Animation", ["\u52a8\u753b", "\u52d5\u756b"]],
+  ["Play", ["\u64ad\u653e", "\u64ad\u653e"]],
+  ["Pause", ["\u6682\u505c", "\u66ab\u505c"]],
+  ["Light", ["\u6d45\u8272\u80cc\u666f", "\u6dfa\u8272\u80cc\u666f"]],
+  ["Selected frames", ["\u9009\u4e2d\u7684\u5e27", "\u9078\u53d6\u7684\u5e40"]],
+  ["Game frame \u00b7 #Source frame", ["\u6e38\u620f\u5e27 \u00b7 #\u539f\u89c6\u9891\u5e27", "\u904a\u6232\u5e40 \u00b7 #\u539f\u59cb\u5f71\u7247\u5e40"]],
+  ["Sprite sheet", ["\u7cbe\u7075\u56fe\u96c6", "\u7cbe\u9748\u5716\u96c6"]],
+  ["Equipment \u00b7 Offline preview", ["\u88c5\u5907 \u00b7 \u79bb\u7ebf\u9884\u89c8", "\u88dd\u5099 \u00b7 \u96e2\u7dda\u9810\u89bd"]],
+  ["Equipment", ["\u88c5\u5907", "\u88dd\u5099"]],
+  ["Idle", ["\u7ad9\u7acb", "\u7ad9\u7acb"]],
+  ["Walk", ["\u884c\u8d70", "\u884c\u8d70"]],
+  ["Use item", ["\u4f7f\u7528\u7269\u54c1", "\u4f7f\u7528\u7269\u54c1"]],
+  ["Jump", ["\u8df3\u8dc3", "\u8df3\u8e8d"]],
+  ["Wings", ["\u7fc5\u8180", "\u7fc5\u8180"]],
+  ["Unequipped", ["\u672a\u7a7f\u6234", "\u672a\u7a7f\u6234"]],
+  ["Right", ["\u671d\u53f3", "\u671d\u53f3"]],
+  ["Left", ["\u671d\u5de6", "\u671d\u5de6"]],
+  ["Frame", ["\u5e27", "\u5e40"]],
+  ["Head", ["\u5934\u90e8", "\u982d\u90e8"]],
+  ["Body", ["\u4e0a\u8eab", "\u4e0a\u8eab"]],
+  ["Legs", ["\u817f\u90e8", "\u817f\u90e8"]],
+  ["Back", ["\u80cc\u90e8", "\u80cc\u90e8"]],
+  ["Original PNG", ["\u539f\u59cb PNG", "\u539f\u59cb PNG"]],
   ["Item preview", ["\u7269\u54c1\u9884\u89c8", "\u7269\u54c1\u9810\u89bd"]],
   ["Offline simulation. Appearance in Terraria may differ.", ["\u79bb\u7ebf\u6a21\u62df\uff0c\u6e38\u620f\u5185\u7684\u663e\u793a\u6548\u679c\u53ef\u80fd\u4e0d\u540c\u3002", "\u96e2\u7dda\u6a21\u64ec\uff0c\u904a\u6232\u5167\u7684\u986f\u793a\u6548\u679c\u53ef\u80fd\u4e0d\u540c\u3002"]],
   ["Original", ["\u539f\u56fe", "\u539f\u5716"]],
@@ -109,6 +163,25 @@ function cardLabel(text, locale = language) {
   const t = key => translate(key, locale);
   const tw = locale === "zh-TW";
   const frame = t("frames");
+  const placed = /^Placed furniture \u00b7 (\d+ \u00d7 \d+) tiles$/.exec(text);
+  if (placed) return `${tw ? "\u5bb6\u5177\u64fa\u653e" : "\u5bb6\u5177\u6446\u653e"} \u00b7 ${placed[1]} \u683c`;
+  const state = /^State (\d+)$/.exec(text);
+  if (state) return (tw ? "\u72c0\u614b " : "\u72b6\u6001 ") + state[1];
+  const size = /^Character (\d+ \u00d7 \d+) px\s*\u00b7\s*Game frame (\d+ \u00d7 \d+) px$/.exec(text);
+  if (size) return `\u89d2\u8272 ${size[1]} px \u00b7 ${tw ? "\u904a\u6232\u5e40" : "\u6e38\u620f\u5e27"} ${size[2]} px`;
+  const blocks = /^Offline comparison \u00b7 (\d+ \u00d7 \d+) px blocks$/.exec(text);
+  if (blocks) return (tw ? "\u96e2\u7dda\u6bd4\u8f03 \u00b7 \u50cf\u7d20\u584a " : "\u79bb\u7ebf\u5bf9\u6bd4 \u00b7 \u50cf\u7d20\u5757 ") + blocks[1] + " px";
+  const key = /^Show background (#[\da-f]+)$/i.exec(text);
+  if (key) return (tw ? "\u986f\u793a\u80cc\u666f " : "\u663e\u793a\u80cc\u666f ") + key[1];
+  const count = /^(\d+) frames \u00b7 (\d+ \u00d7 \d+ px)$/.exec(text);
+  if (count) return `${count[1]} ${frame} \u00b7 ${count[2]}`;
+  const sheet = /^Sheet (\d+ \u00d7 \d+ px)$/.exec(text);
+  if (sheet) return (tw ? "\u5716\u96c6 " : "\u56fe\u96c6 ") + sheet[1];
+  const speed = /^([\d.]+) s \u00b7 ([\d.]+) FPS \u00b7 (\d+) ticks\/frame$/.exec(text);
+  if (speed) return `${speed[1]} \u79d2 \u00b7 \u6bcf\u79d2 ${speed[2]} ${frame} \u00b7 \u6bcf${frame} ${speed[3]} \u523b`;
+  const label = /^(Game PNG|Game size|Video first frame|Animation|Source video|Original PNG)( \u00b7 .+)$/.exec(text);
+  if (label) return t(label[1]) + label[2];
+  if (text.endsWith(" \u2193")) return t(text.slice(0, -2)) + " \u2193";
   const facts = /^(.+?) \u00b7 (\d+) frames \u00b7 (\d+ \u00d7 \d+) px \u00b7 (\d+) px gap after each frame \u00b7 (\d+) ticks per frame \u00b7 ([\d.]+) s per loop \u00b7 World drop: (animated|static image)$/.exec(text);
   if (facts) {
     const [, effect, count, size, gap, ticks, seconds, drop] = facts;
@@ -127,8 +200,11 @@ function cardLabel(text, locale = language) {
 
 function cardAlt(text) {
   if (language === "en-US") return text;
-  const suffix = /^(.*) (loop|frames)$/.exec(text);
-  if (suffix) return cardLabel(suffix[1]) + " \u00b7 " + translate(suffix[2]);
+  const suffix = /^(.*?)( native)? (loop|frames)$/.exec(text);
+  if (suffix) {
+    const size = suffix[2] ? " \u00b7 \u539f\u5c3a\u5bf8" : "";
+    return cardLabel(suffix[1]) + size + " \u00b7 " + translate(suffix[3]);
+  }
   const pair = /^(.*) \u00b7 (Original|Proposal|Finished)$/.exec(text);
   return pair ? cardLabel(pair[1]) + " \u00b7 " + translate(pair[2]) : cardLabel(text);
 }
