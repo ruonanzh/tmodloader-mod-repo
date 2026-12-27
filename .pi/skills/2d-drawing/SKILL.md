@@ -24,9 +24,6 @@ See [recoloring](../2d-static/SKILL.md#recolor-an-image).
 Continue with scripted drawing only when no suitable
 vanilla texture is available.
 
-The examples use Python with Pillow and NumPy from Pi Desktop.
-Run them from the workspace root. Adapt the paths and artwork to the project.
-
 ## Measure the reference
 
 Use the original-size PNG to measure the artwork.
@@ -48,18 +45,9 @@ Example: The vanilla Top Hat uses a 40 × 56 pixel frame.
 Its visible shape in the first frame measures 20 × 16 pixels,
 from x = 10 to 29 and y = 4 to 19.
 
-```python
-from PIL import Image
-
-sheet = Image.open("<top_hat_png>").convert("RGBA")
-frame = sheet.crop((0, 0, 40, 56))
-print(frame.getchannel("A").getbbox())  # (10, 4, 30, 20)
-```
-
-The box excludes the right and bottom coordinates.
-
 Use these measurements as a starting point for a similar hat.
 Adjust the shape and position to fit the player's design.
+
 
 Most Terraria sprites use 2 × 2 pixel blocks.
 Each block represents one logical pixel.
@@ -94,53 +82,83 @@ Keep the edges sharp.
 Use the canvas dimensions of the vanilla Diamond.
 Draw on a 9 × 9 grid and save an 18 × 18 PNG.
 
-```python
-from pathlib import Path
-from PIL import Image
+Run the script from the workspace root.
+Adapt the example to the player's design and project.
 
-out = Path("your_mods/crystal/.preview")
-out.mkdir(parents=True, exist_ok=True)
-rows = [
-    ".........",
-    "...OOO...",
-    "..OHHCO..",
-    ".OHCCCSO.",
-    ".OCCBBSO.",
-    ".OCBBSSO.",
-    "..OBSSO..",
-    "...OOO...",
-    ".........",
-]
-colors = dict(O="#18234a", S="#29489a", B="#347edb",
-              C="#55d1ef", H="#d6ffff")
-grid = Image.new("RGBA", (9, 9))
-for y, row in enumerate(rows):
-    for x, cell in enumerate(row):
-        if cell != ".":
-            grid.paste(colors[cell], (x, y, x + 1, y + 1))
-grid.resize((18, 18), Image.Resampling.NEAREST).save(out / "crystal_v1.png")
+```js
+import { mkdirSync, writeFileSync } from "node:fs";
+import { encodePng } from "./.pi/lib/art-png.ts";
+import { newImage, blitNearest } from "./.pi/lib/static-art.ts";
+
+const dir = "your_mods/crystal/.preview";
+mkdirSync(dir, { recursive: true });
+
+const rows = [
+  ".........",
+  "...OOO...",
+  "..OHHCO..",
+  ".OHCCCSO.",
+  ".OCCBBSO.",
+  ".OCBBSSO.",
+  "..OBSSO..",
+  "...OOO...",
+  ".........",
+];
+
+const colors = {
+  O: 0x18234aff,
+  S: 0x29489aff,
+  B: 0x347edbff,
+  C: 0x55d1efff,
+  H: 0xd6ffffff,
+};
+
+const grid = newImage(9, 9);
+
+for (const [y, row] of rows.entries()) {
+  for (const [x, cell] of [...row].entries()) {
+    if (cell !== ".") {
+      grid.rgba.writeUInt32BE(
+        colors[cell],
+        4 * (y * grid.width + x)
+      );
+    }
+  }
+}
+
+const png = newImage(18, 18);
+blitNearest(png, grid, 0, 0, 2);
+
+writeFileSync(
+  `${dir}/crystal_v1.png`,
+  encodePng(png)
+);
 ```
 
 ### Example: Draw a round gem
 
 You can calculate the shape directly on the logical grid.
 
-```python
-from pathlib import Path
-import numpy as np
-from PIL import Image
+```js
+const grid = newImage(12, 12);
 
-out = Path("your_mods/crystal/.preview")
-out.mkdir(parents=True, exist_ok=True)
-y, x = np.indices((12, 12))
-r = np.hypot(x - 5.5, y - 5.5)
-pixels = np.zeros((12, 12, 4), dtype=np.uint8)
-pixels[r <= 5.5] = (23, 55, 74, 255)
-pixels[r <= 4.5] = (57, 139, 153, 255)
-pixels[(r <= 4.5) & (x + y < 8)] = (163, 239, 221, 255)
-pixels[(r <= 4.5) & (x + y > 13)] = (37, 86, 116, 255)
-gem = Image.fromarray(pixels)
-gem.resize((24, 24), Image.Resampling.NEAREST).save(out / "gem_v1.png")
+for (let y = 0; y < 12; y++) {
+  for (let x = 0; x < 12; x++) {
+    const distance = Math.hypot(x - 5.5, y - 5.5);
+    if (distance > 5.5) continue;
+
+    let color = 0x398b99ff;
+
+    if (distance > 4.5) color = 0x17374aff;
+    else if (x + y < 8) color = 0xa3efddff;
+    else if (x + y > 13) color = 0x255674ff;
+
+    grid.rgba.writeUInt32BE(color, 4 * (y * 12 + x));
+  }
+}
+
+const png = newImage(24, 24);
+blitNearest(png, grid, 0, 0, 2);
 ```
 
 ## Draw outlines and shading
@@ -192,21 +210,32 @@ Keep the original version if it looks better.
 
 ## Edit part of an existing sprite
 
-Open the original PNG in RGBA mode.
+Read the original PNG with `decodePng`.
 Keep the original canvas and preserve pixels outside the edit.
 
 ### Example: Add a gold highlight
 
 Add one logical pixel to the crystal from the first example.
 
-```python
-from pathlib import Path
-from PIL import Image
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { decodePng, encodePng } from "./.pi/lib/art-png.ts";
+import { newImage, blitNearest } from "./.pi/lib/static-art.ts";
 
-out = Path("your_mods/crystal/.preview")
-image = Image.open(out / "crystal_v1.png").convert("RGBA")
-image.paste("#ffdc73", (8, 8, 10, 10))
-image.save(out / "crystal_gold_v1.png")
+const dir = "your_mods/crystal/.preview";
+const image = decodePng(
+  readFileSync(`${dir}/crystal_v1.png`)
+);
+
+const mark = newImage(1, 1);
+mark.rgba.writeUInt32BE(0xffdc73ff, 0);
+
+blitNearest(image, mark, 8, 8, 2);
+
+writeFileSync(
+  `${dir}/crystal_v2.png`,
+  encodePng(image)
+);
 ```
 
 For worn equipment, use the [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment)
