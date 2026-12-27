@@ -151,7 +151,6 @@ type FirstFrame = {
 };
 
 function firstFrameViews(
-  title: string,
   pose: FirstFrame,
   original: Buffer | undefined,
   game: Buffer,
@@ -159,12 +158,12 @@ function firstFrameViews(
   const { width, height } = readPngSize(game);
   const { width: w, height: h } = readPngSize(pose.character);
   const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(230 / w, 195 / h))));
-  const figure = (png: Buffer, label: string, scale = 1) => {
+  const figure = (png: Buffer, label: string) => {
     const size = readPngSize(png);
-    return `<figure>${img(png, size.width * scale, size.height * scale, label)}<figcaption>${label}</figcaption></figure>`;
+    return `<figure>${img(png, size.width, size.height, label)}<figcaption>${label}</figcaption></figure>`;
   };
-  const download = (png: Buffer, suffix: string, text: string) =>
-    `<a download="${escape(title)}${suffix}.png" href="data:image/png;base64,${png.toString("base64")}">${text} ↓</a>`;
+  const character = (scale: number, label: string) =>
+    `<figure><div class="character" role="img" aria-label="${label}" style="width:${w * scale}px;height:${h * scale}px"></div><figcaption>${label}</figcaption></figure>`;
   const { width: cw, height: ch } = readPngSize(pose.firstFrame);
   return `<style>
 .art-card{max-width:1080px;overflow-wrap:anywhere}
@@ -172,12 +171,13 @@ function firstFrameViews(
 .art-card h2{font-size:18px}
 .art-card section{border-radius:12px;overflow:auto}
 .poses{display:grid;gap:14px}
-.poses header,.poses nav,.pose-native,.pictures{display:flex;justify-content:safe center;align-items:center;gap:20px}
-.poses header,.poses nav{flex-wrap:wrap}
+.poses header,.pose-native,.pictures{display:flex;justify-content:safe center;align-items:center;gap:20px}
+.poses header{flex-wrap:wrap}
 .poses header{color:var(--accent);justify-content:space-between}
 .poses figure{margin:0;display:grid;justify-items:center;align-items:center;gap:10px}
 .poses figcaption,.poses small{color:#c2d1e5;font-size:14px}
 .pictures figure{flex:1;min-width:0;grid-template-rows:208px auto}
+.poses .character{background:var(--character) center/contain no-repeat;image-rendering:pixelated;max-width:100%;max-height:100%}
 .pictures img{max-width:100%;max-height:100%;object-fit:contain}
 .pictures figure:first-child img{image-rendering:auto;width:100%;height:100%}
 .pose-native{align-items:end;overflow:auto;padding:14px;background:#344b61;border-radius:8px;margin-bottom:6px}
@@ -186,19 +186,17 @@ function firstFrameViews(
 .poses .canvas{width:min(100%,${Math.min(460, (300 * cw) / ch)}px);margin:auto;background:repeating-conic-gradient(#2a3849 0 25%,#303f51 0 50%) 0 /24px 24px}
 .poses .canvas img{width:100%;height:auto;image-rendering:auto}
 .video:has(#key:checked) .canvas{background:${pose.key}}
-.poses a{color:var(--accent);text-decoration:none}
 @container(max-width:540px){.pictures{flex-direction:column}.pictures figure{width:100%}}
 </style>
-<div class="poses">
+<div class="poses" style="--character:url(data:image/png;base64,${pose.character.toString("base64")})">
 <header><strong>First Frame</strong><span>Character ${w} × ${h} px　·　Game frame ${width} × ${height} px</span></header>
-<section class="pictures">${figure(pose.raw, "Source")}${figure(pose.character, "Game PNG · " + zoom + "×", zoom)}</section>
+<section class="pictures">${figure(pose.raw, "Source")}${character(zoom, "Game PNG · " + zoom + "×")}</section>
 <section><h2>Game size · 1×</h2><div class="pose-native">
-${pose.player ? figure(pose.player, "Player") : ""}${figure(pose.character, "Character")}${original ? figure(original, "Reference") : ""}</div>
+${pose.player ? figure(pose.player, "Player") : ""}${character(1, "Character")}${original ? figure(original, "Reference") : ""}</div>
 <small>Offline comparison · ${pose.block} × ${pose.block} px blocks</small></section>
 <section class="video"><h2>Video first frame · ${cw} × ${ch} px</h2>
 <div class="canvas">${img(pose.transparent, cw, ch, "Video first frame")}</div>
 <label><input type="checkbox" id="key"> Show background ${pose.key}</label></section>
-<nav>${download(pose.raw, ".raw", "Raw PNG")}${download(game, "", "Game PNG")}${download(pose.firstFrame, ".first", "First Frame PNG")}</nav>
 </div>`;
 }
 
@@ -210,11 +208,10 @@ type Motion = {
   duration: number;
   indices: number[];
   player?: Buffer;
-  animation: Buffer;
   sourcePreview: Buffer;
 };
 
-function motionViews(title: string, m: Motion, sheet: Buffer) {
+function motionViews(m: Motion, sheet: Buffer) {
   const { width: w, height: h, duration, indices, ticksPerFrame: ticks } = m;
   const n = indices.length;
   const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(470 / w, 250 / h))));
@@ -236,15 +233,13 @@ function motionViews(title: string, m: Motion, sheet: Buffer) {
       ),
     )
     .join("");
-  const link = (text: string, href: string, download: string) =>
-    `<a download="${escape(download)}" href="${escape(href)}">${text} ↓</a>`;
   const data = "data:image/png;base64,";
   return `<style>
 .art-card:has(.motion){max-width:1130px;padding:20px;overflow-wrap:anywhere}
 .art-card:has(.motion) :is(h1,h2){font-family:inherit;margin:0 0 12px;line-height:1.2}
 .motion{--speed:${duration}s;--scene:#394d67;--strip:url("${data + sheet.toString("base64")}");display:grid;gap:14px}
 .motion h2{font-size:17px}.motion small,.motion .stats{color:#becde0}
-.motion .stats,.motion nav,.motion .controls,.motion .line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.motion .stats,.motion .controls,.motion .line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .motion .stats{font-size:14px}.motion .stats b{color:var(--text)}
 .motion section{border-radius:14px}.motion .pair{display:grid;gap:14px;grid-template-columns:2fr 3fr}
 .motion .screen{background:var(--scene);display:grid;place-items:center;min-height:270px;overflow:auto;border-radius:9px}
@@ -268,9 +263,8 @@ function motionViews(title: string, m: Motion, sheet: Buffer) {
 ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-sprite{animation:none;background-position:0 ${(100 * i) / Math.max(1, n - 1)}%}`).join("\n")}
 .motion .timeline{display:flex;overflow-x:auto;gap:8px;padding:4px 0 10px}
 .art-card .motion .timeline label{flex:1 0 92px;font:14px monospace;text-align:center;white-space:nowrap;padding:8px;color:#bed2ec}
-.motion .timeline b,.motion a{color:#8ce5cf;text-decoration:none}
+.motion .timeline b{color:#8ce5cf}
 .motion .thumb{display:block;width:min(100%,${Math.min(128, (84 * w) / h)}px);margin:0 auto 8px}
-.motion nav{justify-content:center;gap:24px}
 @container(max-width:780px){.motion .pair{grid-template-columns:1fr}.motion .screen,.motion video{min-height:190px;height:auto;max-height:270px}}
 </style>
 <div class="motion" data-preview-only>
@@ -281,7 +275,6 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 <div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${[0.5, 1, 2].map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div></section></div>
 <section><h2>Game size · 1×</h2><div class="native-view">${m.player ? img(m.player, readPngSize(m.player).width, readPngSize(m.player).height, "Player") : ""}${sprite(1)}</div></section>
 <section><div class="line"><h2>Selected frames</h2><small>Game frame · #Source frame</small></div><div class="timeline">${cells}</div></section>
-<nav><span class="file-only">${link("Source video", m.source, decodeURIComponent(m.source.split("/").at(-1)!))}</span>${link("Animation", data + m.animation.toString("base64"), title + ".apng")}${link("Sprite sheet", data + sheet.toString("base64"), title + ".png")}</nav>
 </div>`;
 }
 
@@ -368,12 +361,12 @@ ${worn.length > 1 ? worn.map(({ slot }, i) => `.wear:not(:has(input[name=part][v
 .wear .grid i{background-image:var(--sheet);box-shadow:inset 0 0 0 1px #18233455}
 .wear .grid em{position:absolute;top:0;left:0;box-shadow:inset 0 0 0 3px #ffce63;pointer-events:none}
 .wear .sheet{overflow:auto}
-.wear .sheet img{margin:8px auto;background:#a6bed2}
+.wear .original{margin:8px auto;background:#a6bed2 var(--sheet) no-repeat;image-rendering:pixelated}
 .wear summary{cursor:pointer;color:var(--accent)}
 ${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:checked){--z:${z}}`).join("")}
 
 .wear .part{padding:10px 0;border-bottom:1px solid var(--frame);overflow-wrap:anywhere}
-.wear .part small{color:#c4d5e9;margin-left:auto}.wear a{color:var(--accent);margin-left:12px}
+.wear .part small{color:#c4d5e9;margin-left:auto}
 .wear h2{font:600 18px system-ui;margin:22px 0 0}
 </style>
 <div class="wear" data-preview-only>
@@ -410,9 +403,9 @@ ${worn
     const markers = cells[0][slot]
       .map((_, i) => `<em style="${size};transform:var(--${slot}${i})"></em>`)
       .join("");
-    return `<div data-piece="${slot}"><div class="part"><b>${slot}</b><small>${w} × ${h}</small><a download="${escape(name)}" href="${url}">PNG ↓</a></div>
-<div class="sheet" data-slot="${slot}"><div class="grid" style="grid-template-columns:repeat(${cols},auto);--sheet:url(${url})">${gridCells}${markers}</div>
-<details><summary>Original PNG · ${escape(name)}</summary>${img(png, w, h, name)}</details></div></div>`;
+    return `<div data-piece="${slot}"><div class="part"><b>${slot}</b><small>${w} × ${h}</small></div>
+<div class="sheet" data-slot="${slot}" style="--sheet:url(${url})"><div class="grid" style="grid-template-columns:repeat(${cols},auto)">${gridCells}${markers}</div>
+<details><summary>Original PNG · ${escape(name)}</summary><div class="original" role="img" aria-label="${escape(name)}" style="width:${w}px;height:${h}px"></div></details></div></div>`;
   })
   .join("")}</div>`;
 }
@@ -443,9 +436,9 @@ export function renderArtCard(
     ("worn" in placed
       ? wearableViews(asset, placed)
       : "indices" in placed
-        ? motionViews(name, placed, asset)
+        ? motionViews(placed, asset)
         : "firstFrame" in placed
-          ? firstFrameViews(name, placed, original, asset)
+          ? firstFrameViews(placed, original, asset)
           : "surface" in placed
             ? terrainViews(placed, original, asset)
             : furnitureViews(placed, original, asset));

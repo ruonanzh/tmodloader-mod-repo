@@ -3,7 +3,6 @@ import { renderArtCard } from "../../tools/art-card/render.ts";
 import {
   MAX_IMAGE_PIXELS,
   checkDimensions,
-  encodeApng,
   encodePng,
   type PngImage,
 } from "./art-png.ts";
@@ -104,7 +103,6 @@ export async function processVideo(
   const duration = (ticksPerFrame * frames.length) / 60;
   const sheet = newImage(width, height * frames.length);
   const key = p.chromaKey ?? background(first);
-  const delay = [ticksPerFrame, 60] as const;
   const unique = [...new Set(frames)];
   const thumbSize = Math.min(
     144,
@@ -133,10 +131,9 @@ export async function processVideo(
     signal,
     getPalette(root, mod, p.palette) ?? CHARACTER_COLORS,
   );
-  const poses = frames.map((f, i) => {
+  frames.forEach((f, i) => {
     const image = scaled.get(f)!;
     blitNearest(sheet, image, 0, i * height, 1);
-    return { image, delay };
   });
   const png = encodePng(sheet);
   const preview = join(mod, ".preview");
@@ -160,7 +157,6 @@ export async function processVideo(
       ticksPerFrame,
       duration,
       player: await playerPreview(root, mod, signal),
-      animation: encodeApng(poses, true),
       sourcePreview: encodePng(sourcePreview),
     },
   );

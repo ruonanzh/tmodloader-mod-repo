@@ -1713,7 +1713,7 @@ test("first_frame: offline character sizing adds motion space and groups paths o
     const html = bytes(d.card).toString();
     assert.doesNotMatch(html, /name="framing"|type="radio"/);
     assert.match(html, /Show background/);
-    assert.equal(html.match(/download=/g).length, 3);
+    assert.doesNotMatch(html, /download=/);
     assert.match(reply.content[0].text, /Character size:/);
     assert.ok(!("framing" in d));
     const v = decodePng(bytes(d.firstFrame));
@@ -1950,7 +1950,7 @@ test("first_frame skill examples execute in sequence with a mock image provider"
     );
     assert.ok(!("framing" in params));
     assert.ok(
-      bytes(d.card).toString().includes(bytes(d.firstFrame).toString("base64")),
+      bytes(d.card).toString().includes(bytes(d.raw).toString("base64")),
     );
     if (params.action === "finish")
       assert.deepEqual(bytes(params.source), bytes(d.raw));
@@ -2206,7 +2206,7 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   const html = bytes(p.details.card).toString();
   assert.ok(html.includes("clip%20%231.mp4"));
   assert.ok(html.includes('name="feedback"'));
-  assert.doesNotMatch(html, /<script|data:video/);
+  assert.doesNotMatch(html, /<script|data:video|download=/);
   const a = decodePng(bytes(p.details.path));
   assert.deepEqual([a.width, a.height], [48, 128]);
   const stride = 48 * 32 * 4;
@@ -2262,8 +2262,8 @@ test("first_frame: the entire rectangular video canvas maps to the game PNG", as
   assert.ok(actual.every((v, i) => Math.abs(v - expected[i]) <= 2));
   const html = bytes(d.card).toString();
   assert.ok(html.includes("1120 × 880"));
-  assert.ok(html.includes('download="actor.first.png"'));
-  assert.ok(html.includes('download="actor.png"'));
+  assert.doesNotMatch(html, /download=/);
+  assert.match(html, /name="feedback"/);
   assert.deepEqual([d.characterWidth, d.characterHeight], actual.slice(2));
 });
 

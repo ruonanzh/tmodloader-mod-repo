@@ -227,7 +227,8 @@ test(
     assert.notEqual(all.details.card, first.details.card);
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
     const card = readFileSync(join(cwd, all.details.card), "utf8");
-    assert.equal((card.match(/download=/g) || []).length, 5);
+    assert.doesNotMatch(card, /download=/);
+    assert.equal((card.match(/<details>/g) || []).length, 5);
     assert.doesNotMatch(card, /<script/i);
     assert.match(card, /@keyframes wear-walk/);
     assert.match(card, /name="pose" value="19"/);

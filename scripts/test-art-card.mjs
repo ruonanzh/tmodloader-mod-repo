@@ -91,3 +91,61 @@ test("embedded item sheets scope CSS and place sprite heading after state views"
   assert.doesNotMatch(html, /:root\{|\}body\{|\}main\{/);
   assert.ok(html.indexOf("Sprite comparison") > html.indexOf("State previews"));
 });
+
+test("first frame embeds full resolution previews once without download payloads", () => {
+  const frame = (w, color) =>
+    encodePng({ width: w, height: w, rgba: Buffer.alloc(w * w * 4, color) });
+  const raw = frame(972, 19),
+    game = frame(108, 43),
+    firstFrame = frame(972, 75),
+    character = frame(48, 98);
+  const html = renderArtCard(
+    "raccoon",
+    undefined,
+    game,
+    1,
+    undefined,
+    undefined,
+    {
+      firstFrame,
+      character,
+      raw,
+      transparent: frame(972, 100),
+      key: "#ff00ff",
+      block: 2,
+    },
+  );
+  assert.doesNotMatch(html, /download=/);
+  for (const png of [raw, character])
+    assert.equal(html.split(png.toString("base64")).length - 1, 1);
+  for (const png of [game, firstFrame])
+    assert.ok(!html.includes(png.toString("base64")));
+  assert.match(html, /Game PNG · 4×/);
+  assert.match(html, /Game size · 1×/);
+  assert.doesNotMatch(html, /<script/i);
+});
+
+test("motion embeds the exact sheet once and keeps the standalone video", () => {
+  const html = renderArtCard(
+    "bat",
+    undefined,
+    slot.original,
+    1,
+    undefined,
+    undefined,
+    {
+      source: "bat.mp4",
+      width: 52,
+      height: 26,
+      indices: [0, 4],
+      duration: 0.2,
+      ticksPerFrame: 6,
+      sourcePreview: world.original,
+    },
+  );
+  assert.doesNotMatch(html, /download=/);
+  assert.match(html, /<video [^>]*src="bat.mp4"/);
+  for (const png of [slot.original, world.original])
+    assert.equal(html.split(png.toString("base64")).length - 1, 1);
+  assert.match(html, /name="feedback"/);
+});

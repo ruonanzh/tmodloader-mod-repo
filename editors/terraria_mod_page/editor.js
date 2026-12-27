@@ -112,7 +112,7 @@ function collectCardLabels() {
     const original = image.alt;
     cardLabels.push(() => { image.alt = cardAlt(original); });
   }
-  for (const input of card.querySelectorAll(".picker input[aria-label]")) {
+  for (const input of card.querySelectorAll(".picker input[aria-label], .poses [aria-label]")) {
     const original = input.getAttribute("aria-label");
     cardLabels.push(() => input.setAttribute("aria-label", cardLabel(original)));
   }
@@ -197,6 +197,10 @@ function renderPage(content) {
   const doc = new DOMParser().parseFromString(content, "text/html");
   doc.querySelector(`#${FEEDBACK_ID}`)?.remove();
   doc.querySelectorAll("script").forEach((element) => element.remove());
+  // Hidden media can still fetch metadata relative to the editor URL.
+  if (doc.body.classList.contains("art-document")) {
+    doc.querySelectorAll(".motion .file-only, a[download]").forEach(element => element.remove());
+  }
 
   page.replaceChildren();
   doc.head.querySelectorAll("style").forEach((element) => page.append(element.cloneNode(true)));

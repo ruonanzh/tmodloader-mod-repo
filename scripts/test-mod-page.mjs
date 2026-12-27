@@ -147,11 +147,12 @@ const examples = [
   placed(terrain), placed({ ...terrain, wall: true }),
   placed({ firstFrame: png, character: png, key: "#ff00ff", block: 2, raw: png, transparent: png, player: png }),
   placed({ source: "a%20b.mp4", width: 8, height: 12, duration: 0.4, ticksPerFrame: 6,
-    indices: [5, 7, 9, 11], player: png, animation: png, sourcePreview: png }),
+    indices: [5, 7, 9, 11], player: png, sourcePreview: png }),
   placed({ strip: png, worn: ["Head", "Body", "Legs", "Back", "Wings"].map(slot => ({ slot, name: "Walk.png", png })),
     cells: Array(24).fill({ Head:[0], Body:[0], Legs:[0], Back:[0], Wings:[0] }) }),
 ];
 for (const html of examples) {
+  assert.doesNotMatch(html, /<a\b[^>]*\bdownload\b/i);
   const body = html.split("<h1>Walk</h1>")[1].replace(/<style>[\s\S]*?<\/style>/g, "");
   for (const text of body.split(/<[^>]+>/).map(s => s.trim())) {
     if (!/[A-Za-z]/.test(text) || /^(PNG ↓|W\d+|Custom state)$/.test(text)) continue;
@@ -195,4 +196,24 @@ for (const lang of ["zh-CN", "zh-TW"]) {
   assert.notEqual(labels.cardLabel("State 2", lang), "State 2");
 }
 assert.equal(alt("en-US", "inventory native loop"), "inventory native loop");
+
+// The original video is only for the standalone HTML. A hidden video still loads metadata.
+const mount = runInNewContext(editor + "\n;renderPage", {
+  document: { getElementById: () => ({ addEventListener: noop, replaceChildren: noop,
+    append: node => assert.fail("Mounted " + node), querySelector: () => null }), addEventListener: noop },
+  window: { addEventListener: noop }, setTimeout,
+  DOMParser: class {
+    parseFromString() {
+      const node = label => ({ cloneNode: () => label, remove() {
+        body.childNodes = body.childNodes.filter(child => child !== this);
+      }});
+      const video = node("standalone video"), download = node("legacy download");
+      const body = { classList: { contains: name=>name==="art-document" }, childNodes:[video, download],
+        querySelector: () => null };
+      return { body, head:{querySelectorAll:()=>[]}, querySelector:()=>null,
+        querySelectorAll: selector => [selector.includes(".motion .file-only") && video, selector.includes("a[download]") && download].filter(Boolean) };
+    }
+  }
+});
+mount(examples.at(-2));
 console.log("PASS: mod-page feedback, controls and art card localization");
