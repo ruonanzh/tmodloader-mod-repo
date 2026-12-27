@@ -44,6 +44,7 @@ Use [static images](../2d-static/SKILL.md) to recolor, generate or check an indi
 
 Before you draw or modify pixels with a script,
 read [scripted drawing](../2d-drawing/SKILL.md).
+Pi Desktop includes Pillow and NumPy for local image work.
 
 Use [character animation](../2d-animation/SKILL.md)
 to create and approve a starting frame for an NPC,
