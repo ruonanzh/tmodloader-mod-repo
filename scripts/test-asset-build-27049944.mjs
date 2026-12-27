@@ -62,6 +62,17 @@ test(
     assert.equal(dimensions.size, 15145);
     const search = async (query) => (await call("search", { query })).items;
 
+    for (const [key, name] of [
+      ["Images/Item_113", "\u9b54\u6cd5\u5bfc\u5f39"],
+      ["Images/NPC_47", "\u8150\u5316\u5154"],
+      ["Images/Projectile_16", "\u9b54\u6cd5\u5bfc\u5f39"],
+      ["Images/Item_5456", "\u8611\u83c7\u6cd5\u6756"],
+    ]) {
+      const hit = (await search(name)).find(item => item.key === key);
+      assert.equal(hit?.score, 100, key);
+      assert.ok(hit.names.includes(name), key);
+    }
+
     const localized = aliases["Images/Item_2"].find((name) =>
       /\p{Script=Han}/u.test(name),
     );

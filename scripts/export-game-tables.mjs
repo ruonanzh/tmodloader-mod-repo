@@ -59,8 +59,20 @@ export function renderTables(data) {
       return { id, key, en: name("en"), zh: name("zh"), ...stats };
     });
   }
-  const items = localized("items"),
-    npcs = localized("npcs");
+  const equipment = [];
+  const items = localized("items").map(({ accessorySlots, ...item }) => {
+    if (
+      item.accessory ||
+      item.headSlot >= 0 ||
+      item.bodySlot >= 0 ||
+      item.legSlot >= 0 ||
+      item.wingSlot >= 0 ||
+      item.mountType >= 0 ||
+      Object.values(accessorySlots).some(slot => slot >= 0)
+    ) equipment.push({ ...item, ...accessorySlots });
+    return item;
+  });
+  const npcs = localized("npcs");
   const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
   const itemById = byId(items),
     tileById = byId(tiles),
@@ -72,14 +84,7 @@ export function renderTables(data) {
   const itemKey = (id) => lookup(itemById, id);
   const tables = {
     items,
-    equipment: items.filter(
-      (i) =>
-        i.accessory ||
-        i.headSlot >= 0 ||
-        i.bodySlot >= 0 ||
-        i.legSlot >= 0 ||
-        i.mountType >= 0,
-    ),
+    equipment,
     foods: items.filter((i) => i.food),
     npcs,
     enemies: npcs.filter((n) => !n.friendly && !n.critter),

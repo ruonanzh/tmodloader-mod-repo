@@ -264,6 +264,13 @@ test(
     assert.equal((await extract("1")).path, file);
     unlinkSync(replacement);
     assert.equal((await extract("vanilla")).png, vanilla.png);
+    // A missing translation falls back independently of the other language.
+    const tables = join(cwd, "docs", "game-data");
+    mkdirSync(tables, { recursive: true });
+    writeFileSync(join(tables, "items.tsv"), "id\tkey\ten\tzh\r\n264\tGoldCrown\tTest Crown\t\r\n");
+    writeFileSync(join(gameDir, images, "Item_264.xnb"), data);
+    const crown = await call({ action: "search", query: "Test Crown" });
+    assert.deepEqual(crown.items[0].names, ["GoldCrown", "Test Crown", "\u91d1\u51a0"]);
     console.log({ initial, updated, cwd });
   },
 );

@@ -62,7 +62,11 @@ public sealed class Export : ModSystem
                     i.damage, damageClass = i.DamageType.Name, i.defense, i.useStyle, i.useTime,
                     i.useAnimation, i.mana, i.shoot, i.ammo, i.useAmmo, i.pick, i.axe, i.hammer,
                     i.createTile, i.createWall, i.accessory, i.vanity, i.headSlot, i.bodySlot,
-                    i.legSlot, i.wingSlot, i.mountType, i.dye, i.hairDye, i.placeStyle, deprecated = ItemID.Sets.Deprecated[id]
+                    i.legSlot, i.wingSlot, i.mountType, i.dye, i.hairDye, i.placeStyle, deprecated = ItemID.Sets.Deprecated[id],
+                    accessorySlots = new {
+                        i.handOnSlot, i.handOffSlot, i.backSlot, i.frontSlot, i.shoeSlot, i.waistSlot,
+                        i.shieldSlot, i.neckSlot, i.faceSlot, i.balloonSlot, i.beardSlot
+                    }
                 };
             }).ToArray();
             var npcs = NpcIds().Select(id => {

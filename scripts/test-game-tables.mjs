@@ -66,6 +66,23 @@ test("item and NPC subsets retain base game identities", () => {
   assert.ok(!rows("enemies").some((x) => x.key === "Guide"));
 });
 
+test("equipment includes the worn accessory slots without expanding unrelated tables", () => {
+  const equipment = new Map(rows("equipment").map(item => [item.key, item]));
+  const slots = [
+    "handOnSlot", "handOffSlot", "backSlot", "frontSlot", "shoeSlot", "waistSlot",
+    "shieldSlot", "neckSlot", "faceSlot", "balloonSlot", "beardSlot",
+  ];
+  for (const slot of slots) {
+    assert.ok([...equipment.values()].some(item => Number(item[slot]) > 0), slot);
+    assert.equal(equipment.get("GoldCrown")[slot], "-1", slot);
+  }
+  assert.equal(equipment.get("HiveBackpack").backSlot, "9");
+  assert.equal(equipment.get("FinWings").wingSlot, "25");
+  assert.equal(equipment.get("PowerGlove").handOnSlot, "10");
+  assert.equal(equipment.get("PowerGlove").handOffSlot, "5");
+  for (const table of ["items", "foods"]) assert.ok(!("backSlot" in rows(table)[0]));
+});
+
 test("recipes include groups, stations, conditions and loop registrations", () => {
   const all = rows("recipes");
   const torch = all.find((x) => x.key === "Torch" && x.quantity === "3");

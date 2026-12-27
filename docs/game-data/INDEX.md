@@ -30,6 +30,9 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Walls](walls.tsv) | WallID and housing flag |
 
 Equipment, foods, enemies and bosses are filtered views. They share IDs with their parent tables.
+The equipment table also lists accessory texture slots. A value of `-1` means the item does not use that slot.
+For example, Hive Pack uses `Images/Item_3333` for the icon and `Images/Acc_Back_9` for the worn texture (`backSlot = 9`).
+Power Glove uses both `handOnSlot` and `handOffSlot`.
 Item width and height are gameplay dimensions. They can differ from PNG dimensions.
 Values are raw runtime fields. Durations such as buffTime use ticks, with 60 ticks per second.
 The pickup flag is ItemID.Sets.IsAPickup. For example, Heart (58) heals on pickup and does not enter the inventory.
