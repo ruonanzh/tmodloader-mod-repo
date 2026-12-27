@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodePng, decodePng } from "../.pi/lib/art-png.ts";
 import { newImage } from "../.pi/lib/static-art.ts";
-import register from "../.pi/extensions/process-2d-asset.ts";
+import register from "../.pi/extensions/preview-2d-asset.ts";
 
 let tool;
 register({
@@ -22,10 +22,10 @@ register({
     tool = t;
   },
 });
-const render = (cwd, source, action = "preview", out) =>
+const render = (cwd, source) =>
   tool.execute(
     "wear",
-    { type: "wearable", action, source, out },
+    { type: "wearable", source },
     undefined,
     undefined,
     {
@@ -129,13 +129,13 @@ test(
     mkdirSync(join(cwd, cache), { recursive: true });
     const back = cache + "/Acc_Back_9_HivePack_0d67e42f.png";
     copyFileSync(join(cwd, source.back), join(cwd, back));
-    const original = await render(cwd, { back }, "preview", dir + "/try.png");
+    const original = await render(cwd, { back });
     assert.equal(original.details.path, back);
     assert.ok(original.details.card.startsWith(dir + "/"));
     assert.doesNotMatch(original.content[0].text, /OUTPUT_CONFLICT/);
     await assert.rejects(render(cwd, { back: cache + "/arbitrary.png" }));
     await assert.rejects(render(cwd, { head: "your_mods/Other/hat.png" }));
     await assert.rejects(render(cwd, {}));
-    await assert.rejects(render(cwd, source, "recolor"));
+    await assert.rejects(render(cwd, source.head));
   },
 );

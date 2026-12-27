@@ -30,6 +30,7 @@ test('Versioned item recolors use a common source and different destinations', (
 import register from '../.pi/extensions/generate-2d-asset.ts'
 import findAsset from '../.pi/extensions/find-game-asset.ts'
 import processArt from '../.pi/extensions/process-2d-asset.ts'
+import previewArt from '../.pi/extensions/preview-2d-asset.ts'
 import { layout } from '../.pi/lib/art-layout.ts'
 const routes = {
   npc: ['npc', 'slime', 32, 52],
@@ -175,23 +176,24 @@ for(const [name,[type,template,width,height]] of Object.entries(routes)){
 }
 test('All examples use public tool parameters',()=>{
  const tools={}
- for(const load of [register,processArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
+ for(const load of [register,processArt,previewArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
  for(const call of ['art', ...pages].flatMap(name=>examples(read('2d-'+name)))){
-  const fields=tools[['search','extract','batch'].includes(call.action)||call.keys?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
+  const fields=tools[!call.action?'preview_2d_asset':['search','extract','batch'].includes(call.action)||call.keys?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)
     if(call.type==='food')assert.ok(!call.reference)
     if(call.type==='video')assert.ok(call.firstFrame)
   }
-  if (call.action === 'preview') assert.ok(call.keys?.length || call.source)
+  if (call.action === 'preview') assert.ok(call.keys?.length)
+  if (!call.action) assert.ok(call.type && call.source && !call.out)
   if (['recolor', 'pixelate', 'outline', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
  }
 })
 
 test('Existing item icons have a card-only example',()=>{
-  const calls=examples(read('2d-item')).filter(p=>p.action==='preview' && !p.keys)
+  const calls=examples(read('2d-item')).filter(p=>!p.action)
   assert.deepEqual(calls.map(p=>p.type).sort(),['animated_item','food','item'])
 })
 
@@ -227,6 +229,6 @@ test('Character animation covers starting frames, optional endings and task reco
 test('equipment examples use the wearable preview slots and include a combined outfit', () => {
   const calls = examples(read('2d-equipment')).filter(p => p.type === 'wearable')
   assert.ok(calls.some(p => p.source.head && p.source.body && p.source.legs))
-  assert.ok(calls.every(p => p.action === 'preview' && Object.values(p.source).every(path => path.endsWith('.png'))))
+  assert.ok(calls.every(p => !p.action && Object.values(p.source).every(path => path.endsWith('.png'))))
   assert.deepEqual(new Set(calls.flatMap(p => Object.keys(p.source))), new Set(['head','body','legs','back','wings']))
 })

@@ -239,7 +239,7 @@ If the preview reports a grid warning and the reference uses
 It keeps the canvas size and position. It does not add an outline
 or limit the palette.
 
-Example: repair a shield and preview the new version.
+Example: repair a shield with `process_2d_asset`.
 
 ```json
 {
@@ -249,9 +249,10 @@ Example: repair a shield and preview the new version.
 }
 ```
 
+Check the result with `preview_2d_asset`.
+
 ```json
 {
-  "action": "preview",
   "type": "item",
   "source": "your_mods/shield/.preview/shield_v2.png"
 }

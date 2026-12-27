@@ -158,7 +158,7 @@ test("grass generates with a built-in strip, finishes saved jobs offline and pre
       registered.execute("test", params, undefined, undefined, ctx);
   }
   const gen = await tool("generate"),
-    processArt = await tool("process");
+    previewArt = await tool("preview");
   const raw = newImage(96, 48);
   raw.rgba.fill(Buffer.from([15, 30, 50, 255]));
   const playerRef = dir + "player.png";
@@ -195,8 +195,7 @@ test("grass generates with a built-in strip, finishes saved jobs offline and pre
     source: first.details.raw,
     out,
   });
-  const preview = await processArt({
-    action: "preview",
+  const preview = await previewArt({
     type,
     source: first.details.path,
   });

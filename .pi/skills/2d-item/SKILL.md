@@ -301,19 +301,18 @@ The art tools return an Art Card and a finished PNG for `item`, `animated_item` 
 
 For animated items, check playback and the loop transition.
 
-For existing artwork without a card, use `process_2d_asset`.
+For existing artwork without a card, use `preview_2d_asset`.
 
 Example: an existing item icon.
 
 ```json
-{"action":"preview","type":"item","source":"your_mods/star/.preview/star_v1.png"}
+{"type":"item","source":"your_mods/star/.preview/star_v1.png"}
 ```
 
 Example: an existing animated item.
 
 ```json
 {
-  "action": "preview",
   "type": "animated_item",
   "source": "your_mods/book/.preview/book_v1.png",
   "frames": 4,
@@ -324,7 +323,7 @@ Example: an existing animated item.
 Example: an existing food sheet.
 
 ```json
-{"action":"preview","type":"food","source":"your_mods/burger/.preview/burger_v1.png"}
+{"type":"food","source":"your_mods/burger/.preview/burger_v1.png"}
 ```
 
 Check the finished icon and Art Card against the player's requested design.

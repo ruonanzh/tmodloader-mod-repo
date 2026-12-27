@@ -65,16 +65,22 @@ test("the trusted workspace exposes direct art tools without loading project art
     ).parameters;
     assert.deepEqual(
       local.properties.action.anyOf.map((v) => v.const),
-      ["recolor", "pixelate", "outline", "animate", "preview"],
+      ["recolor", "pixelate", "outline", "animate"],
     );
     assert.deepEqual(local.properties.outline.anyOf.map(v => v.const), ["adaptive", "uniform"]);
-    assert.deepEqual(local.required, ["action", "source"]);
-    for (const props of [referenceParams,local.properties]) {
+    assert.deepEqual(local.required, ["action", "source", "out"]);
+    assert.equal(local.properties.source.type, "string");
+    assert.ok(!local.properties.tileSize && !local.properties.states);
+    const preview = definitions.find(t => t.name === "preview_2d_asset").parameters;
+    assert.deepEqual(preview.required, ["type", "source"]);
+    assert.deepEqual(Object.keys(preview.properties).sort(), ["duration", "frames", "source", "states", "tileSize", "type"]);
+    assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["item","animated_item","food","furniture","block","grass","wall","wearable"]);
+    for (const props of [referenceParams,preview.properties]) {
       assert.ok(props.tileSize && props.states);
     }
     assert.ok(!Object.hasOwn(local.properties, "preview"));
-    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "wearable", "video"]);
-    const [file, outfit] = local.properties.source.anyOf;
+    assert.deepEqual(local.properties.type.anyOf.map(v => v.const), ["image", "item", "animated_item", "food", "furniture", "block", "grass", "wall", "video"]);
+    const [file, outfit] = preview.properties.source.anyOf;
     assert.equal(file.type, "string");
     assert.deepEqual(Object.keys(outfit.properties).sort(), ["back", "body", "head", "legs", "wings"]);
     assert.ok(Object.values(outfit.properties).every(slot => slot.type === "string"));

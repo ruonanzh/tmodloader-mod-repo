@@ -239,10 +239,10 @@ Example: recolor a [Gray Brick Wall](../../../docs/game-data/walls.tsv) offline.
 {"action":"recolor","type":"wall","source":"<Wall_5_png>","mode":"gradient","gradient":["#10091C","#8855CC","#F1DCFF"],"out":"your_mods/crystal/.preview/brick_v1.png"}
 ```
 
-Example: preview an edited generated wall sheet.
+Example: preview an edited wall sheet with `preview_2d_asset`.
 
 ```json
-{"action":"preview","type":"wall","source":"your_mods/crystal/.preview/wall_v1.png"}
+{"type":"wall","source":"your_mods/crystal/.preview/wall_v1.png"}
 ```
 
 ## Furniture art generation
@@ -400,11 +400,10 @@ paste(result, screen, cut(on, screen));
 
 See [sprite sheets](../2d-sheet/SKILL.md) for PNG helpers and assembly.
 
-Example: create a new card after editing the tile sheet.
+Example: use `preview_2d_asset` after editing the tile sheet.
 
 ```json
 {
-  "action": "preview",
   "type": "furniture",
   "source": "your_mods/home/.preview/tv_v2.png",
   "tileSize": [5, 4],

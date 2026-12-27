@@ -42,12 +42,100 @@ function binding(ctx: ArtToolContext) {
   return { root, mod, modDir: portablePath(root, mod) };
 }
 
+export async function previewArtwork(
+  input: {
+    type:
+      | "item"
+      | "animated_item"
+      | "food"
+      | "furniture"
+      | "block"
+      | "grass"
+      | "wall"
+      | "wearable";
+    source: string | WornTextures;
+    tileSize?: number[];
+    states?: string[];
+    frames?: number;
+    duration?: number;
+  },
+  ctx: ArtToolContext,
+  signal?: AbortSignal,
+): Promise<Result> {
+  const { root, mod, modDir } = binding(ctx);
+  const { source, type } = input;
+  const action = "preview";
+  if (type === "wearable") {
+    if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
+    return previewWearable(root, mod, source, signal);
+  }
+  if (!source || typeof source !== "string") throw Error("INVALID_PATH");
+  if (type === "animated_item") {
+    return processAnimatedItem(
+      root,
+      mod,
+      {
+        ...input,
+        action,
+        source,
+        modDir,
+        type: "item_sheet",
+        reference: source,
+      },
+      signal,
+    );
+  }
+  if (type === "block" || type === "grass" || type === "wall")
+    return previewBlock(root, mod, source, type === "wall");
+  if (type === "furniture")
+    return previewFurniture(root, mod, { ...input, source });
+  if (type !== "item" && type !== "food") throw Error("INVALID_PREVIEW");
+  if (
+    Object.entries(input).some(
+      ([key, value]) =>
+        value !== undefined && !["source", "type"].includes(key),
+    )
+  )
+    throw Error("INVALID_ACTION");
+  signal?.throwIfAborted();
+  const path = modFile(root, mod, source, ".png");
+  const bytes = readRequired(root, path);
+  const name = basename(path, extname(path));
+  let html: string;
+  if (type === "food") {
+    html = await foodCard(root, mod, path, bytes, signal);
+  } else {
+    const image = decodePng(bytes);
+    const scenes = await itemCardScenes(
+      root,
+      mod,
+      { action, modDir, reference: source, type: "static", itemPreview: {} },
+      image,
+      image,
+      signal,
+    );
+    html = renderArtCard(name, undefined, bytes, 4, undefined, scenes);
+  }
+  signal?.throwIfAborted();
+  const card = publishArtOutput(
+    root,
+    join(mod, ".preview", name + ".modpage.html"),
+    Buffer.from(html),
+  );
+  return {
+    ok: true,
+    path: portablePath(root, path),
+    card,
+    notes: gridNotes(source, bytes),
+  };
+}
+
 export async function processArtwork(
   input: {
     action: string;
-    source: string | WornTextures;
+    source: string;
     outline?: "adaptive" | "uniform";
-    out?: string;
+    out: string;
     type?:
       | "image"
       | "item"
@@ -57,10 +145,7 @@ export async function processArtwork(
       | "block"
       | "grass"
       | "wall"
-      | "wearable"
       | "video";
-    tileSize?: number[];
-    states?: string[];
     crop?: number[];
     mode?: ArtParams["mode"];
     map?: object;
@@ -108,11 +193,6 @@ export async function processArtwork(
         : outlinePng(bytes, input.outline);
     return { ok: true, path: publishArtOutput(root, target, png) };
   }
-  if (type === "wearable") {
-    if (action !== "preview") throw Error("INVALID_ACTION");
-    if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
-    return previewWearable(root, mod, source, signal);
-  }
   if (typeof source !== "string") throw Error("INVALID_PATH");
   if (type === "video") {
     if (action !== "animate") throw Error("INVALID_ACTION");
@@ -121,7 +201,7 @@ export async function processArtwork(
   }
   if (Array.isArray(frames)) throw Error("INVALID_ITEM_ANIMATION");
   if (type === "animated_item") {
-    if (action === "animate" || crop || animation || strength !== undefined)
+    if (action !== "recolor" || crop || animation || strength !== undefined)
       throw Error("INVALID_ACTION");
     return processAnimatedItem(
       root,
@@ -137,51 +217,6 @@ export async function processArtwork(
       },
       signal,
     );
-  }
-  if (action === "preview") {
-    if (type === "block" || type === "grass" || type === "wall")
-      return previewBlock(root, mod, source, type === "wall");
-    if (type === "furniture")
-      return previewFurniture(root, mod, { ...input, source });
-    if (type === "image") throw Error("INVALID_PREVIEW");
-    if (
-      Object.entries(input).some(
-        ([key, value]) =>
-          value !== undefined && !["action", "source", "type"].includes(key),
-      )
-    )
-      throw Error("INVALID_ACTION");
-    signal?.throwIfAborted();
-    const path = modFile(root, mod, source, ".png");
-    const bytes = readRequired(root, path);
-    const name = basename(path, extname(path));
-    let html: string;
-    if (type === "food") {
-      html = await foodCard(root, mod, path, bytes, signal);
-    } else {
-      const image = decodePng(bytes);
-      const scenes = await itemCardScenes(
-        root,
-        mod,
-        { action, modDir, reference: source, type: "static", itemPreview: {} },
-        image,
-        image,
-        signal,
-      );
-      html = renderArtCard(name, undefined, bytes, 4, undefined, scenes);
-    }
-    signal?.throwIfAborted();
-    const card = publishArtOutput(
-      root,
-      join(mod, ".preview", name + ".modpage.html"),
-      Buffer.from(html),
-    );
-    return {
-      ok: true,
-      path: portablePath(root, path),
-      card,
-      notes: gridNotes(source, bytes),
-    };
   }
   if (!source || !out) throw Error("INVALID_PATH");
   if (crop && crop.length !== 4) throw Error("INVALID_CROP");

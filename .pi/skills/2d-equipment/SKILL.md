@@ -25,7 +25,8 @@ when they affect the requested design.
 
 ## Try on the equipment
 
-Use `process_2d_asset` to preview new or modified worn textures.
+Use `preview_2d_asset` to preview vanilla references
+and new or modified worn textures.
 
 Use the worn sprite sheet for each equipment slot.
 See [item artwork](../2d-item/SKILL.md) for inventory icons.
@@ -34,7 +35,6 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
 ```json
 {
-  "action": "preview",
   "type": "wearable",
   "source": {
     "head": "your_mods/knight/.preview/helmet_v1.png"
@@ -46,7 +46,6 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
 ```json
 {
-  "action": "preview",
   "type": "wearable",
   "source": {
     "head": "your_mods/knight/.preview/helmet_v1.png",
@@ -60,7 +59,6 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
 ```json
 {
-  "action": "preview",
   "type": "wearable",
   "source": {
     "back": "your_mods/traveler/.preview/backpack_v1.png"
@@ -72,7 +70,6 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
 ```json
 {
-  "action": "preview",
   "type": "wearable",
   "source": {
     "wings": "your_mods/phoenix/.preview/wings_v1.png"
@@ -89,7 +86,6 @@ If you change the artwork, preview the revised PNG.
 
 ```json
 {
-  "action": "preview",
   "type": "wearable",
   "source": {
     "head": "your_mods/knight/.preview/helmet_v2.png",

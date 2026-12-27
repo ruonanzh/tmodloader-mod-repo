@@ -10,33 +10,18 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Recolor PNGs and sprite sheets offline. Use pixelate to restore a consistent 2 × 2 pixel grid without changing the PNG dimensions. Add a colored inner outline to a PNG when needed. Animate static item icons or turn an MP4 into a vertical sprite sheet and an Animation Art Card. Create Art Cards from existing artwork. Block, grass, walls and furniture recoloring preserves the original sheet layout and returns a PNG. Use preview to create an Art Card for compatible artwork. Wearable previews show equipment on a character and return a try-on image.",
+      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet.\n\nPixelate and outline keep the original canvas dimensions. Recolor preserves the original sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
     promptSnippet:
-      "Recolor, pixelate or outline PNGs, animate item icons, convert videos to sprite sheets, preview equipment or create Art Cards offline.",
+      "Recolor, pixelate or outline PNGs, animate item icons and convert videos to sprite sheets offline.",
     promptGuidelines: [
-      "Use process_2d_asset for offline recoloring, pixel grid repair (action=pixelate), optional outlines, item animation, video frame selection, equipment previews and Art Cards. Use the selected PNG for packaging.",
+      "Use process_2d_asset for offline recoloring, pixel grid repair, optional outlines, item animation and video frame selection. Use the selected PNG for packaging.",
     ],
     parameters: Type.Object({
-      tileSize: Type.Optional(
-        Type.Array(Type.Integer({ minimum: 1 }), {
-          minItems: 2,
-          maxItems: 2,
-          description:
-            "Required for furniture preview. Supply the width and height in world tiles. Recolor does not require tileSize.",
-        }),
-      ),
-      states: Type.Optional(
-        Type.Array(Type.String(), {
-          description:
-            "Optional. Furniture state descriptions in display order for preview.",
-        }),
-      ),
       action: Type.Union([
         Type.Literal("recolor"),
         Type.Literal("pixelate"),
         Type.Literal("outline"),
         Type.Literal("animate"),
-        Type.Literal("preview"),
       ]),
       outline: Type.Optional(
         Type.Union([Type.Literal("adaptive"), Type.Literal("uniform")], {
@@ -55,37 +40,22 @@ export default function register(pi: ExtensionAPI) {
             Type.Literal("block"),
             Type.Literal("grass"),
             Type.Literal("wall"),
-            Type.Literal("wearable"),
             Type.Literal("video"),
           ],
           {
             description:
-              "Optional. Defaults to image. Use video with animate to convert an MP4 to a sprite sheet. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets. Use wearable with preview to try on one or more equipment textures.",
+              "Optional. Defaults to image. Use item for static item icons, animated_item for animated item sheets, food for food sheets, furniture for furniture sheets, block for terrain tile sheets, grass for grass sheets and wall for background wall sheets. Use video with animate to convert an MP4 to a sprite sheet.",
           },
         ),
       ),
-      source: Type.Union(
-        [
-          Type.String(),
-          Type.Object({
-            head: Type.Optional(Type.String()),
-            body: Type.Optional(Type.String()),
-            legs: Type.Optional(Type.String()),
-            back: Type.Optional(Type.String()),
-            wings: Type.Optional(Type.String()),
-          }),
-        ],
-        {
-          description:
-            "For wearable previews, supply worn PNG paths by equipment slot. For video animation, use a project MP4. For other actions, use a project PNG or an extracted game PNG. Recolor accepts sprite sheets of any size.",
-        },
-      ),
-      out: Type.Optional(
-        Type.String({
-          description:
-            "Workspace-relative PNG in the bound project. If the file exists, the tool appends a UUID. Use the returned path.",
-        }),
-      ),
+      source: Type.String({
+        description:
+          "A project PNG or an extracted game PNG. For video animation, use a project MP4.",
+      }),
+      out: Type.String({
+        description:
+          "Workspace-relative PNG in the bound project. If the file exists, the tool appends a UUID. Use the returned path.",
+      }),
       size: Type.Optional(
         Type.Array(Type.Integer({ minimum: 1 }), {
           minItems: 2,

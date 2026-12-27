@@ -57,17 +57,22 @@ async function fixture(t, toolName) {
   const run = (params) =>
     tool.execute("split", params, undefined, undefined, ctx);
   const call = async (params) => (await run(params)).details;
+  let preview;
+  (await import("../.pi/extensions/preview-2d-asset.ts")).default({
+    registerTool(value) { preview = value; },
+  });
+  const inspect = (params) => preview.execute("preview", params, undefined, undefined, ctx);
   const bytes = (path) => readFileSync(join(cwd, path));
-  return { cwd, ctx, file, reference, call, run, png, bytes };
+  return { cwd, ctx, file, reference, call, run, inspect, png, bytes };
 }
 
 test("mixed grid preview keeps the card and names the source for optional repair", async (t) => {
-  const { cwd, reference, file, run, bytes } = await fixture(t, "process");
+  const { cwd, reference, file, run, inspect, bytes } = await fixture(t, "process");
   const image = decodePng(bytes(reference));
   image.rgba[0] = 235;
   const mixed = encodePng(image);
   writeFileSync(join(cwd, reference), mixed);
-  const preview = await run({ action: "preview", type: "item", source: reference });
+  const preview = await inspect({ type: "item", source: reference });
   assert.match(preview.content[0].text, /^PASS\n/);
   assert.match(preview.content[0].text, /WARN: .*ref\.png.*2 × 2.*action=pixelate/s);
   assert.ok(bytes(preview.details.card).toString().includes(mixed.toString("base64")));
@@ -77,7 +82,7 @@ test("mixed grid preview keeps the card and names the source for optional repair
   const clean = file("clean.png");
   image.rgba[0] = 32;
   writeFileSync(join(cwd, clean), encodePng(image));
-  const again = await run({ action: "preview", type: "item", source: clean });
+  const again = await inspect({ type: "item", source: clean });
   assert.doesNotMatch(again.content[0].text, /pixelate|WARN/);
 });
 
@@ -85,7 +90,7 @@ test("pixelate uses the dominant color offline and preserves canvas, placement a
   skip: !process.env.UNFAKE_BIN && !(process.platform === "darwin" && process.arch === "arm64") &&
     !(process.platform === "win32" && process.arch === "x64"),
 }, async t => {
-  const { cwd, reference, file, run, bytes, ctx } = await fixture(t, "process");
+  const { cwd, reference, file, run, inspect, bytes, ctx } = await fixture(t, "process");
   t.mock.method(globalThis, "fetch", () => assert.fail("network"));
   for (const [width, height] of [[20, 18], [21, 19]]) {
     const rgba = Buffer.alloc(width * height * 4);
@@ -113,7 +118,7 @@ test("pixelate uses the dominant color offline and preserves canvas, placement a
     const copy = await run({ ...request, source: request.out });
     assert.match(copy.content[0].text, /OUTPUT_CONFLICT/);
     assert.deepEqual(bytes(copy.details.path), bytes(request.out));
-    const checked = await run({action:"preview",type:"item",source:request.out});
+    const checked = await inspect({type:"item",source:request.out});
     assert.doesNotMatch(checked.content[0].text, /pixelate|WARN/);
   }
   assert.equal(ctx.ui.confirm.mock.callCount(), 0);
@@ -287,13 +292,14 @@ test("an existing card stays intact and a packaged PNG keeps its card outside th
 });
 
 test("preview publishes only the card and links the existing PNG", async (t) => {
-  const { cwd, ctx, file, run, bytes, png } = await fixture(t, "process");
+  const { cwd, ctx, file, inspect: run, run: processImage, bytes, png } = await fixture(t, "process");
   t.mock.method(globalThis, "fetch", () => assert.fail("network"));
   const source = "your_mods/Star/src/Star/Red (A)#1.png";
   const original = png(22, 30);
   mkdirSync(join(cwd, "your_mods/Star/src/Star"), { recursive: true });
   writeFileSync(join(cwd, source), original);
-  const input = { action: "preview", source, type: "item" };
+  const input = { source, type: "item" };
+  await assert.rejects(processImage({ ...input, action: "preview" }));
   const { details, content } = await run(input);
   assert.equal(details.path, source);
   assert.equal(details.card, file("Red (A)#1.modpage.html"));
@@ -331,7 +337,7 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
   );
   await assert.rejects(run({ ...input, type: undefined }), /INVALID_PREVIEW/);
   for (const action of ["recolor", "outline", "animate"])
-    await assert.rejects(run({ action, source }), /INVALID_PATH/);
+    await assert.rejects(processImage({ action, source }), /INVALID_PATH/);
 });
 
 test("offline edits chain by output path in the bound project", async (t) => {
@@ -673,7 +679,7 @@ test("food uses one local reference, fits three rows and finishes offline", asyn
 });
 
 test("existing food keeps its layout and supports card-only delivery", async (t) => {
-  const { cwd, file, call, bytes, png } = await fixture(t, "process");
+  const { cwd, file, call, inspect, bytes, png } = await fixture(t, "process");
   const source = file("apple.png");
   writeFileSync(join(cwd, source), png(24, 84));
   const r = await call({
@@ -686,7 +692,7 @@ test("existing food keeps its layout and supports card-only delivery", async (t)
   });
   const sheet = decodePng(bytes(r.path));
   assert.deepEqual([sheet.width, sheet.height], [24, 84]);
-  const card = await call({ action: "preview", type: "food", source: r.path });
+  const card = (await inspect({ type: "food", source: r.path })).details;
   assert.notEqual(card.card, r.card);
   for (const path of [r.card, card.card])
     assert.match(bytes(path).toString(), /<h2>Plated<\/h2>/);
@@ -894,7 +900,7 @@ test("animated items keep a shared crop, frame order, timing and offline resizin
 });
 
 test("animated item recolor and card-only preview use the complete vertical sheet", async (t) => {
-  const { cwd, file, bytes, call } = await fixture(t, "process");
+  const { cwd, file, bytes, call, inspect } = await fixture(t, "process");
   const source = file("book.png");
   const rgba = Buffer.alloc(8 * 60 * 4);
   for (let i = 0; i < 6; i++)
@@ -902,7 +908,7 @@ test("animated item recolor and card-only preview use the complete vertical shee
   const original = encodePng({ width: 8, height: 60, rgba });
   writeFileSync(join(cwd, source), original);
   const settings = { type: "animated_item", source, frames: 6, duration: 1.2 };
-  const preview = await call({ ...settings, action: "preview" });
+  const preview = (await inspect(settings)).details;
   assert.equal(preview.path, source);
   assert.deepEqual(bytes(source), original);
   assert.equal(
@@ -1094,7 +1100,7 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
   assert.deepEqual([sheet.width, sheet.height], [36, 36]);
   assert.doesNotMatch(bytes(details.card).toString(), /type="radio"/);
   let tool;
-  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+  (await import("../.pi/extensions/preview-2d-asset.ts")).default({
     registerTool(v) {
       tool = v;
     },
@@ -1103,7 +1109,7 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
   await assert.rejects(
     tool.execute(
       "preview",
-      { action: "preview", type, source: details.path },
+      { type, source: details.path },
       undefined,
       undefined,
       ctx,
@@ -1112,7 +1118,7 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
   );
   const preview = await tool.execute(
     "preview",
-    { action: "preview", type, source: details.path, tileSize },
+    { type, source: details.path, tileSize },
     undefined,
     undefined,
     ctx,
@@ -1471,7 +1477,7 @@ test("terrain block preserves the template and selects all 16 patches, including
   assert.notEqual(again.details.path, path);
   assert.deepEqual(bytes(again.details.path), bytes(path));
   let local;
-  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+  (await import("../.pi/extensions/preview-2d-asset.ts")).default({
     registerTool(v) {
       local = v;
     },
@@ -1481,7 +1487,7 @@ test("terrain block preserves the template and selects all 16 patches, including
   writeFileSync(join(cwd, path), encodePng(tile));
   const preview = await local.execute(
     "preview",
-    { action: "preview", type, source: path },
+    { type, source: path },
     undefined,
     undefined,
     ctx,
@@ -1639,7 +1645,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
   assert.deepEqual(bytes(replay.details.path), bytes(path));
   assert.equal(post.mock.callCount(), 1);
   let local;
-  (await import("../.pi/extensions/process-2d-asset.ts")).default({
+  (await import("../.pi/extensions/preview-2d-asset.ts")).default({
     registerTool: (v) => (local = v),
   });
   // In the continuous scene, (0,0) has neighbors to the right and below (frame 39).
@@ -1647,7 +1653,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
   writeFileSync(join(cwd, path), encodePng(sheet));
   const preview = await local.execute(
     "wall",
-    { type, action: "preview", source: path },
+    { type, source: path },
     undefined,
     undefined,
     ctx,
