@@ -28,11 +28,19 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
 | [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
 | [Walls](walls.tsv) | WallID and housing flag |
+| [Asset links](asset-links.tsv) | Shared names for mount layers, NPC variants, boss icons and additional equipment parts |
+| [Asset groups](asset-groups.tsv) | English and Simplified Chinese search labels for texture families and individual assets |
 
 Equipment, foods, enemies and bosses are filtered views. They share IDs with their parent tables.
 The equipment table also lists accessory texture slots. A value of `-1` means the item does not use that slot.
 For example, Hive Pack uses `Images/Item_3333` for the icon and `Images/Acc_Back_9` for the worn texture (`backSlot = 9`).
 Power Glove uses both `handOnSlot` and `handOffSlot`.
+
+Asset search uses the tables above to match item names to worn textures, placed tiles and walls, and related projectiles.
+Several names can refer to one sheet. The resource key identifies the file. A category and number can identify an unnamed texture.
+The two asset lookup tables are maintained separately from the runtime export.
+When upgrading tModLoader, check the links against Mount, TownNPCProfiles, NPC.GetBossHeadTextureIndex and ArmorIDs.
+
 Item width and height are gameplay dimensions. They can differ from PNG dimensions.
 Values are raw runtime fields. Durations such as buffTime use ticks, with 60 ticks per second.
 The pickup flag is ItemID.Sets.IsAPickup. For example, Heart (58) heals on pickup and does not enter the inventory.

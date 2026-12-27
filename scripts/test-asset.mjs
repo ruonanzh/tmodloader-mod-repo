@@ -3,6 +3,96 @@ import assert from "node:assert/strict";
 import { encodePng, decodePng } from "../.pi/lib/art-png.ts";
 import { straightAlpha } from "../tools/asset-image.ts";
 import { searchAssets } from "../.pi/lib/asset-search.ts";
+import { addAssetNames } from "../.pi/lib/asset-table.ts";
+
+test("related textures are searchable by both names without losing a direct match", async () => {
+  const ids = [
+    "Item_3333",
+    "Acc_Back_9",
+    "Tiles_0",
+    "Tiles_15",
+    "Wall_5",
+    "Buff_2",
+    "Mount_Bunny",
+    "NPC_125",
+    "NPC_126",
+    "NPC_Head_Boss_0",
+    "Player_Hair_65",
+    "Gore_17",
+    "Dust",
+    "TownNPCs/Guide_Default",
+    "NPC_Head_1",
+    "UI/Bestiary/NPCs/NPC_13",
+    "Armor_Legs_88",
+    "Extra_113",
+    "Tiles_91",
+    "NPC_4",
+    "UI/UI_BossBar",
+    "UI/Cursor_2",
+    "Wings_25",
+    "Tree_Tops_0",
+    "Projectile_375",
+    "Buff_126",
+    "Projectile_111",
+    "Projectile_843",
+  ];
+  const rows = ids.map((id) => ({ key: "Images/" + id }));
+  const aliases = {};
+  await addAssetNames(
+    process.cwd(),
+    aliases,
+    rows.map((row) => row.key),
+  );
+  for (const [id, en, zh] of [
+    ["Acc_Back_9", "Hive Pack", "\u8702\u5de2\u80cc\u5305"],
+    ["Tiles_0", "Dirt Block", "\u571f\u5757"],
+    ["Tiles_15", "Wooden Chair", "\u6728\u6905"],
+    ["Wall_5", "Gray Brick Wall", "\u7070\u7816\u5899"],
+    ["Buff_2", "Regeneration", "\u518d\u751f"],
+    ["Mount_Bunny", "Bunny Mount", "\u7ed2\u6bdb\u80e1\u841d\u535c"],
+    ["Extra_113", "Witch's Broom", "\u5973\u5deb\u626b\u5e1a"],
+    ["NPC_125", "The Twins", "\u53cc\u5b50\u9b54\u773c"],
+    ["NPC_126", "The Twins", "\u53cc\u5b50\u9b54\u773c"],
+    ["NPC_Head_Boss_0", "Eye of Cthulhu", "\u514b\u82cf\u9c81\u4e4b\u773c"],
+    ["NPC_Head_1", "Guide", "\u5411\u5bfc"],
+    ["TownNPCs/Guide_Default", "Guide", "\u5411\u5bfc"],
+    ["Armor_Legs_88", "Robe", "\u957f\u888d"],
+    [
+      "UI/Bestiary/NPCs/NPC_13",
+      "Eater of Worlds",
+      "\u4e16\u754c\u541e\u566c\u602a",
+    ],
+    ["Player_Hair_65", "Hair 65", "\u53d1\u578b 65"],
+    ["Gore_17", "Gore 17", "\u788e\u5757 17"],
+    ["Dust", "Dust", "\u7c92\u5b50"],
+    ["NPC_4", "Boss", "\u9996\u9886"],
+    ["UI/UI_BossBar", "Boss health bar", "\u9996\u9886\u8840\u6761"],
+    ["UI/Cursor_2", "Cursor 2", "\u5149\u6807 2"],
+    ["Wings_25", "Wings", "\u7fc5\u8180"],
+    ["Tree_Tops_0", "Tree top 0", "\u6811\u51a0 0"],
+    ["Projectile_375", "Imp Staff", "\u5c0f\u9b3c\u6cd5\u6756"],
+    ["Buff_126", "Imp Staff", "\u5c0f\u9b3c\u6cd5\u6756"],
+    ["Projectile_111", "Carrot", "\u80e1\u841d\u535c"],
+    ["Projectile_843", "Goldfish Kite", "\u91d1\u9c7c\u98ce\u7b5d"],
+  ]) {
+    for (const query of [en, zh]) {
+      const hit = searchAssets(rows, aliases, query).find(
+        (row) => row.key === "Images/" + id,
+      );
+      assert.equal(hit?.score, 100, query + " / " + id);
+    }
+  }
+  assert.equal(
+    searchAssets(rows, aliases, "Hive Pack")[0].key,
+    "Images/Item_3333",
+  );
+  const last = aliases["Images/Tiles_91"].at(-1);
+  const banner = searchAssets(rows, aliases, last).find(
+    (row) => row.key === "Images/Tiles_91",
+  );
+  assert.ok(banner.names.includes(last));
+  assert.ok(banner.names.length <= 6);
+});
 
 test("name search ranks all candidates before taking ten without pagination", async () => {
   const { default: register } =

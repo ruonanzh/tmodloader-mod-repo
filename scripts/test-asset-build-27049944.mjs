@@ -62,6 +62,24 @@ test(
     assert.equal(dimensions.size, 15145);
     const search = async (query) => (await call("search", { query })).items;
 
+    for (const [query, key] of [
+      ["\u8702\u5de2\u80cc\u5305", "Acc_Back_9"],
+      ["Fin Wings", "Wings_25"],
+      ["\u5f3a\u529b\u624b\u5957", "Accessories/Acc_HandsOn_10"],
+      ["Power Glove", "Accessories/Acc_HandsOff_5"],
+      ["\u91d1\u51a0", "Armor_Head_26"],
+      ["Wooden Chair", "Tiles_15"],
+      ["\u7070\u7816\u5899", "Wall_5"],
+      ["Regeneration", "Buff_2"],
+      ["\u7ed2\u6bdb\u80e1\u841d\u535c", "Mount_Bunny"],
+      ["Bunny Mount", "Mount_Bunny"],
+      ["\u514b\u82cf\u9c81\u4e4b\u773c", "NPC_Head_Boss_0"],
+      ["Guide", "TownNPCs/Guide_Default"],
+    ]) {
+      const hits = await search(query);
+      assert.equal(hits.find(hit => hit.key === "Images/" + key)?.score, 100, query);
+    }
+
     for (const [key, name] of [
       ["Images/Item_113", "\u9b54\u6cd5\u5bfc\u5f39"],
       ["Images/NPC_47", "\u8150\u5316\u5154"],

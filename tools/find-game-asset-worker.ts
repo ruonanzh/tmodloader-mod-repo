@@ -102,10 +102,6 @@ async function run() {
       reason: "Game images unavailable.",
       next: "Follow the setup-workspace skill to check the Terraria installation.",
     };
-  const { aliases, dimensions } = await catalog(cwd, gameAssembly);
-  const lower = new Map(
-    [...dimensions.keys()].map((k) => [k.toLowerCase(), k]),
-  );
   const source = p.source ?? "vanilla";
   if (source === "vanilla") {
     for (const root of roots) {
@@ -132,6 +128,10 @@ async function run() {
       }
     }
   }
+  const { aliases, dimensions } = await catalog(cwd, gameAssembly, assets.keys());
+  const lower = new Map(
+    [...dimensions.keys()].map((k) => [k.toLowerCase(), k]),
+  );
   const rows = [...assets.values()];
   function describe(r: Row, actual?: { width: number; height: number }) {
     const tableKey = dimensions.has(r.key)
@@ -167,7 +167,7 @@ async function run() {
           // Keep an unreadable result searchable without reporting a false size.
         }
       }
-      items.push({ source: r.source, key: r.key, score: r.score, size, names: aliases[r.key] });
+      items.push({ source: r.source, key: r.key, score: r.score, size, names: r.names });
     }
     return {
       status: "PASS",
