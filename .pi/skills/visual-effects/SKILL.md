@@ -11,7 +11,32 @@ Keep damage and collision in the gameplay code. Draw effects on the client. Use 
 
 Follow [2D art](../2d-art/SKILL.md). Reuse or recolor a static image or a complete animation. For custom dust, set `dust.frame` in `OnSpawn` to select a static image.
 
-If the player requests AI art, describe the static image or the complete sequence in one prompt. For an animation, arrange the images in a [sprite sheet](../2d-sheet/SKILL.md). Check the cell size and order before playback. The default ModDust draw origin is (4, 4).
+For an animated effect, keep the cell size and order of the [sprite sheet](../2d-sheet/SKILL.md). The default ModDust draw origin is (4, 4).
+For a trail, check the [projectile texture](../2d-projectile/SKILL.md#projectile-artwork) and the positions used to draw it.
+
+Match the effect to its draw call. Use `find_game_asset` to compare these examples.
+
+```json
+{"action":"preview","keys":["Images/Dust","Images/ItemFlame_105","Images/Glow_1","Images/Gore_1","Images/Chains_1","Images/Extra_113"]}
+```
+
+Use the relevant cell from a shared sheet such as `Dust`.
+For a new item flame, tModLoader looks for the item texture path with `_Flame` appended.
+Check glow masks against the base sprite. Check fragments, beams and chains at their draw origin.
+
+Example: recolor a flame and keep its transparent edges.
+
+```json
+{"action":"extract","key":"Images/ItemFlame_105"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<ItemFlame_105_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/flame_v1.png"}
+```
+
+```json
+{"type":"image","source":"your_mods/star/.preview/flame_v1.png"}
+```
 
 ## Inspection examples
 

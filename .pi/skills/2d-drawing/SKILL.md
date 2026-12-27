@@ -275,6 +275,30 @@ Use the version that best matches the game and the player's request.
 
 ## Check the result
 
+Use `preview_2d_asset` with `image` to check the pixel grid and see the whole PNG.
+The tool returns the preview in the session. It does not create an Art Card.
+The grid check uses the original PNG. The preview uses integer zoom up to 4×.
+If the original exceeds 1600 pixels on either side, the tool reduces the preview to fit.
+Some vanilla textures use a different grid. Compare the reference before you apply `pixelate`.
+
+Example: check a buff icon.
+
+```json
+{"type":"image","source":"your_mods/star/.preview/frost_buff_v1.png"}
+```
+
+Example: check a complete hair sheet.
+
+```json
+{"type":"image","source":"your_mods/star/.preview/hair_v1.png"}
+```
+
+Example: check an arrow after a local edit.
+
+```json
+{"type":"image","source":"your_mods/star/.preview/arrow_v1.png"}
+```
+
 Compare the finished PNG with the vanilla reference
 at native size and integer zoom.
 

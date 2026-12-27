@@ -7,14 +7,15 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Create an Art Card from existing project PNGs for static or animated items, food, furniture, blocks, grass, walls and wearable equipment. Check the pixel grid without changing the source PNG.\n\nUse find_game_asset to inspect original game textures.\nWearable previews also accept extracted game textures.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
+      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview at up to 4× zoom and saves no files. The longest side is at most 1600 pixels. The grid check uses the original PNG.\n\nCreate an Art Card for static or animated items, food, furniture, blocks, grass, walls and wearable equipment. Use find_game_asset to inspect original game textures.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
     promptSnippet:
-      "Preview existing artwork, try on equipment and create Art Cards offline.",
+      "Check PNGs and complete sprite sheets, try on equipment and create Art Cards offline.",
     promptGuidelines: [
-      "Use preview_2d_asset to inspect existing artwork and create Art Cards. Review the returned images against the player's request.",
+      "Use preview_2d_asset with image to check any PNG or sprite sheet. Use the matching art type to create an Art Card.",
     ],
     parameters: Type.Object({
       type: Type.Union([
+        Type.Literal("image"),
         Type.Literal("item"),
         Type.Literal("animated_item"),
         Type.Literal("food"),
@@ -37,14 +38,15 @@ export default function register(pi: ExtensionAPI) {
         ],
         {
           description:
-            "A project PNG. For wearable equipment, supply one or more worn PNG paths by slot. Wearable previews also accept extracted game textures.",
+            "A project PNG. For wearable equipment, supply one or more worn PNG paths by slot. Image and wearable previews also accept extracted game textures.",
         },
       ),
       tileSize: Type.Optional(
         Type.Array(Type.Integer({ minimum: 1 }), {
           minItems: 2,
           maxItems: 2,
-          description: "Required for furniture. Width and height in world tiles.",
+          description:
+            "Required for furniture. Width and height in world tiles.",
         }),
       ),
       states: Type.Optional(
@@ -56,7 +58,8 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           minimum: 2,
           maximum: 64,
-          description: "Number of frames. Required for an uncached animated item sheet.",
+          description:
+            "Number of frames. Required for an uncached animated item sheet.",
         }),
       ),
       duration: Type.Optional(

@@ -184,10 +184,21 @@ export function fitReference(png: Buffer, size?: number[]) {
 }
 
 export function fitImage(source: PngImage, width: number, height: number) {
-  const target = newImage(width, height);
   const scale = Math.min(width / source.width, height / source.height);
   const w = Math.max(1, Math.round(source.width * scale));
   const h = Math.max(1, Math.round(source.height * scale));
+  return resizeNearest(source, width, height, w, h);
+}
+
+// A full-sheet preview fills its rounded output dimensions without padding.
+export function resizeNearest(
+  source: PngImage,
+  width: number,
+  height: number,
+  w = width,
+  h = height,
+) {
+  const target = newImage(width, height);
   const dx = Math.floor((width - w) / 2);
   const dy = Math.floor((height - h) / 2);
   for (let y = 0; y < h; y++) {

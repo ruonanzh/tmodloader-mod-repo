@@ -66,6 +66,118 @@ async function fixture(t, toolName) {
   return { cwd, ctx, file, reference, call, run, inspect, png, bytes };
 }
 
+test("image preview checks the original grid and returns one inline PNG without writing files", async (t) => {
+  const { cwd, ctx, reference, bytes, inspect } = await fixture(t, "process");
+  const input = decodePng(bytes(reference));
+  input.rgba[0] = 231;
+  const png = encodePng(input);
+  writeFileSync(join(cwd, reference), png);
+  const before = readdirSync(cwd, { recursive: true });
+  const { content, details } = await inspect({
+    type: "image",
+    source: reference,
+  });
+  assert.deepEqual(
+    content.map((c) => c.type),
+    ["text", "image"],
+  );
+  assert.match(content[0].text, /16 × 16.*4×.*WARN:.*pixelate/s);
+  assert.doesNotMatch(content[0].text, /Art Card|modpage/);
+  assert.equal(details.card, undefined);
+  const result = decodePng(Buffer.from(content[1].data, "base64"));
+  assert.deepEqual([result.width, result.height], [64, 64]);
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 64; x++)
+      assert.equal(
+        result.rgba.readUInt32BE((y * 64 + x) * 4),
+        input.rgba.readUInt32BE(((y >> 2) * 16 + (x >> 2)) * 4),
+      );
+  assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
+  assert.deepEqual(bytes(reference), png);
+  assert.equal(ctx.ui.confirm.mock.callCount(), 0);
+  await assert.rejects(
+    inspect({ type: "image", source: "your_mods/Other/file.png" }),
+    /INVALID_PATH/,
+  );
+});
+
+test("image preview keeps complete extracted sheets, including gaps and the last row", async (t) => {
+  const { cwd, ctx, inspect, png } = await fixture(t, "process");
+  const dir = join(cwd, ".preview/terraria-assets-v1");
+  mkdirSync(dir, { recursive: true });
+  ctx.sessionManager.getEntries = () => [];
+  for (const [w, h, pw, ph, zoom] of [
+    [40, 1120, 40, 1120, "1"],
+    [360, 224, 1440, 896, "4"],
+    [32, 640, 64, 1280, "2"],
+    [200, 3200, 100, 1600, "0.5"],
+    [400, 60, 1600, 240, "4"],
+    [402, 60, 1206, 180, "3"],
+    [1600, 80, 1600, 80, "1"],
+    [2000, 100, 1600, 80, "0.8"],
+  ]) {
+    const source = join(dir, "Sheet_01234567.png");
+    const sheet = decodePng(png(w, h));
+    sheet.rgba.fill(0, w * 4 * 20, w * 4 * 22);
+    sheet.rgba.fill(255, w * 4 * (h - 2));
+    const data = encodePng(sheet);
+    writeFileSync(source, data);
+    const r = await inspect({ type: "image", source });
+    assert.match(r.content[0].text, /PASS.*Consistent 2 × 2/s);
+    const view = decodePng(Buffer.from(r.content[1].data, "base64"));
+    assert.deepEqual([view.width, view.height], [pw, ph]);
+    assert.equal(r.details.scale, Math.max(pw, ph) / Math.max(w, h));
+    assert.ok(r.content[0].text.includes(zoom + "×"));
+    assert.ok(r.content[0].text.includes(pw + " × " + ph + " px"));
+    assert.equal(view.rgba[0], 32);
+    assert.equal(view.rgba[pw * 4 * Math.ceil((20 * ph) / h) + 3], 0);
+    assert.equal(view.rgba.at(-4), 255);
+    assert.deepEqual(readFileSync(source), data);
+  }
+});
+
+test("a source grid defect stays visible in the report even when scaling hides it", async (t) => {
+  const { cwd, reference, inspect, png } = await fixture(t, "process");
+  const original = decodePng(png(3200, 4));
+  original.rgba[4] = 99;
+  writeFileSync(join(cwd, reference), encodePng(original));
+  const r = await inspect({ type: "image", source: reference });
+  assert.match(r.content[0].text, /0\.5×.*WARN:.*pixelate/s);
+  const image = decodePng(Buffer.from(r.content[1].data, "base64"));
+  assert.equal(image.width, 1600);
+  assert.equal(image.rgba.includes(99), false);
+});
+
+test("image preview handles blank layers, edits in place, and invalid inputs without creating output", async (t) => {
+  const { cwd, reference, inspect, bytes, png, file } = await fixture(
+    t,
+    "process",
+  );
+  const check = (source = reference) => inspect({ type: "image", source });
+  const before = readdirSync(cwd, { recursive: true });
+  const clear = encodePng({
+    width: 40,
+    height: 56,
+    rgba: Buffer.alloc(40 * 56 * 4),
+  });
+  writeFileSync(join(cwd, reference), clear);
+  const empty = await check();
+  assert.match(empty.content[0].text, /no visible pixels/i);
+  assert.equal(empty.content[1].type, "image");
+  writeFileSync(join(cwd, reference), png(16, 16));
+  const update = await check();
+  assert.notEqual(empty.content[1].data, update.content[1].data);
+  assert.deepEqual((await check()).content, update.content);
+  await assert.rejects(check({ head: reference }), /INVALID_PATH/);
+  const missing = await check(file("missing.png"));
+  assert.equal(missing.details.ok, false);
+  assert.equal(missing.content.length, 1);
+  writeFileSync(join(cwd, reference), "not a PNG");
+  await assert.rejects(check(), /PNG/);
+  assert.equal(bytes(reference).toString(), "not a PNG");
+  assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
+});
+
 test("mixed grid preview keeps the card and names the source for optional repair", async (t) => {
   const { cwd, reference, file, run, inspect, bytes } = await fixture(t, "process");
   const image = decodePng(bytes(reference));

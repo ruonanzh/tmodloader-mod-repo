@@ -49,7 +49,7 @@ export async function vanillaTexture(
 
 export function readArtReference(
   workspace: string,
-  mod: string,
+  mod: string | (() => string),
   input: string,
 ) {
   const cache = assetCacheDir(workspace);
@@ -58,7 +58,8 @@ export function readArtReference(
     : join(workspace, ...pathParts(input));
   if (dirname(file) === cache && isExtractedPng(basename(file)))
     return readRequired(workspace, file);
-  return readRequired(workspace, modFile(workspace, mod, input, ".png"));
+  const project = typeof mod === "string" ? mod : mod();
+  return readRequired(workspace, modFile(workspace, project, input, ".png"));
 }
 import { enlargePng, normalizePalette } from "./static-art.ts";
 

@@ -11,6 +11,49 @@ For a question about existing UI, use `inspect_game_api` and `inspect_game_code`
 
 For options in the Mod Configuration menu, see [settings](../config/SKILL.md).
 
+## UI and mod artwork
+
+Follow [2D art](../2d-art/SKILL.md). Reuse or recolor the matching vanilla asset.
+Keep panel corners, borders, fill areas and transparent margins aligned with the draw code.
+
+Example: compare an inventory slot, panel, boss health bar and resource icons.
+
+```json
+{"action":"preview","keys":["Images/Inventory_Back","Images/UI/PanelBackground","Images/UI/UI_BossBar","Images/Heart","Images/Mana"]}
+```
+
+Example: recolor a panel for a frost menu. The panel uses white pixels, so map white to the new color.
+
+```json
+{"action":"extract","key":"Images/UI/PanelBackground"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<PanelBackground_png>","mode":"map","map":{"#FFFFFF":"#77CDEF"},"out":"your_mods/star/.preview/panel_v1.png"}
+```
+
+For [buff icons](../buff/SKILL.md#buff-icons-and-localization), town NPC heads and boss map icons, check the matching icon family.
+
+```json
+{"action":"preview","keys":["Images/Buff_2","Images/NPC_Head_1","Images/NPC_Head_Boss_0"]}
+```
+
+Example: adapt a buff icon to the frost palette.
+
+```json
+{"action":"extract","key":"Images/Buff_2"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Buff_2_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/frost_buff_v1.png"}
+```
+
+For the mod list, place `icon.png` (80 × 80) and the optional `icon_small.png` (30 × 30)
+at the mod source root. Check readability at both sizes.
+For a presentation image, reuse the finished sprites and a relevant scene from the mod.
+For a world scene, use the PNG from [world editing](../world-edit/SKILL.md).
+Check menu controls at the player's UI scale.
+
 ## Add an overlay and shortcut
 
 In a mod that loads on both sides, mark UI-only types with `[Autoload(Side = ModSide.Client)]`. A mod that consists entirely of client behavior can set `side = Client` in `build.txt`. Keep gameplay content in a mod that loads on both sides when a server and its clients need it.

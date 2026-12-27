@@ -10,6 +10,42 @@ Use `ModBiome` to identify a region during play. Use [world generation](../world
 For vegetation, see [plants](../plant/SKILL.md) and [trees](../tree/SKILL.md). For enemies, see [spawn rules](../npc/SKILL.md).
 Bestiary images and the in-game background have different uses.
 
+## Scene artwork
+
+Follow [2D art](../2d-art/SKILL.md). Reuse or recolor the nearest vanilla scene.
+Check which layers the scene draws in `ModSceneEffect`.
+
+Example: compare a background, cloud, rain, sun, moon and map background.
+
+```json
+{"action":"preview","keys":["Images/Background_12","Images/Cloud_1","Images/Rain","Images/Sun","Images/Moon_0","Images/MapBG1"]}
+```
+
+Use `ModSurfaceBackgroundStyle` for distant, middle and close layers.
+Use `ModUndergroundBackgroundStyle` for underground layers.
+Keep the edges aligned when the background repeats. Check the scene while the camera moves.
+Use a separate 115 × 65 image for `MapBackground`.
+
+Example: give a cloud a violet tint.
+
+```json
+{"action":"extract","key":"Images/Cloud_1"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Cloud_1_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/cloud_v1.png"}
+```
+
+For water, check the main texture, blocks, slopes and waterfall together.
+Recolor each matching sheet with the same palette. Keep the original transparency.
+
+```json
+{"action":"preview","keys":["Images/Misc/water_0","Images/Liquid_0","Images/LiquidSlope_0","Images/Waterfall_0"]}
+```
+
+For a new `ModWaterStyle`, the default block and slope paths end in `_Block` and `_Slope`.
+Use `ModWaterfallStyle` for the waterfall. Keep the frame order and transparency.
+
 ## Inspection examples
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check the biome hooks and where the game evaluates them.

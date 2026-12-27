@@ -16,6 +16,23 @@ For a new animated pet or minion, follow
 
 Keep the same facing direction and pixel scale across frames.
 
+## Projectile artwork
+
+Use the projectile texture for flight and the item texture for the inventory.
+Use [visual effects](../visual-effects/SKILL.md#choose-the-artwork) for the trail.
+
+Example: recolor the Wooden Arrow projectile for an ice arrow.
+
+```json
+{"action":"extract","key":"Images/Projectile_1"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Projectile_1_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/arrow_v1.png"}
+```
+
+## Check movement
+
 For Projectile_111, verify the 48 by 320 sheet before editing. Use the original pose and approved design for new art.
 
 Idle uses 0, running uses 0 through 6, rising uses 4, falling uses 6 and following uses 7.

@@ -1,11 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, extname, join } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  resolve,
+  sep,
+} from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type WornTextures } from "./wearable.ts";
-import { decodePng } from "./art-png.ts";
+import { decodePng, encodePng } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
-import { gridNotes, pixelatePng } from "./static-art.ts";
+import { gridNotes, pixelatePng, resizeNearest } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -35,6 +43,7 @@ import {
 
 type Command = Partial<ArtParams> & { action: string };
 type Result = Record<string, unknown>;
+const maxPreviewEdge = 1600;
 
 function binding(ctx: ArtToolContext) {
   const root = realpathSync.native(ctx.cwd);
@@ -45,6 +54,7 @@ function binding(ctx: ArtToolContext) {
 export async function previewArtwork(
   input: {
     type:
+      | "image"
       | "item"
       | "animated_item"
       | "food"
@@ -62,8 +72,50 @@ export async function previewArtwork(
   ctx: ArtToolContext,
   signal?: AbortSignal,
 ): Promise<Result> {
-  const { root, mod, modDir } = binding(ctx);
   const { source, type } = input;
+  if (type === "image") {
+    if (typeof source !== "string" || !source) throw Error("INVALID_PATH");
+    const root = realpathSync.native(ctx.cwd);
+    // The workspace and extracted PNG can use different aliases of the same Mac directory.
+    const file =
+      isAbsolute(source) && source.startsWith(resolve(ctx.cwd) + sep)
+        ? portablePath(resolve(ctx.cwd), source)
+        : source;
+    const bytes = readArtReference(
+      root,
+      () => findBoundMod(ctx, root, {}),
+      file,
+    );
+    const image = decodePng(bytes);
+    const { width, height } = image;
+    const path = portablePath(root, resolve(root, file));
+    const notes = gridNotes(path, image);
+    if (
+      !notes.length &&
+      !image.rgba.some((value, i) => i % 4 === 3 && value !== 0)
+    )
+      notes.push("NOTE: This PNG has no visible pixels.");
+    const ratio = maxPreviewEdge / Math.max(width, height);
+    const scale = ratio < 1 ? ratio : Math.min(4, Math.floor(ratio));
+    const previewWidth = Math.max(1, Math.round(width * scale));
+    const previewHeight = Math.max(1, Math.round(height * scale));
+    const imagePreview =
+      scale === 1
+        ? bytes
+        : encodePng(resizeNearest(image, previewWidth, previewHeight));
+    return {
+      ok: true,
+      path,
+      width,
+      height,
+      scale,
+      previewWidth,
+      previewHeight,
+      notes,
+      imagePreview,
+    };
+  }
+  const { root, mod, modDir } = binding(ctx);
   const action = "preview";
   if (type === "wearable") {
     if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
@@ -568,7 +620,22 @@ export async function artReply(
   const tryOn = details.tryOn as
     { lines: string[]; images: Buffer[] } | undefined;
   delete details.tryOn;
-  if (details.ok && typeof output === "string" && /\.mp4$/i.test(output)) {
+  if (Buffer.isBuffer(details.imagePreview)) {
+    const size = `${details.previewWidth} × ${details.previewHeight} px`;
+    const scale = Number(details.scale);
+    const zoom = Number(scale.toPrecision(6));
+    lines.push(
+      "Image: " + output,
+      `Original size: ${details.width} × ${details.height} px`,
+      `Preview: ${zoom === scale ? "" : "~"}${zoom}× nearest-neighbor (${size})`,
+    );
+    if (Array.isArray(details.notes) && !details.notes.length)
+      lines.push("Pixel grid: Consistent 2 × 2");
+  } else if (
+    details.ok &&
+    typeof output === "string" &&
+    /\.mp4$/i.test(output)
+  ) {
     lines.push("Task ID: " + details.taskId);
     const info = details.video as
       import("./battle-video-decode.ts").VideoSource | undefined;
@@ -705,9 +772,9 @@ export async function artReply(
     text += "\n" + details.notes.join("\n");
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
-  const images =
-    tryOn?.images ??
-    (Buffer.isBuffer(details.frameSheetPng) ? [details.frameSheetPng] : []);
+  const inline = details.imagePreview ?? details.frameSheetPng;
+  const images = tryOn?.images ?? (Buffer.isBuffer(inline) ? [inline] : []);
+  delete details.imagePreview;
   delete details.frameSheetPng;
   return {
     content: [

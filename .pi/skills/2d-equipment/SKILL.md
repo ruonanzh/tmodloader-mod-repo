@@ -23,6 +23,51 @@ If a sleeve crosses the wrong shoulder, check the layer and cell mapping before 
 Check movement, dyes, vanity overrides and removal in the game
 when they affect the requested design.
 
+## Find the worn texture
+
+Match the item key in [equipment.tsv](../../../docs/game-data/equipment.tsv) to its slot.
+The item ID selects the inventory icon. Use the slot value for the worn texture.
+Check each populated slot. A pair of gloves can use both hands.
+
+| Equipment column | EquipType | Texture prefix in Images |
+|---|---|---|
+| handOnSlot | HandsOn | `Acc_HandsOn` |
+| handOffSlot | HandsOff | `Acc_HandsOff` |
+| frontSlot | Front | `Acc_Front` |
+| shoeSlot | Shoes | `Acc_Shoes` |
+| waistSlot | Waist | `Acc_Waist` |
+| shieldSlot | Shield | `Acc_Shield` |
+| neckSlot | Neck | `Acc_Neck` |
+| faceSlot | Face | `Acc_Face` |
+| balloonSlot | Balloon | `Acc_Balloon` |
+| beardSlot | Beard | `Acc_Beard` |
+
+For new hand accessories, use the composite sheets under `Images/Accessories/`.
+Check the arm cells in `PlayerDrawLayers`. For balloons, check the attachment point and animation.
+
+Example: compare both hands of the Power Glove. Its two slots use different numbers.
+
+```json
+{"action":"preview","keys":["Images/Accessories/Acc_HandsOn_10","Images/Accessories/Acc_HandsOff_5"]}
+```
+
+Example: recolor the worn Cobalt Shield. Item 156 uses shield slot 1.
+
+```json
+{"action":"extract","key":"Images/Acc_Shield_1"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Acc_Shield_1_png>","mode":"hue","targetColor":"#AB58EC","out":"your_mods/star/.preview/shield_v1.png"}
+```
+
+```json
+{"type":"image","source":"your_mods/star/.preview/shield_v1.png"}
+```
+
+For the slots in this table, check the complete sheet with `image`.
+Check the worn position and overlap in the game.
+
 ## Try on the equipment
 
 Use `preview_2d_asset` to preview vanilla references

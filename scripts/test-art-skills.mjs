@@ -239,3 +239,21 @@ test('equipment examples use the wearable preview slots and include a combined o
   assert.ok(calls.every(p => !p.action && Object.values(p.source).every(path => path.endsWith('.png'))))
   assert.deepEqual(new Set(calls.flatMap(p => Object.keys(p.source))), new Set(['head','body','legs','back','wings']))
 })
+
+test('General previews cover icons and sheets and do not request output files', () => {
+  const calls = examples(read('2d-drawing')).filter(p => !p.action && p.type === 'image')
+  assert.ok(calls.length >= 2)
+  for (const p of calls) assert.deepEqual(Object.keys(p).sort(), ['source', 'type'])
+  assert.match(read('2d-art'), /\| `image` \|[^\n]+\| Yes \| Yes \| Yes \|/)
+})
+
+test('Appearance, effects, environment and UI examples use game images and offline recoloring', () => {
+  const equipment = read('2d-equipment')
+  for (const slot of ['HandsOn','HandsOff','Front','Shoes','Waist','Shield','Neck','Face','Balloon','Beard'])
+    assert.ok(equipment.includes('Acc_' + slot), slot)
+  for (const name of ['2d-hair','2d-player-skin','2d-equipment','2d-projectile','visual-effects','biome','ui']) {
+    const calls = examples(read(name))
+    assert.ok(calls.some(p => p.action === 'extract' && p.key.startsWith('Images/')), name)
+    assert.ok(calls.some(p => p.action === 'recolor' && p.source && p.out && p.type === 'image'), name)
+  }
+})

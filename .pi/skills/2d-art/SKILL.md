@@ -36,9 +36,12 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Enemies and critters](../2d-npc/SKILL.md) for poses shared across animation states.
 - [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, heads, variants and walk cycles.
 - [Projectiles](../2d-projectile/SKILL.md) for following pets and rotating sprites drawn as projectiles.
-- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default. Check the worn appearance with a [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment).
+- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default. Use the [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment) for supported slots.
 - [Hair](../2d-hair/SKILL.md) for normal and under-hat styles.
 - [Player skin](../2d-player-skin/SKILL.md) for shared base parts.
+- [Visual effects](../visual-effects/SKILL.md#choose-the-artwork) for particles, flames, glow and trails.
+- [Biomes](../biome/SKILL.md#scene-artwork) for backgrounds, water and weather.
+- [UI](../ui/SKILL.md#ui-and-mod-artwork) for panels, HUD elements, icons and mod artwork.
 
 Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.
 
@@ -125,16 +128,18 @@ Check the furniture style and frame layout in
 ## Choose a tool
 
 Use `find_game_asset` to find, compare and extract game textures.
+In recolor examples, replace placeholders such as `<Projectile_1_png>` with the extracted `item.png` path.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 Use `process_2d_asset` for recoloring, pixel grid repair, optional outlines, item animation and video frame selection.
-Use `preview_2d_asset` to preview existing artwork, try on equipment and create Art Cards.
+Use `preview_2d_asset` with `type: "image"` to inspect a PNG or a complete sprite sheet.
+Use the matching art type for an Art Card or an equipment try-on.
 
 Reuse the Art Card returned by an art tool when it already
 shows the selected artwork.
 
 | Type | Artwork | Generate | Process | Preview |
 |---|---|:---:|:---:|:---:|
-| `image` | General artwork | Yes | Yes | No |
+| `image` | General artwork | Yes | Yes | Yes |
 | `item` | Static item icons | Yes | Yes | Yes |
 | `animated_item` | Animated item icons | Yes | Yes | Yes |
 | `food` | Food sheets | Yes | Yes | Yes |
@@ -175,8 +180,7 @@ If generation is unavailable, use an approved local image or report the missing 
 Review the result at native size. Compare it with the original when available.
 Check silhouette, shading, pixel scale and transparency.
 
-Use `preview_2d_asset` for the supported artwork types above.
-For other artwork, inspect the PNG or use a local script.
+Check the revised PNG with `preview_2d_asset`. Use `image` for a sheet with a custom layout.
 
 If the preview reports an inconsistent 2 × 2 grid,
 check the reference and see [pixel grid repair](../2d-drawing/SKILL.md#repair-the-pixel-grid).

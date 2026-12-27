@@ -74,7 +74,7 @@ test("the trusted workspace exposes direct art tools without loading project art
     const preview = definitions.find(t => t.name === "preview_2d_asset").parameters;
     assert.deepEqual(preview.required, ["type", "source"]);
     assert.deepEqual(Object.keys(preview.properties).sort(), ["duration", "frames", "source", "states", "tileSize", "type"]);
-    assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["item","animated_item","food","furniture","block","grass","wall","wearable"]);
+    assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["image","item","animated_item","food","furniture","block","grass","wall","wearable"]);
     for (const props of [referenceParams,preview.properties]) {
       assert.ok(props.tileSize && props.states);
     }

@@ -8,9 +8,30 @@ description: Design and check normal and under-hat hairstyles.
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
 
-Use the exact approved concept PNG. Confirm silhouette, light and dark colors and the identifying strands.
-For a redraw, describe the cut and facing. Group light and shadow into a few broad, connected shapes. Use small highlights sparingly.
-Derive separate normal and under-hat silhouettes from that design. Confirm the back hair and collar order in PlayerDrawLayers.
+Choose a vanilla style with the requested shape. Recolor its normal and under-hat sheets together.
+Use the same palette. Keep each silhouette and check the back hair and collar order in `PlayerDrawLayers`.
+
+Example: give style 65 violet shading.
+
+```json
+{"action":"extract","key":"Images/Player_Hair_65"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Player_Hair_65_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/hair_v1.png"}
+```
+
+```json
+{"action":"extract","key":"Images/Player_HairAlt_65"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Player_HairAlt_65_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/hair_alt_v1.png"}
+```
+
+For a new `ModHair`, the default `AltTexture` uses the normal texture path with `_Alt` appended.
+Check both sheets with `preview_2d_asset` using `image`. Hair color in the game can change the result.
+
 Each sheet has 14 cells. Body frames 0 through 6 use cell 0. Body frames 7 through 19 use cells 1 through 13.
 
 For a stride of 56, verify whether the draw call samples 54 or 56 rows. Check the actual width of 40 or 42 pixels.
