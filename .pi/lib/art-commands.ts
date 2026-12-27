@@ -565,6 +565,9 @@ export async function artReply(
   const png =
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
+  const tryOn = details.tryOn as
+    { lines: string[]; images: Buffer[] } | undefined;
+  delete details.tryOn;
   if (details.ok && typeof output === "string" && /\.mp4$/i.test(output)) {
     lines.push("Task ID: " + details.taskId);
     const info = details.video as
@@ -590,9 +593,9 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
-    if (Array.isArray(details.wearable)) {
+    if (tryOn && Array.isArray(details.wearable)) {
       lines.push(
-        "Offline try-on preview.",
+        ...tryOn.lines,
         "",
         "[Art Card](" + markdownPath(String(details.card)) + ")",
       );
@@ -702,20 +705,18 @@ export async function artReply(
     text += "\n" + details.notes.join("\n");
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
-  const image = details.frameSheetPng;
+  const images =
+    tryOn?.images ??
+    (Buffer.isBuffer(details.frameSheetPng) ? [details.frameSheetPng] : []);
   delete details.frameSheetPng;
   return {
     content: [
       { type: "text" as const, text },
-      ...(Buffer.isBuffer(image)
-        ? [
-            {
-              type: "image" as const,
-              mimeType: "image/png",
-              data: image.toString("base64"),
-            },
-          ]
-        : []),
+      ...images.map((image) => ({
+        type: "image" as const,
+        mimeType: "image/png",
+        data: image.toString("base64"),
+      })),
     ],
     details,
   };

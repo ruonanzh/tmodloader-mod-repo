@@ -23,24 +23,18 @@ register({
   },
 });
 const render = (cwd, source) =>
-  tool.execute(
-    "wear",
-    { type: "wearable", source },
-    undefined,
-    undefined,
-    {
-      cwd,
-      sessionManager: {
-        getEntries: () => [
-          {
-            type: "custom",
-            customType: "mod",
-            data: { modPath: "your_mods/Test" },
-          },
-        ],
-      },
+  tool.execute("wear", { type: "wearable", source }, undefined, undefined, {
+    cwd,
+    sessionManager: {
+      getEntries: () => [
+        {
+          type: "custom",
+          customType: "mod",
+          data: { modPath: "your_mods/Test" },
+        },
+      ],
     },
-  );
+  });
 
 test("try-on uses body layer order, hides covered pixels, and mirrors the equipped result", async () => {
   const { tryOn } = await import("../tools/player/try-on.mjs");
@@ -75,8 +69,49 @@ test("try-on uses body layer order, hides covered pixels, and mirrors the equipp
   );
 });
 
+test("equipment context shows separate standing parts and then the same pose on the player at 4x", async () => {
+  const { tryOn, inspectionImages } =
+    await import("../tools/player/try-on.mjs");
+  const blank = newImage(360, 224);
+  const body = newImage(360, 224),
+    wings = newImage(86, 248);
+  const mark = (image, x, y, color) =>
+    image.rgba.writeUInt32BE(color, 4 * (image.width * y + x));
+  mark(body, 15, 23, 0x113355ff);
+  mark(body, 16, 56 + 22, 0x223344ff);
+  mark(body, 80 + 17, 21, 0x557711ff);
+  mark(wings, 30, 124 + 22, 0xaabbccff);
+  const parts = { body, wings };
+  const pose = await tryOn(parts, () => blank);
+  const images = await inspectionImages(parts, pose);
+  const separate = decodePng(images.equipment);
+  const pair = decodePng(images.comparison);
+  assert.deepEqual([separate.width, separate.height], [(40 + 86) * 4, 62 * 4]);
+  assert.deepEqual([pair.width, pair.height], [848, 296]);
+  const pixel = (x, y) =>
+    separate.rgba.readUInt32BE(4 * (y * 4 * separate.width + x * 4));
+  assert.equal(pixel(15, 23 + 3), 0x113355ff);
+  assert.equal(pixel(16, 22 + 3), 0x223344ff);
+  assert.equal(pixel(17, 21 + 3), 0x557711ff);
+  assert.equal(pixel(40 + 30, 22), 0xaabbccff);
+  for (const [j, expected] of [pose.bare, pose.frames[2][0]].entries()) {
+    for (let y = 0; y < pair.height; y++)
+      for (let x = 0; x < pair.width / 2; x++) {
+        const actual = pair.rgba.readUInt32BE(
+          4 * (y * pair.width + x + (j * pair.width) / 2),
+        );
+        assert.equal(
+          actual,
+          expected.rgba.readUInt32BE(
+            4 * ((y >> 2) * expected.width + (x >> 2)),
+          ),
+        );
+      }
+  }
+});
+
 test(
-  "wearable preview links the input PNGs, returns a single inline image and retains earlier cards",
+  "wearable preview links the input PNGs, returns two ordered images and retains earlier cards",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
   async (t) => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "wearable test ")));
@@ -107,13 +142,41 @@ test(
       writeFileSync(join(cwd, source[slot]), encodePng(image));
     }
     const first = await render(cwd, { head: source.head });
-    assert.match(first.content[0].text, /PASS\nOffline try-on preview\./);
+    assert.match(first.content[0].text, /PASS\nOffline equipment preview\./);
+    assert.match(
+      first.content[0].text,
+      /enlarged 4×.*Image 1: Your artwork, head v1.png.*40 × 56.*Image 2:.*Left: Unequipped.*Right: Equipped/s,
+    );
+    assert.deepEqual(
+      first.content.map((c) => c.type),
+      ["text", "image", "image"],
+    );
+    assert.deepEqual(
+      first.content.slice(1).map((c) => {
+        const image = decodePng(Buffer.from(c.data, "base64"));
+        return [image.width, image.height];
+      }),
+      [
+        [160, 224],
+        [640, 288],
+      ],
+    );
     assert.match(first.content[0].text, /\[Finished PNG\].*head%20v1.png/);
     const html = readFileSync(join(cwd, first.details.card), "utf8");
     const all = await render(cwd, source);
-    assert.equal(all.content.length, 2);
-    assert.equal(all.content[1].type, "image");
-    const strip = decodePng(Buffer.from(all.content[1].data, "base64"));
+    assert.deepEqual(
+      all.content.map((c) => c.type),
+      ["text", "image", "image"],
+    );
+    assert.match(
+      all.content[0].text,
+      /Head:.*Body:.*Legs:.*Back:.*Wings:.*86 × 62/s,
+    );
+    assert.equal(
+      decodePng(Buffer.from(all.content[1].data, "base64")).width,
+      984,
+    );
+    const strip = decodePng(Buffer.from(all.content[2].data, "base64"));
     assert.ok(strip.width > strip.height * 2);
     assert.notEqual(all.details.card, first.details.card);
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
@@ -131,6 +194,15 @@ test(
     copyFileSync(join(cwd, source.back), join(cwd, back));
     const original = await render(cwd, { back });
     assert.equal(original.details.path, back);
+    assert.match(original.content[0].text, /Reference artwork/);
+    assert.doesNotMatch(original.content[0].text, /Adjust the artwork/);
+    const mixed = await render(cwd, { back, head: source.head });
+    assert.match(
+      mixed.content[0].text,
+      /Head: .*your artwork.*Back: .*reference/is,
+    );
+    const wings = await render(cwd, { wings: source.wings });
+    assert.match(wings.content[0].text, /Frame 3 of 4.*86 × 62/s);
     assert.ok(original.details.card.startsWith(dir + "/"));
     assert.doesNotMatch(original.content[0].text, /OUTPUT_CONFLICT/);
     await assert.rejects(render(cwd, { back: cache + "/arbitrary.png" }));

@@ -31,6 +31,9 @@ and new or modified worn textures.
 Use the worn sprite sheet for each equipment slot.
 See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
+Compare the separate equipment with its appearance
+on the character. Both preview images use the same zoom.
+
 ### Example: A helmet
 
 ```json
@@ -77,12 +80,28 @@ See [item artwork](../2d-item/SKILL.md) for inventory icons.
 }
 ```
 
-### Example: Check a revised design
+### Check the worn appearance
 
 Compare the equipped character with the player's request.
-Check the visible shape, position and overlap with other layers.
 
-If you change the artwork, preview the revised PNG.
+Examples:
+
+- A hat covers more of the face than intended.
+  Check the size and vertical position of the hat.
+
+- A decoration is visible in the separate sprite but
+  disappears on the character.
+  Check which layer covers it and adjust its position.
+
+- A detail is visible in both images but is hard to distinguish.
+  Check its shape, color contrast and outline.
+
+- A shoulder appears in the wrong position.
+  Check the composite frame and layer mapping.
+
+### Example: Check a revised design
+
+Preview the revised PNG with the other selected equipment.
 
 ```json
 {

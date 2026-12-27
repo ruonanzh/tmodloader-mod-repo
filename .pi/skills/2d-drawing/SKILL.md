@@ -38,6 +38,17 @@ Example: extract a diamond icon.
 Check the canvas dimensions, visible area, transparent margins
 and pixel block size.
 
+The canvas includes space for positioning the artwork.
+Measure the visible shape separately.
+
+Example: The vanilla Top Hat uses a 40 × 56 pixel frame.
+Its visible shape in the first frame measures 20 × 16 pixels,
+from x = 10 to 29 and y = 4 to 19.
+
+Use these measurements as a starting point for a similar hat.
+Adjust the shape and position to fit the player's design.
+
+
 Most Terraria sprites use 2 × 2 pixel blocks.
 Each block represents one logical pixel.
 

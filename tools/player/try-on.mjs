@@ -8,7 +8,7 @@ import {
 } from "../../.pi/lib/game-paths.ts";
 import { overlay } from "../../.pi/lib/art-wear.ts";
 import { decodePng, encodePng } from "../../.pi/lib/art-png.ts";
-import { newImage, blitNearest } from "../../.pi/lib/static-art.ts";
+import { newImage, blitNearest, cropPixels } from "../../.pi/lib/static-art.ts";
 
 // Neutral starter appearance, independent of the player's saves.
 const starter = {
@@ -77,6 +77,63 @@ export async function tryOn(parts, read) {
   return { bare, frames };
 }
 
+export async function inspectionImages(parts, { bare, frames }) {
+  const zoom = 4,
+    index = parts.wings ? 2 : 0;
+  const pieces = [];
+  for (const [slot, image] of Object.entries(parts)) {
+    if (slot === "body") {
+      // Reuse the standing torso, shoulder and arm order with transparent player layers.
+      const empty = newImage(1, 1);
+      const torso = await renderBody(
+        starter,
+        { body: { texture: "body", composite: true } },
+        (name) => (name === "body" ? image : empty),
+      );
+      pieces.push(cropPixels(torso, [9, 6, 40, 56]));
+    } else if (slot === "wings") {
+      const h = Math.floor(image.height / 4);
+      pieces.push(cropPixels(image, [0, index * h, image.width, h]));
+    } else {
+      const frame = newImage(40, 56);
+      blitNearest(
+        frame,
+        cropPixels(image, [
+          0,
+          0,
+          Math.min(image.width, 40),
+          Math.min(image.height, 56),
+        ]),
+        0,
+        0,
+        1,
+      );
+      pieces.push(frame);
+    }
+  }
+  function strip(images) {
+    const width = images.reduce((sum, i) => sum + i.width, 0);
+    const height = Math.max(...images.map((i) => i.height));
+    const result = newImage(width * zoom, height * zoom);
+    let left = 0;
+    for (const image of images) {
+      blitNearest(
+        result,
+        image,
+        left,
+        Math.floor((height - image.height) / 2) * zoom,
+        zoom,
+      );
+      left += image.width * zoom;
+    }
+    return encodePng(result);
+  }
+  return {
+    equipment: strip(pieces),
+    comparison: strip([bare, frames[index][0]]),
+  };
+}
+
 async function preview({ cwd, images }) {
   const dirs = vanillaContentDirs(readPaths(cwd));
   const parts = Object.fromEntries(
@@ -95,14 +152,10 @@ async function preview({ cwd, images }) {
   }
   try {
     const { bare, frames } = await tryOn(parts, read);
-    const strip = newImage(bare.width * 12, bare.height * 4);
-    [bare, ...frames[parts.wings ? 2 : 0]].forEach((image, i) =>
-      blitNearest(strip, image, i * bare.width * 4, 0, 4),
-    );
     return {
       bare: encodePng(bare),
       frames: frames.map((pair) => pair.map((image) => encodePng(image))),
-      strip: encodePng(strip),
+      ...(await inspectionImages(parts, { bare, frames })),
     };
   } finally {
     await reader.close();
