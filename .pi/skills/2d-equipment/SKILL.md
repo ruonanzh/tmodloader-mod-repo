@@ -28,13 +28,15 @@ when they affect the requested design.
 Use `preview_2d_asset` to preview vanilla references
 and new or modified worn textures.
 
-Use the worn sprite sheet for each equipment slot.
+Use the worn sprite sheets for `head`, `body`, `legs`,
+`back` and `wings`.
 See [item artwork](../2d-item/SKILL.md) for inventory icons.
 
 Compare the separate equipment with its appearance
 on the character. Both preview images use the same zoom.
 
-The Art Card also shows movement and the original sprite sheets.
+The Art Card shows movement and highlights the corresponding
+cells in the original sprite sheets.
 
 ### Example: A helmet
 

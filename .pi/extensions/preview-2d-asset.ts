@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Preview existing Terraria artwork offline. Create Art Cards for items, food, furniture, terrain, walls and wearable equipment. Check the pixel grid and report inconsistencies without changing the source PNG.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
+      "Create an Art Card from existing project PNGs for static or animated items, food, furniture, blocks, grass, walls and wearable equipment. Check the pixel grid without changing the source PNG.\n\nUse find_game_asset to inspect original game textures.\nWearable previews also accept extracted game textures.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
     promptSnippet:
       "Preview existing artwork, try on equipment and create Art Cards offline.",
     promptGuidelines: [
@@ -44,7 +44,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Array(Type.Integer({ minimum: 1 }), {
           minItems: 2,
           maxItems: 2,
-          description: "Furniture width and height in world tiles.",
+          description: "Required for furniture. Width and height in world tiles.",
         }),
       ),
       states: Type.Optional(
@@ -56,14 +56,14 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           minimum: 2,
           maximum: 64,
-          description: "Number of frames in an animated item sheet.",
+          description: "Number of frames. Required for an uncached animated item sheet.",
         }),
       ),
       duration: Type.Optional(
         Type.Number({
           exclusiveMinimum: 0,
           description:
-            "Playback duration in seconds for one complete animation loop.",
+            "Seconds per loop. Required for an uncached animated item sheet.",
         }),
       ),
     }),

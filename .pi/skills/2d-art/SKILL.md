@@ -132,19 +132,19 @@ Use `preview_2d_asset` to preview existing artwork, try on equipment and create 
 Reuse the Art Card returned by an art tool when it already
 shows the selected artwork.
 
-| Type | Artwork |
-|---|---|
-| `image` | General artwork |
-| `item` | Static item icons |
-| `animated_item` | Animated item icons |
-| `food` | Three-row food textures |
-| `furniture` | Furniture with one or more states and an inventory icon |
-| `block` | Terrain blocks with continuous textures and an inventory icon |
-| `grass` | Grass on dirt with a built-in vanilla reference and an inventory icon |
-| `wall` | Background walls with a built-in gray brick reference and an inventory icon |
-| `wearable` | Offline equipment try-on and a Wearable Art Card |
-| `first_frame` | Character starting frames and a First Frame Card |
-| `video` | Generate motion videos or convert them to animated sprite sheets |
+| Type | Artwork | Generate | Process | Preview |
+|---|---|:---:|:---:|:---:|
+| `image` | General artwork | Yes | Yes | No |
+| `item` | Static item icons | Yes | Yes | Yes |
+| `animated_item` | Animated item icons | Yes | Yes | Yes |
+| `food` | Food sheets | Yes | Yes | Yes |
+| `furniture` | Furniture | Yes | Yes | Yes |
+| `block` | Terrain blocks | Yes | Yes | Yes |
+| `grass` | Grass and terrain surfaces | Yes | Yes | Yes |
+| `wall` | Background walls | Yes | Yes | Yes |
+| `wearable` | Equipment try-on | No | No | Yes |
+| `first_frame` | Character starting frames | Yes | No | No |
+| `video` | Character animation | Yes | Yes | No |
 
 For custom layouts, follow [sprite sheets](../2d-sheet/SKILL.md).
 Use the same selected PNG for scene previews and packaging.
@@ -175,7 +175,8 @@ If generation is unavailable, use an approved local image or report the missing 
 Review the result at native size. Compare it with the original when available.
 Check silhouette, shading, pixel scale and transparency.
 
-Use `preview_2d_asset` to check revised artwork.
+Use `preview_2d_asset` for the supported artwork types above.
+For other artwork, inspect the PNG or use a local script.
 
 If the preview reports an inconsistent 2 × 2 grid,
 check the reference and see [pixel grid repair](../2d-drawing/SKILL.md#repair-the-pixel-grid).

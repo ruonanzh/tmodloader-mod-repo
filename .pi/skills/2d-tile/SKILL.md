@@ -189,6 +189,28 @@ Example: cherry blossom grass on dirt.
 
 See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 
+### Preview edited terrain
+
+Use `preview_2d_asset` for completed 4 × 4 terrain sheets.
+
+Example: an edited crystal ore block.
+
+```json
+{
+  "type": "block",
+  "source": "your_mods/crystal/.preview/ore_v2.png"
+}
+```
+
+Example: an edited cherry blossom grass surface.
+
+```json
+{
+  "type": "grass",
+  "source": "your_mods/cherry/.preview/grass_v2.png"
+}
+```
+
 ## Plants and trees
 
 Use existing sprites or recolor them with `process_2d_asset`.

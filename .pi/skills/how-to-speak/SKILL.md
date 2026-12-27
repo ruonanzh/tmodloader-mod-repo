@@ -36,10 +36,13 @@ Use actual workspace-relative paths. Omit missing entries. Translate the labels.
 
 | Placeholder | Value |
 | --- | --- |
+| `<art_card_path>` | The Art Card for the selected artwork. |
 | `<finished_png_path>` | The finished PNG from the selected version. |
 | `<summary_path>` | The finished mod summary. |
 
 ```md
+[Art Card](<art_card_path>)
+
 [Finished PNG](<finished_png_path>)
 
 [Mod Page](<summary_path>)

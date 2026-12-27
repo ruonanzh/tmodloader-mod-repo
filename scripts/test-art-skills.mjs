@@ -155,6 +155,13 @@ test('Terrain block example extracts a vanilla tile sheet by key',()=>{
  assert.match(sample.key,/^Images\/Tiles_\d+$/)
  assert.ok(calls.some(p=>p.reference==='<'+sample.key.slice(7)+'_png>'))
 })
+test('Edited terrain previews use project PNGs without processing actions',()=>{
+ const calls=examples(read('2d-tile'))
+ for(const type of ['block','grass']){
+   const preview=calls.find(p=>p.type===type && !p.action)
+   assert.match(preview?.source ?? '',/^your_mods\/[^/]+\/\.preview\/.+\.png$/,type)
+ }
+})
 test('Tile and chair layouts retain their distinct strides and heights',()=>{
  const text=read('2d-tile')
  assert.match(text,/16 columns and 15 rows/)

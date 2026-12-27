@@ -12,10 +12,11 @@ const section = (name, title) =>
     .split("## " + title)[1]
     .split("\n## ")[0];
 
-test("General delivery links the PNG and summary", () => {
+test("General delivery links the Art Card, PNG and summary", () => {
   const reply = section("how-to-speak", "Deliver finished art");
   const example = reply.match(/```md\s+([\s\S]*?)```/)[1];
   const targets = [
+    ["[Art Card]", "<art_card_path>"],
     ["[Finished PNG]", "<finished_png_path>"],
     ["[Mod Page]", "<summary_path>"],
   ];

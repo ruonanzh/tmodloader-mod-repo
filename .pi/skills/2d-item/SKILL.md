@@ -297,11 +297,10 @@ Use `Item.DefaultToFood()` in `SetDefaults()` to configure the eating behavior a
 Before delivery, check the finished icon against the player's requested item and design.
 Direct reuse of an unchanged vanilla texture requires no Art Card.
 
-The art tools return an Art Card and a finished PNG for `item`, `animated_item` and `food`.
+Reuse the Art Card when it shows the finished artwork.
+For an existing PNG without a matching card, use `preview_2d_asset`.
 
 For animated items, check playback and the loop transition.
-
-For existing artwork without a card, use `preview_2d_asset`.
 
 Example: an existing item icon.
 
