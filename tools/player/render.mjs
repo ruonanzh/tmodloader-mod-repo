@@ -3,18 +3,17 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } f
 import { join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { markdownPath } from "../../.pi/lib/asset-worker.ts";
-import { readPaths, vanillaContentDir } from "../../.pi/lib/game-paths.ts";
+import { readPaths, vanillaContentDirs } from "../../.pi/lib/game-paths.ts";
 import { requirePlain } from "../../.pi/lib/mod-artifacts.ts";
 import { readSavedPlayer } from "./edit.mjs";
 
-function previewContentDir(workspace) {
+function previewContentDirs(workspace) {
   try {
-    const { gameDir, gameAssembly } = readPaths(workspace);
-    if (!gameDir || !gameAssembly) return;
-    const contentDir = vanillaContentDir(gameDir, gameAssembly);
-    if (statSync(join(contentDir, "Images"), { throwIfNoEntry: false })?.isDirectory()) return contentDir;
+    return vanillaContentDirs(readPaths(workspace)).filter(dir =>
+      statSync(join(dir, "Images"), { throwIfNoEntry: false })?.isDirectory());
   } catch {
     // Installation settings and game artwork are optional for a saved preview.
+    return [];
   }
 }
 
@@ -39,13 +38,13 @@ export async function renderPlayer(manifestPath, { lang = "en", expectedRevision
     assert.ok(!page || page.isFile(), "Expected a player preview file");
   }
   checkDestination();
-  const contentDir = previewContentDir(ctx.workspace);
+  const contentDirs = previewContentDirs(ctx.workspace);
   const [portraits, assets, { playerPage }] = await Promise.all([
-    contentDir && import("./portrait.mjs")
-      .then(({ portrait }) => portrait(summary, { contentDir }))
-      .catch(() => ({})),
+    contentDirs.length ? import("./portrait.mjs")
+      .then(({ portrait }) => portrait(summary, { contentDirs }))
+      .catch(() => ({})) : undefined,
     import("./assets.mjs")
-      .then(({ playerAssets }) => playerAssets(summary, { contentDir, projectDir: ctx.root, lang }))
+      .then(({ playerAssets }) => playerAssets(summary, { contentDirs, projectDir: ctx.root, lang }))
       .catch(() => ({ warnings: ["Item and buff artwork is unavailable."] })),
     import("./page.mjs"),
   ]);

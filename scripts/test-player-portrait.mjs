@@ -66,6 +66,18 @@ function contentFixture(t) {
   return { contentDir };
 }
 
+test("portrait combines loader armor with base body textures", runtime, async (t) => {
+  const options = contentFixture(t);
+  const overlay = join(options.contentDir, "loader");
+  mkdirSync(join(overlay, "Images"), { recursive: true });
+  writeFileSync(join(overlay, "Images", "Armor_Head_1.xnb"), xnb(40, 56, [[19, 20, [9, 99, 199, 255]]]));
+  const input = { ...summary, armor: [{ slot: 0, id: 89 }] };
+  const base = await portrait(input, options);
+  const result = await portrait(input, { ...options, contentDirs: [overlay, options.contentDir] });
+  assert.deepEqual(result.base, base.base);
+  assert.ok(pixels(decodePng(result.equipped)).some(([, , color]) => color[1] === 99));
+});
+
 function pixels(image) {
   const visible = [];
   for (let i = 0; i < image.rgba.length; i += 4) {

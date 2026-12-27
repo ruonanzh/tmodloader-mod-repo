@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { readPaths, vanillaContentDir } from "../.pi/lib/game-paths.ts";
+import { readPaths, vanillaContentDirs } from "../.pi/lib/game-paths.ts";
 import { desktopDotnet, desktopEnv } from "../.pi/lib/desktop-dotnet.ts";
 import { catalog, reader } from "../.pi/lib/asset-table.ts";
 import { searchAssets } from "../.pi/lib/asset-search.ts";
@@ -29,15 +29,17 @@ const json = (file: string) =>
 const dir = (path: string) =>
   lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
 const { cwd, params: p } = workerData;
-const { gameAssembly, gameDir, gameBuild, workshopDir } = readPaths(cwd);
+const paths = readPaths(cwd);
+const { gameAssembly, gameDir, gameBuild, workshopDir } = paths;
 type Row = {
   source: string;
   version: unknown;
   key: string;
   path: string;
 };
-const rows: Row[] = [];
-function scan(root: string, source: string, version: unknown) {
+const assets = new Map<string, Row>();
+const overrides = new Set<string>();
+function scan(root: string, source: string, version: unknown, overlay = false) {
   function walk(key: string) {
     const path = join(root, key);
     if (!dir(path)) return;
@@ -48,8 +50,11 @@ function scan(root: string, source: string, version: unknown) {
         file.isFile() &&
         (source === "vanilla" ? /\.xnb$/i : /\.png$/i).test(name)
       ) {
-        rows.push({
-          key: name.slice(0, -4),
+        const key = name.slice(0, -4);
+        if (assets.has(key)) continue;
+        if (overlay) overrides.add(key);
+        assets.set(key, {
+          key,
           path: join(path, file.name),
           source,
           version,
@@ -59,9 +64,33 @@ function scan(root: string, source: string, version: unknown) {
   }
   if (dir(root)) walk("Images");
 }
+function openReader() {
+  const dotnet = desktopDotnet();
+  const engine = spawn(dotnet, [reader(cwd)], {
+    windowsHide: true,
+    env: desktopEnv(dotnet),
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const lines = createInterface({ input: engine.stdout })[Symbol.asyncIterator]();
+  engine.stdin.on("error", () => {});
+  engine.on("error", () => engine.stdout.destroy());
+  return {
+    close: () => engine.stdin.end(),
+    async read(path: string) {
+      if (/[\r\n]/.test(path)) throw Error("Invalid path");
+      engine.stdin.write(path + "\n");
+      const line = await lines.next();
+      if (line.done) throw Error("Texture reader stopped.");
+      const data = JSON.parse(line.value);
+      if (data.error) throw Error(data.error);
+      return data;
+    },
+  };
+}
+let engine: ReturnType<typeof openReader> | undefined;
 async function run() {
-  const content =
-    gameDir && gameAssembly && vanillaContentDir(gameDir, gameAssembly);
+  const roots = vanillaContentDirs(paths);
+  const content = gameDir && roots.at(-1);
   if (
     !content ||
     !gameAssembly ||
@@ -79,7 +108,10 @@ async function run() {
   );
   const source = p.source ?? "vanilla";
   if (source === "vanilla") {
-    scan(content, source, gameBuild);
+    for (const root of roots) {
+      const overlay = root !== content;
+      scan(root, source, overlay ? paths.tmlBuild : gameBuild, overlay);
+    }
   } else if (
     workshopDir &&
     basename(workshopDir) === "105600" &&
@@ -100,11 +132,12 @@ async function run() {
       }
     }
   }
-  function describe(r: Row) {
+  const rows = [...assets.values()];
+  function describe(r: Row, actual?: { width: number; height: number }) {
     const tableKey = dimensions.has(r.key)
       ? r.key
       : lower.get(r.key.toLowerCase());
-    const expected = tableKey ? dimensions.get(tableKey) : undefined;
+    const expected = overrides.has(r.key) ? actual : tableKey ? dimensions.get(tableKey) : undefined;
     let size = r.source === "vanilla" ? expected : undefined;
     if (r.source !== "vanilla")
       try {
@@ -119,20 +152,28 @@ async function run() {
       caseMismatch: !!tableKey && tableKey !== r.key,
     };
   }
-  const byKey = (key: string) => rows.find((r) => r.key === key);
+  const byKey = (key: string) => assets.get(key);
   if (p.action === "search") {
     const matches = searchAssets(rows, aliases, p.query ?? "", p.type);
+    const items = [];
+    for (const r of matches) {
+      let { size } = describe(r);
+      // The base game's size table does not describe replacement textures.
+      if (overrides.has(r.key)) {
+        try {
+          const { width, height } = await (engine ??= openReader()).read(r.path);
+          size = { width, height };
+        } catch {
+          // Keep an unreadable result searchable without reporting a false size.
+        }
+      }
+      items.push({ source: r.source, key: r.key, score: r.score, size, names: aliases[r.key] });
+    }
     return {
       status: "PASS",
       gameBuild,
       total: matches.length,
-      items: matches.map((r) => ({
-        source: r.source,
-        key: r.key,
-        score: r.score,
-        size: describe(r).size,
-        names: aliases[r.key],
-      })),
+      items,
       message: matches.length
         ? undefined
         : "No file found in this build and source selection.",
@@ -170,17 +211,6 @@ async function run() {
       throw error;
     }
   }
-  const dotnet = desktopDotnet();
-  const engine = spawn(dotnet, [reader(cwd)], {
-    windowsHide: true,
-    env: desktopEnv(dotnet),
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  const lines = createInterface({ input: engine.stdout })[
-    Symbol.asyncIterator
-  ]();
-  engine.stdin.on("error", () => {});
-  engine.on("error", () => engine.stdout.destroy());
   async function extract(r: Row) {
     const bytes = readFileSync(r.path),
       digest = hash(bytes);
@@ -201,17 +231,12 @@ async function run() {
         metadata.sourceSha256 === digest &&
         hash(readFileSync(png)) === metadata.sha256
       )
-        return { ...describe(r), ...metadata, png, cacheHit: true };
+        return { ...describe(r, metadata.size), ...metadata, png, cacheHit: true };
     } catch {}
     let image: Buffer = bytes,
       lost = 0;
     if (r.source === "vanilla") {
-      if (/[\r\n]/.test(r.path)) throw Error("Invalid path");
-      engine.stdin.write(r.path + "\n");
-      const line = await lines.next();
-      if (line.done) throw Error("Texture reader stopped.");
-      const data = JSON.parse(line.value);
-      if (data.error) throw Error(data.error);
+      const data = await (engine ??= openReader()).read(r.path);
       if (data.sha256 !== digest) throw Error("Source changed. Retry.");
       const rgba = Buffer.from(data.rgba, "base64");
       lost = straightAlpha(rgba);
@@ -226,27 +251,23 @@ async function run() {
     };
     publish(png, image);
     publish(sidecar, JSON.stringify(metadata));
-    return { ...describe(r), ...metadata, png, cacheHit: false };
+    return { ...describe(r, metadata.size), ...metadata, png, cacheHit: false };
   }
   const items = [];
   let missing = 0,
     failed = 0;
-  try {
-    for (const [i, r] of targets.entries()) {
-      if (!r) {
-        missing++;
-        items.push({ missing: p.keys?.[i] ?? p.key });
-        continue;
-      }
-      try {
-        items.push(await extract(r));
-      } catch (e) {
-        failed++;
-        items.push({ ...r, error: (e as Error).message });
-      }
+  for (const [i, r] of targets.entries()) {
+    if (!r) {
+      missing++;
+      items.push({ missing: p.keys?.[i] ?? p.key });
+      continue;
     }
-  } finally {
-    engine.stdin.end();
+    try {
+      items.push(await extract(r));
+    } catch (e) {
+      failed++;
+      items.push({ ...r, error: (e as Error).message });
+    }
   }
   const success = items.length - missing - failed;
   const status = !success
@@ -299,6 +320,7 @@ async function run() {
   return { ...result, items };
 }
 run()
+  .finally(() => engine?.close())
   .then((data) => parentPort!.postMessage(data))
   .catch((e) => {
     throw e;

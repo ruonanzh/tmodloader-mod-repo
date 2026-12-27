@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { checkDimensions, encodePng, readPngSize } from "../../.pi/lib/art-png.ts";
 import { checkedPath, pathParts } from "../../.pi/lib/art-tool-files.ts";
 import { isExcludedInput } from "../../.pi/lib/tml-build.ts";
 import { openTextureReader } from "./xnb.mjs";
+import { vanillaImagePath } from "../../.pi/lib/game-paths.ts";
 
 const itemGroups = [
   "inventory", "armor", "dye", "miscEquips", "miscDyes", "bank", "bank2", "bank3", "bank4", "research",
@@ -230,7 +231,7 @@ function rawImage(bytes) {
   return encodePng({ width, height, rgba: bytes.subarray(12) });
 }
 
-export async function playerAssets(summary, { contentDir, projectDir, lang = "en" } = {}) {
+export async function playerAssets(summary, { contentDir, contentDirs = contentDir ? [contentDir] : [], projectDir, lang = "en" } = {}) {
   const zh = lang === "zh";
   const warnings = new Set();
   const missingIcons = new Set();
@@ -248,7 +249,8 @@ export async function playerAssets(summary, { contentDir, projectDir, lang = "en
   }
 
   async function vanillaIcon(key) {
-    return contentDir ? xnb(resolve(contentDir, "Images", key + ".xnb")) : null;
+    const path = vanillaImagePath(contentDirs, key);
+    return path ? xnb(path) : null;
   }
 
   async function customIcon(key, mod, root) {
@@ -292,7 +294,7 @@ export async function playerAssets(summary, { contentDir, projectDir, lang = "en
       const key = `${kind}_${entry.id}`;
       image = await icon(key, () => Number.isSafeInteger(entry.id) ? vanillaIcon(key) : Promise.resolve(null));
     }
-    if (!image && (contentDir || entry.mod)) missingIcons.add(label);
+    if (!image && (contentDirs.length || entry.mod)) missingIcons.add(label);
     const result = { ...entry, label, icon: image };
     if (kind === "Item" && entry.prefix > 0) {
       result.prefixLabel = prefixes[entry.prefix]?.[zh ? 1 : 0]

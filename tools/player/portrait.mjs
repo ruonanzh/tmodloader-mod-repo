@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { vanillaImagePath } from "../../.pi/lib/game-paths.ts";
 import { resolve } from "node:path";
 import { encodePng } from "../../.pi/lib/art-png.ts";
 import { renderBody } from "./body.mjs";
@@ -9,11 +9,10 @@ function isItem(item) {
   return item && (item.stack ?? 1) > 0 && (item.id > 0 || item.mod);
 }
 
-export async function portrait(summary, { contentDir }) {
+export async function portrait(summary, { contentDir, contentDirs = [contentDir] }) {
   if (
-    typeof contentDir !== "string" ||
-    !contentDir.trim() ||
-    /[\r\n]/.test(resolve(contentDir))
+    !contentDirs.length || contentDirs.some(dir =>
+      typeof dir !== "string" || !dir.trim() || /[\r\n]/.test(resolve(dir)))
   ) {
     throw Error("Pass the Terraria Content directory as contentDir.");
   }
@@ -46,9 +45,12 @@ export async function portrait(summary, { contentDir }) {
     if (!/^(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/.test(name)) {
       throw Error("Invalid portrait texture name: " + name);
     }
-    const path = resolve(contentDir, "Images", name + ".xnb");
     try {
-      if (!(await stat(path)).isFile()) throw Error("Expected a texture file.");
+      const path = vanillaImagePath(contentDirs, name);
+      if (!path) {
+        warnings.add("Missing portrait texture: " + name + ".");
+        return null;
+      }
       reader ??= Promise.resolve().then(openTextureReader);
       const { clipped, ...texture } = await (await reader).read(path, name);
       if (clipped)

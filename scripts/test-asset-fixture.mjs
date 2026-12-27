@@ -26,6 +26,7 @@ test(
     const cwd = mkdtempSync(join(tmpdir(), "asset-fixture-"));
     const gameDir = join(cwd, "game"),
       workshopDir = join(cwd, "105600");
+    const tmlDir = join(cwd, "loader");
     const paths = readPaths(process.cwd());
     assert(paths.gameDir && paths.gameAssembly);
     for (const dir of ["tools", ".pi/lib"])
@@ -37,6 +38,8 @@ test(
       join(cwd, ".gamer-agent.local.json"),
       JSON.stringify({
         gameDir,
+        tmlDir,
+        tmlBuild: "loader-build",
         workshopDir,
         gameAssembly: join(gameDir, "Terraria.exe"),
         gameBuild: paths.gameBuild,
@@ -236,6 +239,31 @@ test(
     );
     assert(!existsSync(join(cwd, "your_mods")));
     assert.equal(digest(), updated);
+    // Add an override after the base PNG has already been cached.
+    const overlay = join(tmlDir, images);
+    mkdirSync(overlay, { recursive: true });
+    const replacement = join(overlay, "Inventory_Back.xnb");
+    cpSync(join(vanillaContentDir(paths.gameDir, paths.gameAssembly), "Images", "Item_264.xnb"), replacement);
+    const extra = "Images/OnlyInLoader";
+    writeFileSync(join(overlay, "OnlyInLoader.xnb"), data);
+    const matches = await call({ action: "search", query: key });
+    assert.equal(matches.total, 1);
+    assert.deepEqual(matches.items[0].size, { width: 20, height: 12 });
+    const selected = await extract("vanilla");
+    assert.equal(selected.path, replacement);
+    assert.notEqual(selected.png, vanilla.png);
+    assert.deepEqual(selected.expected, selected.size);
+    assert.equal((await call({ action: "info", key })).item.png, selected.png);
+    assert.equal((await call({ action: "search", query: extra })).total, 1);
+    const keys = [key, extra];
+    const comparison = await call({ action: "preview", keys });
+    assert.equal(comparison.success, 2);
+    const list = JSON.parse(readFileSync((await call({ action: "batch", keys })).manifest));
+    assert.deepEqual(list.items.map(i => i.png), comparison.items.map(i => i.png));
+    assert.equal(list.items[0].png, selected.png);
+    assert.equal((await extract("1")).path, file);
+    unlinkSync(replacement);
+    assert.equal((await extract("vanilla")).png, vanilla.png);
     console.log({ initial, updated, cwd });
   },
 );

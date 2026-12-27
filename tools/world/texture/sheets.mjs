@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { readPaths, vanillaContentDir } from "../../../.pi/lib/game-paths.ts";
+import { readPaths, vanillaContentDirs, vanillaImagePath } from "../../../.pi/lib/game-paths.ts";
 import { decodePng, MAX_IMAGE_PIXELS } from "../../../.pi/lib/art-png.ts";
 import { modSource } from "../../../.pi/lib/mod-project.ts";
 import { paints, paintGroup, paintPixels, readXnbTexture } from "../../../vendor/tmodmanager/sprites.mjs";
@@ -88,11 +88,7 @@ function sourceLights(source, mod, lights) {
 }
 
 export function loadSheets(workspace, project, names, glow) {
-  const { tmlDir, gameDir, gameAssembly } = readPaths(workspace);
-  const dirs = [
-    tmlDir && join(tmlDir, "Content", "Images"),
-    gameDir && join(vanillaContentDir(gameDir, gameAssembly ?? join(gameDir, "Terraria.exe")), "Images"),
-  ].filter(Boolean);
+  const dirs = vanillaContentDirs(readPaths(workspace));
   let modImages;
   if (glow && names.size) {
     const lights = new Map();
@@ -114,13 +110,11 @@ export function loadSheets(workspace, project, names, glow) {
         const file = modImages.get(kind + ":" + mod) ?? modImages.get(mod);
         if (file) image = decodePng(readFileSync(file));
       } else {
-        for (const dir of dirs) {
-          const file = join(dir, name + ".xnb");
-          if (!existsSync(file)) continue;
+        const file = vanillaImagePath(dirs, name);
+        if (file) {
           const xnb = readFileSync(file);
-          if (xnb[5] & 128 && xnb.readUInt32LE(10) > MAX_IMAGE_PIXELS * 4 + 65536) break;
-          image = readXnbTexture(xnb);
-          break;
+          if (!(xnb[5] & 128) || xnb.readUInt32LE(10) <= MAX_IMAGE_PIXELS * 4 + 65536)
+            image = readXnbTexture(xnb);
         }
       }
       if (image) return { ...image, naturalWidth: image.width, naturalHeight: image.height };

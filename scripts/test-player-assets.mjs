@@ -72,6 +72,20 @@ test("vanilla items, research, prefixes and buffs keep their original summary va
   assert.equal(Object.hasOwn(item, "icon"), false);
 });
 
+test("player icons use loader overrides and fall back per texture", runtime, async (t) => {
+  const options = fixture(t);
+  const overlay = join(options.root, "loader", "Content");
+  const input = { inventory: [{ id: 8 }, { id: 3507 }], buffs: [{ id: 2 }] };
+  const base = await playerAssets(input, options);
+  const bytes = texture();
+  bytes.set([255, 0, 0, 255], bytes.length - 4);
+  for (const key of ["Item_8", "Buff_2"]) options.write(join(overlay, "Images", key + ".xnb"), bytes);
+  const result = await playerAssets(input, { ...options, contentDirs: [overlay, options.contentDir] });
+  assert.deepEqual([...decodePng(result.buffs[0].icon).rgba], [255, 0, 0, 255]);
+  assert.deepEqual(result.items.inventory[0].icon, result.buffs[0].icon);
+  assert.deepEqual(result.items.inventory[1].icon, base.items.inventory[1].icon);
+});
+
 test("project custom content resolves local PNGs, literal reuse and localized names", runtime, async (t) => {
   const options = fixture(t);
   const { modRoot, write, projectDir } = options;

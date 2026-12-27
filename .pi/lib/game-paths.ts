@@ -216,6 +216,23 @@ export function vanillaContentDir(gameDir: string, gameAssembly: string) {
     return join(gameDir, bundle, "Resources", "Content");
   return join(gameDir, "Content");
 }
+
+// TMLContentManager checks the loader's Content first, then Terraria's.
+export function vanillaContentDirs({ tmlDir, gameDir, gameAssembly }: Paths) {
+  const dirs: string[] = [];
+  if (tmlDir) dirs.push(join(tmlDir, "Content"));
+  if (gameDir)
+    dirs.push(vanillaContentDir(gameDir, gameAssembly ?? join(gameDir, "Terraria.exe")));
+  return dirs;
+}
+
+export function vanillaImagePath(dirs: string[], name: string) {
+  for (const dir of dirs) {
+    const path = join(dir, "Images", name + ".xnb");
+    if (statSync(path, { throwIfNoEntry: false })?.isFile()) return path;
+  }
+}
+
 function inspect(dir: string | undefined, id: string) {
   if (!dir || !isAbsolute(dir) || !isDir(dir)) return;
   const files =
