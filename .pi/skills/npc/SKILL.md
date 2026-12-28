@@ -88,6 +88,22 @@ Use [character animation](../2d-animation/SKILL.md) to create the artwork.
 For an existing animation, check the original frame layout and selection logic.
 For a custom animation, register the total frame count and select the frame in `FindFrame()`.
 
+### Align a grounded NPC
+
+Check the standing frame in the animation preview.
+Use the feet as the ground contact point.
+
+Example: the standing frame has 28 transparent pixels
+below the feet. The default NPC draw code adds 4 pixels
+at scale 1. Set the remaining offset in `SetDefaults()`.
+
+```csharp
+DrawOffsetY = 24f;
+```
+
+Keep the same offset throughout the walk cycle.
+For custom drawing, align the draw origin with the feet.
+
 ### Loop one action
 
 Example: eight flying frames, six ticks per frame.

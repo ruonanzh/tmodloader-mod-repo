@@ -75,7 +75,26 @@ export function previewGrid(frames: PngImage[]) {
   return { image: encodePng(canvas), zoom, order, reduction, w, h };
 }
 
+export function bottomMargin({ width, height, rgba }: PngImage) {
+  for (let i = rgba.length - 1; i >= 0; i -= 4) {
+    if (rgba[i]) return height - 1 - Math.floor(i / (width * 4));
+  }
+}
+
+export function animationMargins(frames: PngImage[]) {
+  const margins = frames.map(bottomMargin);
+  const visible = margins.filter((value) => value !== undefined);
+  if (!visible.length) return "";
+  const min = Math.min(...visible);
+  const max = Math.max(...visible);
+  const range = min === max ? min : `${min}–${max}`;
+  const first = margins[0];
+  return `Bottom transparent margin: ${range} px.` +
+    (first === undefined ? "" : `\nFrame 0: ${first} px below the visible sprite.`);
+}
+
 export function animationPreview(frames: PngImage[], video = false): ArtView[] {
+  const margins = video ? animationMargins(frames) : "";
   const { image, zoom, order, reduction } = previewGrid(frames);
   const label = video ? "game frames" : "frames";
   const check = video
@@ -85,6 +104,7 @@ export function animationPreview(frames: PngImage[], video = false): ArtView[] {
     {
       image,
       caption: [
+        margins,
         reduction,
         `All ${label} at ${zoom}, in playback order.${order}`,
         check,

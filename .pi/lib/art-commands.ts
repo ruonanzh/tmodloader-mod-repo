@@ -1,4 +1,4 @@
-import { previewGrid, itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
+import { animationMargins, previewGrid, itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -150,11 +150,11 @@ export async function previewArtwork(
       return { label, frames: rows as number[] };
     });
     // The agent sees each cell once, even when several actions reuse it.
-    const grid = previewGrid(
-      Array.from({ length: frames }, (_, i) =>
-        cropPixels(sheet, [0, i * height, width, height]),
-      ),
+    const cells = Array.from({ length: frames }, (_, i) =>
+      cropPixels(sheet, [0, i * height, width, height]),
     );
+    const margins = animationMargins(cells);
+    const grid = previewGrid(cells);
     const name = basename(source, extname(source));
     const stage = await loadItemStage(root, mod, signal, "guide");
     signal?.throwIfAborted();
@@ -179,6 +179,7 @@ export async function previewArtwork(
       `Frame size: ${width} × ${height} px`,
       "Frames: " + frames,
       `Sheet size: ${width} × ${sheet.height} px`,
+      margins,
       ...(sequences.length
         ? [
             "Actions:",
@@ -791,6 +792,9 @@ export async function artReply(
           " × " +
           details.characterHeight,
         "Game frame: " + details.width + " × " + details.height,
+        ...(typeof details.bottomMargin === "number"
+          ? [`Bottom transparent margin: ${details.bottomMargin} px.`]
+          : []),
         "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
       );
       lines.push(

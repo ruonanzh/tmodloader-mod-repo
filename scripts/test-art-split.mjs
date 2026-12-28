@@ -1868,6 +1868,9 @@ test("first_frame: offline character sizing adds motion space and groups paths o
     assert.equal(pixel(x + side), 0xff00ffff);
     const p = decodePng(bytes(d.path));
     assert.deepEqual([p.width, p.height], [width, width]);
+    const lastPixel = p.rgba.findLastIndex((alpha, i) => i % 4 === 3 && alpha);
+    const margin = p.height - 1 - Math.floor(lastPixel / (4 * p.width));
+    assert.ok(reply.content[0].text.includes(`Bottom transparent margin: ${margin} px.`));
     const row = p.rgba.subarray(
       2 * width * width,
       2 * width * width + 4 * width,
@@ -2342,6 +2345,7 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   assert.equal(p.details.ticksPerFrame, 12);
   assert.deepEqual(p.details.frames, frames);
   assert.match(p.content[0].text, /Source frames: 95, 12, 12, 0/);
+  assert.match(p.content[0].text, /Bottom transparent margin: .* px\.\nFrame 0: \d+ px below the visible sprite\./);
   assert.match(p.content.at(-1).text, /Animation Art Card/);
   assert.match(p.content.at(-1).text, /Sprite Sheet PNG/);
   const html = bytes(p.details.card).toString();
@@ -2534,6 +2538,7 @@ test("large frame previews reduce all frames and report their actual pixel size"
     rgba: Buffer.alloc(640 * 480 * 4, Buffer.from([i, 0, 0, 255])),
   }));
   const [{ caption, image }] = animationPreview(frames, true);
+  assert.match(caption, /Bottom transparent margin: 0 px\./);
   const im = decodePng(image);
   assert.ok(im.width <= 1600 && im.height <= 1600);
   assert.match(caption, /83%/);
@@ -2626,6 +2631,25 @@ test("preview zoom uses the complete layout with a shared 1600 px edge limit", a
   assert.equal(wide.zoom, "80%");
   const image = decodePng(wide.image);
   assert.deepEqual([image.width, image.height], [1600, 64]);
+});
+
+test("animation margins use original pixels and skip empty frames", async (t) => {
+  const { cwd, file, inspect } = await fixture(t, "preview");
+  const source = file("walk.png");
+  const rgba = Buffer.alloc(8 * 12 * 3 * 4);
+  const preview = async () => {
+    writeFileSync(join(cwd, source), encodePng({ width: 8, height: 36, rgba }));
+    return (await inspect({ type: "animation", source, frames: 3 })).content[0].text;
+  };
+  rgba[(6 * 8 + 1) * 4 + 3] = 255;
+  rgba[((24 + 9) * 8 + 3) * 4 + 3] = 1;
+  assert.match(await preview(), /Bottom transparent margin: 2–5 px\.\nFrame 0: 5 px below the visible sprite\./);
+  rgba.fill(0, 0, 12 * 8 * 4);
+  const caption = await preview();
+  assert.match(caption, /Bottom transparent margin: 2 px\./);
+  assert.doesNotMatch(caption, /Frame 0:/);
+  rgba.fill(0);
+  assert.doesNotMatch(await preview(), /Bottom transparent margin|Frame 0:/);
 });
 
 test("animation plays sheet actions but sends each source frame once in sheet order", async (t) => {

@@ -365,6 +365,8 @@ the animation code.
 Use the finished PNGs directly.
 
 Keep the game draw scale at 1.
+For a character that stands on the ground, check the
+bottom transparent margin of a standing frame.
 If the character changes position when switching
 actions, adjust the draw origin or position.
 

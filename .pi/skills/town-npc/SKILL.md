@@ -130,6 +130,9 @@ When reusing the Guide's animation, match its frame layout and the actions used 
 For example, replace the Guide's walking cells 2 through 15 with fourteen aligned walking poses.
 Keep the other required poses and the head texture.
 
+Check the bottom transparent margin of your own standing
+frame. Follow [Align a grounded NPC](../npc/SKILL.md#align-a-grounded-npc).
+
 For a custom layout, register the corresponding frame counts and implement the frame selection.
 See [town NPC art](../2d-town-npc/SKILL.md) for variants, interaction poses and walking cells.
 
