@@ -16,6 +16,8 @@ Use `find_game_asset` to compare them.
 
 Example: compare the bee mount with its wings and icons.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Item_2502","Images/Buff_132","Images/Mount_Bee","Images/Mount_BeeWings"]}
 ```
@@ -43,9 +45,13 @@ Keep the original frame order, margins and spacing.
 
 Example: recolor the Bunny mount.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Mount_Bunny"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Mount_Bunny_png>","mode":"gradient","gradient":["#182849","#68BADA","#F2FFFF"],"out":"your_mods/star/.preview/bunny_v1.png"}
@@ -80,6 +86,8 @@ Check both directions, ground contact and the transition into the air.
 Use [icons](../2d-icon/SKILL.md) for the summoning item and riding buff.
 The Bunny mount uses a carrot as its item icon.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Item_2428","Images/Buff_128","Images/Mount_Bunny"]}
 ```
@@ -88,6 +96,8 @@ The Bunny mount uses a carrot as its item icon.
 
 Example: check the entire sheet with `preview_2d_asset`.
 
+`preview_2d_asset`
+
 ```json
 {"type":"image","source":"your_mods/star/.preview/bunny_v1.png"}
 ```
@@ -95,9 +105,13 @@ Example: check the entire sheet with `preview_2d_asset`.
 Use the same frame numbers and rider offsets as in the mod.
 The two preview images show the first pose of the first action.
 
+`preview_2d_asset`
+
 ```json
 {"type":"mount","source":{"back":"your_mods/star/.preview/bunny_v1.png"},"frames":7,"heightBoost":20,"playerYOffsets":[14,14,16,18,22,22,14],"actions":{"Run":[0,1,2,3,4,5,6]}}
 ```
+
+`preview_2d_asset`
 
 ```json
 {"type":"mount","source":{"back":"your_mods/star/.preview/bee_v1.png","backExtra":"your_mods/star/.preview/wings_v1.png"},"frames":11,"heightBoost":16,"playerYOffsets":16,"actions":{"Flight":[5,6,7,8,9,10],"Idle":[0]}}

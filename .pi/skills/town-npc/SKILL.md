@@ -125,7 +125,12 @@ Verify normal and shimmer appearances separately if the NPC supports both.
 
 ## Use custom animations
 
-When reusing the Guide's animation, match its frame layout and the actions used by the resident.
+When reusing the Guide's animation, match its frame layout
+and the actions used by the resident.
+
+Use a left-facing sheet with the default Guide animation.
+For a right-facing original, mirror a copy of the complete
+vertical sheet. Keep the player's original PNG unchanged.
 
 For example, replace the Guide's walking cells 2 through 15 with fourteen aligned walking poses.
 Keep the other required poses and the head texture.
@@ -138,7 +143,7 @@ below the feet. The default NPC draw code adds 4 pixels
 at scale 1. Set the remaining offset in `SetDefaults()`.
 
 ```csharp
-DrawOffsetY = 30f;
+DrawOffsetY = 34f - 4f;
 ```
 
 Keep the same offset throughout the walk cycle.

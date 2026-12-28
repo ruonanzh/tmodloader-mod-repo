@@ -30,8 +30,12 @@ and actions that share frames.
 For a new animated character, follow
 [character animation](../2d-animation/SKILL.md).
 
-For a replacement, use the matching vanilla pose
-as a reference.
+For default NPC drawing, use a left-facing sprite.
+If the original faces right, mirror a copy of the sheet
+or adjust the [drawing direction](../npc/SKILL.md#set-the-facing-direction).
+
+For a replacement, match the facing direction
+and pose of the original vanilla sprite.
 
 Review the finished pose before assembly. For a page, use one scale and pitch, then crop each corrected cell.
 

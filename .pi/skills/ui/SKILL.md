@@ -18,15 +18,21 @@ Keep panel corners, borders, fill areas and transparent margins aligned with the
 
 Example: compare an inventory slot, panel, boss health bar and resource icons.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Inventory_Back","Images/UI/PanelBackground","Images/UI/UI_BossBar","Images/Heart","Images/Mana"]}
 ```
 
 Example: recolor a panel for a frost menu. The panel uses white pixels, so map white to the new color.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/UI/PanelBackground"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<PanelBackground_png>","mode":"map","map":{"#FFFFFF":"#77CDEF"},"out":"your_mods/star/.preview/panel_v1.png"}

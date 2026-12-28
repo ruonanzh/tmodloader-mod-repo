@@ -16,6 +16,8 @@ For a trail, check the [projectile texture](../2d-projectile/SKILL.md#projectile
 
 Match the effect to its draw call. Use `find_game_asset` to compare these examples.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Dust","Images/ItemFlame_105","Images/Glow_1","Images/Gore_1","Images/Chains_1","Images/Extra_113"]}
 ```
@@ -26,13 +28,19 @@ Check glow masks against the base sprite. Check fragments, beams and chains at t
 
 Example: recolor a flame and keep its transparent edges.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/ItemFlame_105"}
 ```
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"image","source":"<ItemFlame_105_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/flame_v1.png"}
 ```
+
+`preview_2d_asset`
 
 ```json
 {"type":"image","source":"your_mods/star/.preview/flame_v1.png"}

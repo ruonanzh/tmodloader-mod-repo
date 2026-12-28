@@ -88,17 +88,50 @@ Use [character animation](../2d-animation/SKILL.md) to create the artwork.
 For an existing animation, check the original frame layout and selection logic.
 For a custom animation, register the total frame count and select the frame in `FindFrame()`.
 
+### Set the facing direction
+
+Terraria's default NPC drawing flips the texture
+horizontally when `NPC.spriteDirection` is 1.
+
+When your AI controls the facing direction, match
+the original sprite to the intended direction.
+
+Example: the original sprite faces left.
+
+```csharp
+NPC.spriteDirection = NPC.direction;
+```
+
+Example: the original sprite faces right.
+
+```csharp
+NPC.spriteDirection = -NPC.direction;
+```
+
+For custom drawing, select the flip according to
+the original sprite and the intended direction.
+
 ### Align a grounded NPC
 
 Check the standing frame in the animation preview.
 Use the feet as the ground contact point.
 
-Example: the standing frame has 28 transparent pixels
-below the feet. The default NPC draw code adds 4 pixels
-at scale 1. Set the remaining offset in `SetDefaults()`.
+With default NPC drawing at scale 1, a positive
+`DrawOffsetY` moves the sprite down.
+The game already adds 4 pixels.
+
+Set the remaining offset in `SetDefaults()`.
+
+Example: 28 transparent pixels below the feet.
 
 ```csharp
-DrawOffsetY = 24f;
+DrawOffsetY = 28f - 4f;
+```
+
+Example: 20 transparent pixels below the feet.
+
+```csharp
+DrawOffsetY = 20f - 4f;
 ```
 
 Keep the same offset throughout the walk cycle.
@@ -154,6 +187,8 @@ See [combine character animations](../2d-sheet/SKILL.md#combine-character-animat
 
 Use `PreDraw()` to select a texture and drawing origin
 for each action.
+
+This example uses left-facing sprites.
 
 Example: an assassin uses separate walking and attack
 sheets. Both sheets have 144 by 116 frames.

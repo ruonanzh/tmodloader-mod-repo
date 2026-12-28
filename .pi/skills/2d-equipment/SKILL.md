@@ -47,19 +47,27 @@ Check the arm cells in `PlayerDrawLayers`. For balloons, check the attachment po
 
 Example: compare both hands of the Power Glove. Its two slots use different numbers.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Accessories/Acc_HandsOn_10","Images/Accessories/Acc_HandsOff_5"]}
 ```
 
 Example: recolor the worn Cobalt Shield. Item 156 uses shield slot 1.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Acc_Shield_1"}
 ```
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"image","source":"<Acc_Shield_1_png>","mode":"hue","targetColor":"#AB58EC","out":"your_mods/star/.preview/shield_v1.png"}
 ```
+
+`preview_2d_asset`
 
 ```json
 {"type":"image","source":"your_mods/star/.preview/shield_v1.png"}
@@ -86,6 +94,8 @@ cells in the original sprite sheets.
 
 ### Example: A helmet
 
+`preview_2d_asset`
+
 ```json
 {
   "type": "wearable",
@@ -96,6 +106,8 @@ cells in the original sprite sheets.
 ```
 
 ### Example: A complete armor set
+
+`preview_2d_asset`
 
 ```json
 {
@@ -110,6 +122,8 @@ cells in the original sprite sheets.
 
 ### Example: A backpack
 
+`preview_2d_asset`
+
 ```json
 {
   "type": "wearable",
@@ -120,6 +134,8 @@ cells in the original sprite sheets.
 ```
 
 ### Example: Wings
+
+`preview_2d_asset`
 
 ```json
 {
@@ -152,6 +168,8 @@ Examples:
 ### Example: Check a revised design
 
 Preview the revised PNG with the other selected equipment.
+
+`preview_2d_asset`
 
 ```json
 {

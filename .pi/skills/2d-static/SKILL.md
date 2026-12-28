@@ -22,6 +22,8 @@ If no suitable reference is available, generate from the prompt.
 
 Example: find a reference for a flaming longsword.
 
+`find_game_asset`
+
 ```json
 {"action":"search","source":"vanilla","type":"Item","query":"Volcano"}
 ```
@@ -48,6 +50,8 @@ Replace specific colors. Keep other colors unchanged.
 
 Example: brighten the highlights on a flame sword.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "recolor",
@@ -68,6 +72,8 @@ Change the hue and preserve shading. Gray pixels stay gray.
 
 Example: change the flame sword to purple.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "recolor",
@@ -85,6 +91,8 @@ Map brightness to colors from dark to light.
 This also works on grayscale images.
 
 Example: give the flame sword an icy blue palette.
+
+`process_2d_asset`
 
 ```json
 {
@@ -111,6 +119,8 @@ The tool automatically fits the visible subject to the target image and preserve
 
 Example: a flaming longsword with an obsidian crossguard.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -125,6 +135,8 @@ Example: a flaming longsword with an obsidian crossguard.
 
 Example: generate a flaming sword at a specific size.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -136,6 +148,8 @@ Example: generate a flaming sword at a specific size.
 ```
 
 Example: use the default 32 × 32 size.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -153,6 +167,8 @@ You can also supply a vanilla texture as `reference` for the style.
 
 Example: a flaming longsword based on the player's drawing.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -169,6 +185,8 @@ Example: a flaming longsword based on the player's drawing.
 Supply a palette only when the design requires specific colors.
 
 Example: a flaming longsword with a limited color palette.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -193,6 +211,8 @@ Example: a flaming longsword with a limited color palette.
 Use `generate_2d_asset` to process the cached PNG offline.
 
 Example: change the flame colors of a generated sword to purple.
+
+`generate_2d_asset`
 
 ```json
 {

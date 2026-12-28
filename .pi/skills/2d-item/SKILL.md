@@ -25,11 +25,15 @@ A higher `score` means a closer name match.
 
 Example: find a reference for a roast duck wrap.
 
+`find_game_asset`
+
 ```json
 {"action":"search","source":"vanilla","type":"Item","query":"roast duck wrap"}
 ```
 
 Example: compare the Ice Sickle and Death Sickle.
+
+`find_game_asset`
 
 ```json
 {
@@ -40,6 +44,8 @@ Example: compare the Ice Sickle and Death Sickle.
 ```
 
 Example: extract a known item texture.
+
+`find_game_asset`
 
 ```json
 {"action":"extract","source":"vanilla","key":"Images/Item_1306"}
@@ -57,9 +63,13 @@ Use `process_2d_asset` for recoloring.
 For a single icon from a sheet, crop the verified frame before changing its hue.
 Replace the example input paths with the selected PNG paths. Save outputs in the bound project.
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#3366FF","out":"your_mods/star/.preview/star_v1.png"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#9933FF","out":"your_mods/star/.preview/star_v2.png"}
@@ -80,6 +90,8 @@ after each frame.
 ### Animate a static icon
 
 Example: make a crystal sparkle with `process_2d_asset`.
+
+`process_2d_asset`
 
 ```json
 {
@@ -103,6 +115,8 @@ Example: make a crystal sparkle with `process_2d_asset`.
 ### Recolor an animation sheet
 
 Example: recolor a four-frame soul animation.
+
+`process_2d_asset`
 
 ```json
 {
@@ -134,6 +148,8 @@ Keep all three rows together.
 
 Example: recolor a vanilla apple.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "recolor",
@@ -162,6 +178,8 @@ Follow [static images](../2d-static/SKILL.md) for reference selection.
 
 Example: a flaming longsword.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -173,6 +191,8 @@ Example: a flaming longsword.
 ```
 
 Example: a new magic book without a game reference.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -196,6 +216,8 @@ The tool generates four frames and assembles the game PNG.
 
 Example: a magic book that turns its own pages.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -207,6 +229,8 @@ Example: a magic book that turns its own pages.
 ```
 
 Example: a spirit flame without a reference.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -226,6 +250,8 @@ The tool supplies the style reference and creates all three rows.
 
 Example: a blueberry burger.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -236,6 +262,8 @@ Example: a blueberry burger.
 ```
 
 Example: a strawberry cake based on the player's design.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -305,11 +333,15 @@ For animated items, check playback and the loop transition.
 
 Example: an existing item icon.
 
+`preview_2d_asset`
+
 ```json
 {"type":"item","source":"your_mods/star/.preview/star_v1.png"}
 ```
 
 Example: an existing animated item.
+
+`preview_2d_asset`
 
 ```json
 {
@@ -321,6 +353,8 @@ Example: an existing animated item.
 ```
 
 Example: an existing food sheet.
+
+`preview_2d_asset`
 
 ```json
 {"type":"food","source":"your_mods/burger/.preview/burger_v1.png"}

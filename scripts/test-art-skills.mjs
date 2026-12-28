@@ -261,3 +261,18 @@ test('Appearance, effects, environment and UI examples use game images and offli
     assert.ok(calls.some(p => p.action === 'recolor' && p.source && p.out && p.type === 'image'), name)
   }
 })
+
+test('each art JSON example names its tool directly above the block', () => {
+  for (const name of ['2d-art', ...pages.map(p => '2d-' + p), 'biome', 'ui', 'visual-effects']) {
+    const doc = read(name)
+    for (const match of doc.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)) {
+      const p = JSON.parse(match[1])
+      if (p.target) continue // game inspection
+      const tool = !p.action ? 'preview_2d_asset'
+        : ['search', 'extract', 'batch', 'preview'].includes(p.action) ? 'find_game_asset'
+        : ['generate', 'finish', 'resume'].includes(p.action) ? 'generate_2d_asset'
+        : 'process_2d_asset'
+      assert.equal(doc.slice(0, match.index).trimEnd().split('\n').at(-1).trim(), '`' + tool + '`', name + ' ' + match[1])
+    }
+  }
+})

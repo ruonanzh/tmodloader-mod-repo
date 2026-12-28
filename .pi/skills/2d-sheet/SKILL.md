@@ -14,6 +14,8 @@ Search by name when the resource key is unknown.
 
 Example: compare three ore tile sheets.
 
+`find_game_asset`
+
 ```json
 {
   "action": "preview",
@@ -54,18 +56,30 @@ Use the frame count from the game or the mod.
 
 Example: play a recolored Bunny sheet.
 
+`preview_2d_asset`
+
 ```json
 {"type":"animation","source":"your_mods/star/.preview/bunny_v1.png","frames":7}
 ```
 
 Example: play a four-frame flight cycle.
 
+`preview_2d_asset`
+
 ```json
 {"type":"animation","source":"your_mods/star/.preview/bat_v1.png","frames":4,"duration":0.4}
 ```
 
-Use the Art Card to check movement and alignment.
-Check the actual timing and behavior in the game.
+The first preview shows all frames in sheet order.
+
+When game textures are available, the second preview
+shows the Guide and frame 0 at the same pixel scale.
+Compare their visible size and facing direction.
+
+Both sprites are aligned to the ground for comparison.
+The preview does not apply the mod's drawing code.
+
+Use the Art Card to check movement and playback speed.
 
 ## Combine character animations
 
@@ -93,6 +107,8 @@ node tools/art-card/examples/combine-actions.mjs \
 - Attack: frames 8 through 13.
 
 Example: preview both actions from the combined sheet.
+
+`preview_2d_asset`
 
 ```json
 {

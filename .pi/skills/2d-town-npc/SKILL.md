@@ -23,6 +23,10 @@ For a new animated resident, follow
 [character animation](../2d-animation/SKILL.md).
 
 Describe alternating steps and opposite arm swings. Keep one scale, facing and baseline across cells. Preserve natural foot lifts.
+
+The Guide's original sprite faces left.
+When reusing the Guide's animation, match this direction
+across the complete sheet.
 For the Guide, keep standing 0 and airborne 1 separate. Walk uses 2 through 15.
 Check interactions at 16 through 20 and directional hands and accessories at 21 through 25 against actual reachable states.
 

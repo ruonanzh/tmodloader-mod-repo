@@ -76,6 +76,8 @@ player's request.
 
 ### Small animal
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -89,6 +91,8 @@ player's request.
 
 ### Town NPC
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -100,6 +104,8 @@ player's request.
 ```
 
 ### Humanoid enemy
+
+`generate_2d_asset`
 
 ```json
 {
@@ -113,6 +119,8 @@ player's request.
 
 ### Boss
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -124,6 +132,8 @@ player's request.
 ```
 
 ### Mount from a player image
+
+`generate_2d_asset`
 
 ```json
 {
@@ -142,6 +152,8 @@ Reuse the saved raw PNG to change the character
 size before approval.
 
 Example: make the fox smaller.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -183,6 +195,8 @@ Use the player's motion requirements.
 
 Example: keep the assassin walking in place.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -197,6 +211,8 @@ Example: keep the assassin walking in place.
 
 Example: repeat a complete wingbeat.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -210,6 +226,8 @@ Example: repeat a complete wingbeat.
 ### Attacking
 
 Example: return to the starting stance after one strike.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -226,6 +244,8 @@ Example: return to the starting stance after one strike.
 
 Example: the game creates the ice projectile separately.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -240,6 +260,8 @@ Example: the game creates the ice projectile separately.
 ## Resume a pending video
 
 Use the saved task ID.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -271,6 +293,8 @@ Use the `Game frame` dimensions returned by
 
 ### Uniform sampling
 
+`process_2d_asset`
+
 ```json
 {
   "action": "animate",
@@ -282,6 +306,8 @@ Use the `Game frame` dimensions returned by
 ```
 
 ### Select a walking cycle
+
+`process_2d_asset`
 
 ```json
 {
@@ -297,6 +323,8 @@ Use the `Game frame` dimensions returned by
 
 ### Select an attack
 
+`process_2d_asset`
+
 ```json
 {
   "action": "animate",
@@ -310,6 +338,8 @@ Use the `Game frame` dimensions returned by
 ```
 
 ### Select a greeting
+
+`process_2d_asset`
 
 ```json
 {
@@ -326,6 +356,8 @@ Use the `Game frame` dimensions returned by
 ### Hold a pose
 
 Repeat the charging pose to extend the preparation.
+
+`process_2d_asset`
 
 ```json
 {
@@ -344,6 +376,8 @@ Repeat the charging pose to extend the preparation.
 Reuse the MP4 and selected frames for local changes.
 
 Example: play a four-frame wingbeat in 0.4 seconds.
+
+`process_2d_asset`
 
 ```json
 {
@@ -365,8 +399,13 @@ the animation code.
 Use the finished PNGs directly.
 
 Keep the game draw scale at 1.
-For a character that stands on the ground, check the
+
+Keep the same facing direction across actions.
+Check the original facing direction of player-supplied artwork.
+
+For a grounded character, check the foot position and
 bottom transparent margin of a standing frame.
+
 If the character changes position when switching
 actions, adjust the draw origin or position.
 

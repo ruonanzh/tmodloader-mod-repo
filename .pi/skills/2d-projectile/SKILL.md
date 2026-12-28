@@ -25,9 +25,13 @@ Use [visual effects](../visual-effects/SKILL.md#choose-the-artwork) for the trai
 
 Example: recolor the Wooden Arrow projectile for an ice arrow.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Projectile_1"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Projectile_1_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/arrow_v1.png"}

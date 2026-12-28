@@ -33,6 +33,8 @@ The image shown in chat may have a different size or format.
 
 Example: inspect an attached PNG before a project is bound.
 
+`preview_2d_asset`
+
 ```json
 {
   "type": "image",
@@ -44,6 +46,8 @@ After binding the project, use `preview_2d_asset` to inspect
 and save the original PNG.
 
 Example: save a player-supplied sprite sheet.
+
+`preview_2d_asset`
 
 ```json
 {
@@ -124,15 +128,21 @@ One name can match several textures.
 
 Example: find references for a shield with a diamond emblem.
 
+`find_game_asset`
+
 ```json
 {"action":"search","query":"Cobalt Shield"}
 ```
+
+`find_game_asset`
 
 ```json
 {"action":"search","query":"Diamond","type":"Item"}
 ```
 
 Compare the inventory icon, worn shield and diamond.
+
+`find_game_asset`
 
 ```json
 {
@@ -149,6 +159,8 @@ Use the shield for dimensions and placement.
 Use the diamond for the emblem design.
 
 Example: find a reference for a new wooden chair.
+
+`find_game_asset`
 
 ```json
 {"action":"search","query":"Wooden Chair","type":"Tiles"}

@@ -16,13 +16,19 @@ Keep its transparent pixels and frame layout.
 
 Example: recolor the shirt layer of the first variant. Check the sleeves and the color applied by the game.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Player_0_6"}
 ```
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"image","source":"<Player_0_6_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/shirt_v1.png"}
 ```
+
+`preview_2d_asset`
 
 ```json
 {"type":"image","source":"your_mods/star/.preview/shirt_v1.png"}

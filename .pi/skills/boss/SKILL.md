@@ -116,7 +116,11 @@ and the [boss map head](../2d-icon/SKILL.md#npc-and-boss-map-heads) for each pha
 ## Animate an encounter
 
 Follow [NPC animation](../npc/SKILL.md#animate-a-custom-npc) for frame registration and selection.
-For a grounded boss, check the bottom transparent margin and follow [Align a grounded NPC](../npc/SKILL.md#align-a-grounded-npc).
+Check the [facing direction](../npc/SKILL.md#set-the-facing-direction)
+of the original sprite for each action.
+
+For a grounded boss, follow
+[Align a grounded NPC](../npc/SKILL.md#align-a-grounded-npc).
 Use the encounter state and timer to select the action.
 Keep projectile creation and damage in the AI.
 

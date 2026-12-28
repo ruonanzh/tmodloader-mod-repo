@@ -13,17 +13,25 @@ Use the same palette. Keep each silhouette and check the back hair and collar or
 
 Example: give style 65 violet shading.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Player_Hair_65"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Player_Hair_65_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/hair_v1.png"}
 ```
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Player_HairAlt_65"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Player_HairAlt_65_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/hair_alt_v1.png"}

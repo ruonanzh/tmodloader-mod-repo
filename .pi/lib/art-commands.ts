@@ -14,8 +14,8 @@ import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type MountOptions, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
-import { loadItemStage } from "./item-stage.ts";
-import { cropPixels, gridNotes, pixelatePng, resizeNearest } from "./static-art.ts";
+import { guideScene, loadItemStage } from "./item-stage.ts";
+import { cropPixels, gridNotes, pixelatePng, resizeNearest, subjectBounds } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -180,6 +180,10 @@ export async function previewArtwork(
         guide: stage?.guide && encodePng(stage.guide),
       },
     );
+    const first = cells[0];
+    const scene = stage?.guide && first.rgba.some((a, i) => i % 4 === 3 && a)
+      ? guideScene(stage, cropPixels(first, subjectBounds([first])))
+      : undefined;
     const caption = [
       "Offline animation preview.",
       `Frame size: ${width} × ${height} px`,
@@ -193,11 +197,24 @@ export async function previewArtwork(
           ]
         : []),
       grid.reduction,
-      `All frames at ${grid.zoom} zoom, in sprite sheet order.${grid.order}`,
+      `${scene ? "Image 1: " : ""}All frames at ${grid.zoom} zoom, in sprite sheet order.${grid.order}`,
       "Check the alignment, silhouette and outlines.",
     ]
       .filter(Boolean)
       .join("\n");
+    const artPreview = [{ image: grid.image, caption }];
+    if (scene) {
+      const comparison = previewGrid([scene]);
+      artPreview.push({
+        image: comparison.image,
+        caption: [
+          `Image 2: Ground comparison at ${comparison.zoom} zoom.`,
+          "Left: the vanilla Guide NPC. Right: frame 0 without mirroring.",
+          "Both sprites are aligned to the ground for comparison.",
+          "This preview does not apply your mod’s drawing code.",
+        ].join("\n"),
+      });
+    }
     return {
       ok: true,
       path: portablePath(root, resolve(root, source)),
@@ -209,7 +226,7 @@ export async function previewArtwork(
       width,
       height,
       frameCount: frames,
-      artPreview: [{ image: grid.image, caption }],
+      artPreview,
       notes: gridNotes(source, sheet),
     };
   }

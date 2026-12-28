@@ -17,6 +17,8 @@ Check which layers the scene draws in `ModSceneEffect`.
 
 Example: compare a background, cloud, rain, sun, moon and map background.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","keys":["Images/Background_12","Images/Cloud_1","Images/Rain","Images/Sun","Images/Moon_0","Images/MapBG1"]}
 ```
@@ -28,9 +30,13 @@ Use a separate 115 × 65 image for `MapBackground`.
 
 Example: give a cloud a violet tint.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Cloud_1"}
 ```
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Cloud_1_png>","mode":"gradient","gradient":["#1D123A","#7852BC","#F0DEFF"],"out":"your_mods/star/.preview/cloud_v1.png"}
@@ -38,6 +44,8 @@ Example: give a cloud a violet tint.
 
 For water, check the main texture, blocks, slopes and waterfall together.
 Recolor each matching sheet with the same palette. Keep the original transparency.
+
+`find_game_asset`
 
 ```json
 {"action":"preview","keys":["Images/Misc/water_0","Images/Liquid_0","Images/LiquidSlope_0","Images/Waterfall_0"]}

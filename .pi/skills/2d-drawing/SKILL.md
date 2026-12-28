@@ -31,6 +31,8 @@ The comparison image can display a different scale.
 
 Example: extract a diamond icon.
 
+`find_game_asset`
+
 ```json
 {"action":"extract","key":"Images/Item_182"}
 ```
@@ -186,6 +188,8 @@ If the silhouette is hard to see, you can use
 
 Example: improve the contrast of a helmet.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "outline",
@@ -195,6 +199,8 @@ Example: improve the contrast of a helmet.
 ```
 
 Example: apply uniform edge shading to a crystal.
+
+`process_2d_asset`
 
 ```json
 {
@@ -252,6 +258,8 @@ or limit the palette.
 
 Example: repair a shield with `process_2d_asset`.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "pixelate",
@@ -261,6 +269,8 @@ Example: repair a shield with `process_2d_asset`.
 ```
 
 Check the result with `preview_2d_asset`.
+
+`preview_2d_asset`
 
 ```json
 {
@@ -283,17 +293,23 @@ Some vanilla textures use a different grid. Compare the reference before you app
 
 Example: check a buff icon.
 
+`preview_2d_asset`
+
 ```json
 {"type":"image","source":"your_mods/star/.preview/frost_buff_v1.png"}
 ```
 
 Example: check a complete hair sheet.
 
+`preview_2d_asset`
+
 ```json
 {"type":"image","source":"your_mods/star/.preview/hair_v1.png"}
 ```
 
 Example: check an arrow after a local edit.
+
+`preview_2d_asset`
 
 ```json
 {"type":"image","source":"your_mods/star/.preview/arrow_v1.png"}

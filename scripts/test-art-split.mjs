@@ -2802,3 +2802,49 @@ test("image out preserves existing files and stays in the bound project", async 
   assert.ok(!readdirSync(join(cwd, file(""))).includes("unused.png"));
   assert.deepEqual(bytes(reference), png(16, 16));
 });
+
+test("animation ground comparison keeps frame zero unmirrored and skips an empty first frame", async t => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  const cache = join(cwd, ".preview/terraria-assets-v1");
+  mkdirSync(cache, { recursive: true });
+  mkdirSync(join(cwd, "tools"));
+  writeFileSync(join(cache, "Stage_12345678.png"), png(256, 128));
+  writeFileSync(join(cache, "NPC_22_12345678.png"), png(40, 56));
+  writeFileSync(join(cwd, "tools/find-game-asset-worker.ts"), `
+    import { workerData, parentPort } from "node:worker_threads";
+    import { join } from "node:path";
+    import { writeFileSync } from "node:fs";
+    import { randomUUID } from "node:crypto";
+    const dir = join(workerData.cwd, ".preview/terraria-assets-v1");
+    const manifest = join(dir, randomUUID() + ".json");
+    const items = workerData.params.keys.map(key => ({
+      png: join(dir, (key === "Images/NPC_22" ? "NPC_22" : "Stage") + "_12345678.png")
+    }));
+    writeFileSync(manifest, JSON.stringify({items}));
+    parentPort.postMessage({manifest, success: items.length});
+  `);
+  const source = file("walk.png");
+  const sheet = decodePng(png(20, 80));
+  sheet.rgba.fill(0, 0, 20 * 40 * 4);
+  sheet.rgba.writeUInt32BE(0xff0000ff, (20 * 27 + 5) * 4);
+  sheet.rgba.writeUInt32BE(0x00ff00ff, (20 * 27 + 6) * 4);
+  const original = encodePng(sheet);
+  writeFileSync(join(cwd, source), original);
+  const request = { type: "animation", source, frames: 2, actions: { Run: [1, 0] } };
+  const r = await inspect(request);
+  assert.deepEqual(r.content.map(c => c.type), ["text", "image", "text", "image", "text"]);
+  assert.match(r.content[0].text, /Frame 0: 12 px.*Image 1: All frames/s);
+  assert.match(r.content[2].text, /Image 2: Ground comparison at 3× zoom.*frame 0 without mirroring/s);
+  const im = decodePng(Buffer.from(r.content[3].data, "base64"));
+  const red = im.rgba.indexOf(Buffer.from([255,0,0,255]));
+  assert.ok(red >= 0);
+  assert.equal(im.rgba.readUInt32BE(red + 3 * 4), 0x00ff00ff);
+  assert.equal(Math.floor(red / 4 / im.width), (56 + 14 - 1) * 3);
+  assert.match(r.content[4].text, /Animation Art Card.*Sprite Sheet PNG/s);
+  assert.deepEqual(bytes(source), original);
+  sheet.rgba.fill(0, 0, 20 * 40 * 4);
+  writeFileSync(join(cwd, source), encodePng(sheet));
+  const blank = await inspect(request);
+  assert.deepEqual(blank.content.map(c => c.type), ["text", "image", "text"]);
+  assert.doesNotMatch(blank.content[0].text, /Image 1:/);
+});

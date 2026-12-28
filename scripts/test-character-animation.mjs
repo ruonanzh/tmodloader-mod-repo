@@ -83,3 +83,12 @@ test("the animation examples share each character's approved frame and canvas", 
   }
   assert.ok(firsts.size >= 2);
 });
+
+test("NPC drawing examples distinguish source direction and the default ground offset", () => {
+  const npc = skill("npc");
+  assert.match(npc, /NPC\.spriteDirection = NPC\.direction;/);
+  assert.match(npc, /NPC\.spriteDirection = -NPC\.direction;/);
+  assert.match(npc, /DrawOffsetY = 20f - 4f;/);
+  assert.match(skill("town-npc"), /DrawOffsetY = 34f - 4f;/);
+  for (const name of ["2d-npc", "boss"]) assert.match(skill(name), /npc\/SKILL.md#set-the-facing-direction/);
+});

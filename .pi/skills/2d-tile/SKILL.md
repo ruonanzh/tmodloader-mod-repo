@@ -52,6 +52,8 @@ Adapt these examples to the player's request.
 Example: change Gold Ore to green malachite.
 Replace the ore colors and keep the dirt transition colors unchanged.
 
+`process_2d_asset`
+
 ```json
 {
   "action": "recolor",
@@ -75,6 +77,8 @@ Replace the ore colors and keep the dirt transition colors unchanged.
 
 Example: recolor the wooden chair to blue.
 Crop the first pair of chair sprites, including both directions.
+
+`process_2d_asset`
 
 ```json
 {
@@ -102,6 +106,8 @@ Use its TileID to extract the complete tile sheet with `find_game_asset`.
 
 Example: Stone Block has TileID 1.
 
+`find_game_asset`
+
 ```json
 {
   "action": "extract",
@@ -114,6 +120,8 @@ Use the returned `item.png` path as the reference for a 288 × 270 tile sheet.
 For other special layouts, check the original drawing code.
 
 Example: extract several ore tile sheets together.
+
+`find_game_asset`
 
 ```json
 {
@@ -134,6 +142,8 @@ Adapt these examples to the player's request.
 
 Example: blue crystal ore with Gold Ore as the reference.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -148,6 +158,8 @@ Example: blue crystal ore with Gold Ore as the reference.
 
 Example: volcanic rock with Stone Block as the reference.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -161,6 +173,8 @@ Example: volcanic rock with Stone Block as the reference.
 ### Bricks
 
 Example: white marble bricks with Gray Brick as the reference.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -179,6 +193,8 @@ such as cherry blossoms, volcanic crust or crystal-covered dirt.
 
 Example: cherry blossom grass on dirt.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -196,6 +212,8 @@ Use `preview_2d_asset` for completed 4 × 4 terrain sheets.
 
 Example: an edited crystal ore block.
 
+`preview_2d_asset`
+
 ```json
 {
   "type": "block",
@@ -204,6 +222,8 @@ Example: an edited crystal ore block.
 ```
 
 Example: an edited cherry blossom grass surface.
+
+`preview_2d_asset`
 
 ```json
 {
@@ -219,17 +239,23 @@ For a replacement, keep the original frame layout. For a new plant, extract just
 
 Example: preview a flower sheet, mushrooms and flowering vines with `find_game_asset`.
 
+`find_game_asset`
+
 ```json
 {"action":"preview","source":"vanilla","keys":["Images/Tiles_3","Images/Tiles_71","Images/Tiles_382"]}
 ```
 
 Example: recolor a single flower from the extracted `Tiles_3` sheet.
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"image","source":"<Tiles_3_png>","crop":[378,0,16,20],"mode":"hue","targetColor":"#AC68F5","out":"your_mods/grove/.preview/bloom_v1.png"}
 ```
 
 Example: extract the three forest tree textures.
+
+`find_game_asset`
 
 ```json
 {"action":"batch","source":"vanilla","keys":["Images/Tiles_5","Images/Tree_Branches_0","Images/Tree_Tops_0"]}
@@ -239,6 +265,8 @@ Use the first 176 × 264 page of `Tiles_5` for the forest trunk.
 Keep all three canopy frames and both columns of branches.
 
 Example: recolor the canopy. For leaves only, add a mask.
+
+`process_2d_asset`
 
 ```json
 {"action":"recolor","type":"image","source":"<Tree_Tops_0_png>","mode":"hue","targetColor":"#AC68F5","out":"your_mods/grove/.preview/tops_v1.png"}
@@ -252,17 +280,23 @@ Use `wall` for a background wall. For AI generation, describe one repeat unit.
 
 Example: generate a crystal wall.
 
+`generate_2d_asset`
+
 ```json
 {"action":"generate","type":"wall","prompt":"Dark sapphire crystal with a branching cyan vein.","out":"your_mods/crystal/.preview/wall_v1.png"}
 ```
 
 Example: recolor a [Gray Brick Wall](../../../docs/game-data/walls.tsv) offline.
 
+`process_2d_asset`
+
 ```json
 {"action":"recolor","type":"wall","source":"<Wall_5_png>","mode":"gradient","gradient":["#10091C","#8855CC","#F1DCFF"],"out":"your_mods/crystal/.preview/brick_v1.png"}
 ```
 
 Example: preview an edited wall sheet with `preview_2d_asset`.
+
+`preview_2d_asset`
 
 ```json
 {"type":"wall","source":"your_mods/crystal/.preview/wall_v1.png"}
@@ -284,6 +318,8 @@ Adapt these examples to the player's request.
 
 Example: a crystal workbench with a vanilla reference.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -298,6 +334,8 @@ Example: a crystal workbench with a vanilla reference.
 ### Switchable furniture
 
 Example: a lamp based on the player's design.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -317,6 +355,8 @@ Example: a lamp based on the player's design.
 ### Combined states
 
 Example: a television and a storage cabinet.
+
+`generate_2d_asset`
 
 ```json
 {
@@ -346,6 +386,8 @@ An open door shows its front and occupies 2 × 3 tiles.
 
 Generate both views with `generate_2d_asset`.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "generate",
@@ -373,6 +415,8 @@ const open = cut(raw, [w, 0, w, raw.height]);
 
 Save each view as a PNG. Finish both views offline.
 
+`generate_2d_asset`
+
 ```json
 {
   "action": "finish",
@@ -382,6 +426,8 @@ Save each view as a PNG. Finish both views offline.
   "out": "your_mods/lab/.preview/Shut.png"
 }
 ```
+
+`generate_2d_asset`
 
 ```json
 {
@@ -424,6 +470,8 @@ paste(result, screen, cut(on, screen));
 See [sprite sheets](../2d-sheet/SKILL.md) for PNG helpers and assembly.
 
 Example: use `preview_2d_asset` after editing the tile sheet.
+
+`preview_2d_asset`
 
 ```json
 {
