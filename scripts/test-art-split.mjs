@@ -81,16 +81,16 @@ test("image preview checks the original grid and returns one inline PNG without 
     content.map((c) => c.type),
     ["text", "image"],
   );
-  assert.match(content[0].text, /16 × 16.*4×.*WARN:.*pixelate/s);
+  assert.match(content[0].text, /16 × 16.*16×.*WARN:.*pixelate/s);
   assert.doesNotMatch(content[0].text, /Art Card|modpage/);
   assert.equal(details.card, undefined);
   const result = decodePng(Buffer.from(content[1].data, "base64"));
-  assert.deepEqual([result.width, result.height], [64, 64]);
-  for (let y = 0; y < 64; y++)
-    for (let x = 0; x < 64; x++)
+  assert.deepEqual([result.width, result.height], [256, 256]);
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++)
       assert.equal(
-        result.rgba.readUInt32BE((y * 64 + x) * 4),
-        input.rgba.readUInt32BE(((y >> 2) * 16 + (x >> 2)) * 4),
+        result.rgba.readUInt32BE((y * 256 + x) * 4),
+        input.rgba.readUInt32BE(((y >> 4) * 16 + (x >> 4)) * 4),
       );
   assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
   assert.deepEqual(bytes(reference), png);
@@ -108,7 +108,11 @@ test("image preview keeps complete extracted sheets, including gaps and the last
   ctx.sessionManager.getEntries = () => [];
   for (const [w, h, pw, ph, zoom] of [
     [40, 1120, 40, 1120, "1"],
-    [360, 224, 1440, 896, "4"],
+    [360, 224, 720, 448, "2"],
+    [48, 32, 384, 256, "8"],
+    [22, 26, 264, 312, "12"],
+    [112, 100, 336, 300, "3"],
+    [256, 512, 256, 512, "1"],
     [32, 640, 64, 1280, "2"],
     [200, 3200, 100, 1600, "0.5"],
     [400, 60, 1600, 240, "4"],
@@ -2498,7 +2502,7 @@ test("missing game textures show finished item and food sprites without simulate
   const item = await inspect({ type: "item", source: reference });
   assert.match(
     item.content[0].text,
-    /Game textures unavailable.*Finished item PNG at 4×/s,
+    /Game textures unavailable.*Finished item PNG at 16×/s,
   );
   const food = file("snack.png");
   writeFileSync(join(cwd, food), png(40, 126));
@@ -2572,4 +2576,39 @@ test("Guide and character share a ground line and scale on a large stage", async
   assert.equal(count(ground, 1), image.width);
   assert.equal(count(ground - 132, 3), 164);
   assert.equal(count(ground - 133, 3), 0);
+});
+
+test("preview zoom uses the complete layout and keeps separate frame and image limits", async () => {
+  const { previewScale, previewGrid, previewStrip } =
+    await import("../.pi/lib/art-context.ts");
+  for (const [w, h, expected] of [
+    [16, 16, 16],
+    [22, 22, 12],
+    [48, 32, 8],
+    [80, 72, 4],
+    [112, 100, 3],
+    [256, 256, 1],
+    [512, 512, 1],
+    [40, 1120, 1],
+    [3200, 40, 0.5],
+  ]) {
+    assert.equal(previewScale(w, h), expected);
+    assert.equal(previewScale(h, w), expected);
+  }
+  const frame = (width, height) => ({
+    width,
+    height,
+    rgba: Buffer.alloc(width * height * 4),
+  });
+  const sheet = previewGrid(Array(4).fill(frame(32, 32)));
+  assert.equal(sheet.zoom, "4×");
+  const book = decodePng(sheet.image);
+  assert.deepEqual([book.width, book.height], [264, 264]);
+  assert.match(sheet.order, /left to right/);
+  const big = previewGrid(Array(12).fill(frame(320, 240)));
+  assert.equal(big.zoom, "0.6×");
+  const wide = previewStrip([frame(1100, 80), frame(900, 80)]);
+  assert.equal(wide.zoom, "0.8×");
+  const image = decodePng(wide.image);
+  assert.deepEqual([image.width, image.height], [1600, 64]);
 });

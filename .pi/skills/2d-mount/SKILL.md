@@ -105,3 +105,4 @@ The two preview images show the first pose of the first action.
 
 Check the rider and layer order in the game.
 Share the Mount Art Card, the selected sheet and the icons. Include the Animation Art Card when available.
+Use the mounted character PNG in chat and on the Mod Page.

@@ -1,4 +1,4 @@
-import { itemPreview, type ArtView } from "./art-context.ts";
+import { itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -44,7 +44,6 @@ import {
 
 type Command = Partial<ArtParams> & { action: string };
 type Result = Record<string, unknown>;
-const maxPreviewEdge = 1600;
 
 function binding(ctx: ArtToolContext) {
   const root = realpathSync.native(ctx.cwd);
@@ -96,8 +95,7 @@ export async function previewArtwork(
       !image.rgba.some((value, i) => i % 4 === 3 && value !== 0)
     )
       notes.push("NOTE: This PNG has no visible pixels.");
-    const ratio = maxPreviewEdge / Math.max(width, height);
-    const scale = ratio < 1 ? ratio : Math.min(4, Math.floor(ratio));
+    const scale = previewScale(width, height);
     const previewWidth = Math.max(1, Math.round(width * scale));
     const previewHeight = Math.max(1, Math.round(height * scale));
     const imagePreview =
@@ -628,11 +626,10 @@ export async function artReply(
   if (Buffer.isBuffer(details.imagePreview)) {
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
-    const zoom = Number(scale.toPrecision(6));
     lines.push(
       "Image: " + output,
       `Original size: ${details.width} × ${details.height} px`,
-      `Preview: ${zoom === scale ? "" : "~"}${zoom}× nearest-neighbor (${size})`,
+      `Preview: ${zoomLabel(scale)} nearest-neighbor (${size})`,
     );
     if (Array.isArray(details.notes) && !details.notes.length)
       lines.push("Pixel grid: Consistent 2 × 2");
@@ -667,7 +664,15 @@ export async function artReply(
   } else if (png) {
     if (Array.isArray(details.wearable)) {
       lines.push(
-        (details.mount ? "[Mount Art Card](" : "[Art Card](") + markdownPath(String(details.card)) + ")",
+        (details.mount
+          ? "[Mounted character PNG]("
+          : "[Equipped character PNG](") +
+          markdownPath(String(details.character)) +
+          ")",
+        "",
+        (details.mount ? "[Mount Art Card](" : "[Art Card](") +
+          markdownPath(String(details.card)) +
+          ")",
       );
       for (const { slot, path } of details.wearable) {
         const label = details.wearable.length === 1 ? "Finished" : slot;

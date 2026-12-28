@@ -4,22 +4,42 @@ import type { ItemScenes } from "./item-scenes.ts";
 
 export type ArtView = { caption: string; image: Buffer };
 
-// All cells have the same dimensions. Prefer a single row at 2x or more.
-// Wrap long sequences before reducing below 1x. Never drop a frame.
-export function previewGrid(frames: PngImage[], maxZoom: number) {
+// Scale the complete layout, never the individual sprites in it.
+export function previewScale(
+  width: number,
+  height: number,
+  maxWidth = 1600,
+  maxHeight = maxWidth,
+) {
+  const fit = Math.min(maxWidth / width, maxHeight / height);
+  return fit < 1
+    ? fit
+    : Math.min(Math.floor(fit), Math.ceil(256 / Math.min(width, height)));
+}
+
+export function zoomLabel(scale: number) {
+  const value = Number(scale.toPrecision(6));
+  return (scale === value ? "" : "~") + value + "×";
+}
+
+// Prefer the first layout that reaches the target. If none fits, use the
+// largest available integer zoom. Reduce only when necessary. Keep all frames.
+export function previewGrid(frames: PngImage[]) {
   const { width, height } = frames[0];
   const count = frames.length;
   let columns = 1,
     scale = 0;
   for (let c = count; c >= 1; c--) {
     const rows = Math.ceil(count / c);
-    const fit = Math.min(maxZoom, 768 / (width * c), 512 / (height * rows));
-    const zoom = fit >= 1 ? Math.floor(fit) : fit;
-    if (zoom > scale) {
+    if (Math.ceil(count / rows) < c) continue; // Same row count with fewer empty cells.
+    const zoom = previewScale(width * c, height * rows, 768, 512);
+    const enough =
+      zoom >= 1 && zoom * Math.min(width * c, height * rows) >= 256;
+    if (enough || zoom > scale) {
       columns = c;
       scale = zoom;
     }
-    if (rows === 1 && zoom >= 2) break;
+    if (enough) break;
   }
   const rows = Math.ceil(count / columns);
   const w = Math.max(1, Math.floor(width * scale)),
@@ -39,24 +59,24 @@ export function previewGrid(frames: PngImage[], maxZoom: number) {
       Math.max(1, scale),
     );
   });
-  const zoom = scale >= 1 ? scale + "×" : "";
+  const zoom = zoomLabel(scale);
   const order =
     rows > 1
       ? "\nRead each row from left to right, then continue from top to bottom."
       : "";
-  const reduction = zoom
-    ? ""
-    : "Reduced preview. Each frame is " +
-      w +
-      " × " +
-      h +
-      " px in this preview.";
+  const reduction =
+    scale >= 1
+      ? ""
+      : "Reduced preview. Each frame is " +
+        w +
+        " × " +
+        h +
+        " px in this preview.";
   return { image: encodePng(canvas), zoom, order, reduction, w, h };
 }
 
 export function animationPreview(frames: PngImage[], video = false): ArtView[] {
-  const { image, zoom, order, reduction } = previewGrid(frames, video ? 3 : 4);
-  const scale = zoom ? " at " + zoom : "";
+  const { image, zoom, order, reduction } = previewGrid(frames);
   const label = video ? "game frames" : "frames";
   const check = video
     ? "Check for clipping and unintended shifts."
@@ -66,7 +86,7 @@ export function animationPreview(frames: PngImage[], video = false): ArtView[] {
       image,
       caption: [
         reduction,
-        `All ${label}${scale}, in playback order.${order}`,
+        `All ${label} at ${zoom}, in playback order.${order}`,
         check,
       ]
         .filter(Boolean)
@@ -81,11 +101,10 @@ export function itemPreview(
   food?: Buffer[],
 ): ArtView[] {
   if (!scenes || (food && (!scenes.right || !scenes.plate))) {
-    const { image, zoom, order, w, h } = previewGrid(
+    const { image, zoom, order, reduction } = previewGrid(
       (food ?? [png]).map((b) => decodePng(b)),
-      4,
     );
-    const size = zoom ? zoom + " zoom" : w + " × " + h + " px";
+    const size = zoom + " zoom";
     const caption =
       "Game textures unavailable.\n" +
       (food
@@ -94,17 +113,14 @@ export function itemPreview(
           ".\nLeft to right: inventory and world, held, plated." +
           order
         : "Finished item PNG at " + size + ".");
-    return [{ caption, image }];
+    return [
+      { caption: [caption, reduction].filter(Boolean).join("\n"), image },
+    ];
   }
   const parts = food
     ? [scenes.slot, scenes.right!, scenes.plate!]
     : [scenes.slot, scenes.world];
-  const scale = 2;
-  const image = strip(
-    parts.map((s) => s.finished),
-    scale,
-  );
-  const zoom = scale + "×";
+  const { image, zoom } = strip(parts.map((s) => s.finished));
   const caption = food
     ? "Offline food preview at " +
       zoom +
@@ -115,24 +131,34 @@ export function itemPreview(
   return [{ caption, image }];
 }
 
-function strip(buffers: Buffer[], scale: number) {
-  const parts = buffers.map((b) => decodePng(b));
-  const canvas = newImage(
-    parts.reduce((n, p) => n + p.width * scale, 8 * (parts.length - 1)),
-    Math.max(...parts.map((p) => p.height)) * scale,
+function strip(buffers: Buffer[]) {
+  return previewStrip(
+    buffers.map((b) => decodePng(b)),
+    8,
   );
+}
+
+export function previewStrip(parts: PngImage[], gap = 0) {
+  const width = parts.reduce((n, p) => n + p.width, 0);
+  const height = Math.max(...parts.map((p) => p.height));
+  const spacing = gap * (parts.length - 1);
+  const scale = previewScale(width, height, 1600 - spacing, 1600);
+  const z = Math.max(1, scale);
+  const canvas = newImage(width * z + spacing, height * z);
   let x = 0;
-  for (const p of parts) {
-    blitNearest(
-      canvas,
-      p,
-      x,
-      Math.floor((canvas.height - p.height * scale) / 2),
-      scale,
-    );
-    x += p.width * scale + 8;
+  for (const part of parts) {
+    blitNearest(canvas, part, x, Math.floor((height - part.height) / 2) * z, z);
+    x += part.width * z + gap;
   }
-  return encodePng(canvas);
+  const result =
+    scale < 1
+      ? resizeNearest(
+          canvas,
+          Math.max(1, Math.round(canvas.width * scale)),
+          Math.max(1, Math.round(height * scale)),
+        )
+      : canvas;
+  return { image: encodePng(result), zoom: zoomLabel(scale) };
 }
 
 export function terrainPreview(
@@ -140,7 +166,7 @@ export function terrainPreview(
   kind: "block" | "grass" | "wall",
 ): ArtView[] {
   const { shapes, surface, dirt } = views;
-  const image = strip([shapes, surface, dirt], 1);
+  const { image, zoom } = strip([shapes, surface, dirt]);
   const caption = {
     block:
       "Left to right: block connections, continuous surface, contact with dirt.\nCheck for gaps at corners and seams between tiles.",
@@ -149,7 +175,10 @@ export function terrainPreview(
     wall: "Left to right: wall connections, continuous surface, window opening.\nCheck the seams and the edges around the opening.",
   }[kind];
   return [
-    { image, caption: "Offline " + kind + " preview at 1×.\n" + caption },
+    {
+      image,
+      caption: "Offline " + kind + " preview at " + zoom + ".\n" + caption,
+    },
   ];
 }
 
@@ -157,10 +186,10 @@ export function furniturePreview(
   frames: PngImage[],
   states: string[],
 ): ArtView[] {
-  const { image, zoom, order, reduction } = previewGrid(frames, 4);
+  const { image, zoom, order, reduction } = previewGrid(frames);
   const multiple = frames.length > 1;
   const captions = [
-    "Offline furniture preview" + (zoom ? " at " + zoom + " zoom." : "."),
+    "Offline furniture preview at " + zoom + " zoom.",
     reduction,
     multiple ? "States in display order:" + order : "",
     ...states.map((name, i) => (multiple ? i + 1 + ". " + name : name)),

@@ -204,13 +204,8 @@ export async function generateFirstFrame(
   const stage = await loadItemStage(root, mod, signal, "guide");
   const player = playerSprite(stage);
   const scene = stage && guideScene(stage, character);
-  const comparison = previewGrid(
-    [scene ?? character],
-    scene && scene.width > 192 ? 2 : 4,
-  );
-  const scale = comparison.zoom
-    ? comparison.zoom + " zoom"
-    : comparison.w + " × " + comparison.h + " px";
+  const comparison = previewGrid([scene ?? character]);
+  const scale = comparison.zoom + " zoom";
   const caption = scene
     ? "Image 2: Offline game preview at " +
       scale +
@@ -237,7 +232,10 @@ export async function generateFirstFrame(
           "Image 1: The original video first frame.\nCheck the design and space for movement.",
         image: firstFrame,
       },
-      { caption, image: comparison.image },
+      {
+        caption: [caption, comparison.reduction].filter(Boolean).join("\n"),
+        image: comparison.image,
+      },
     ],
     ...publishArtwork(root, mod, out, png, html, undefined, {
       firstFrame,

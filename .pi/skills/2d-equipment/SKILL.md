@@ -78,7 +78,7 @@ Use the worn sprite sheets for `head`, `body`, `legs`,
 See [inventory icons](../2d-icon/SKILL.md#inventory-icons) for the matching icon
 and [item artwork](../2d-item/SKILL.md) for its in-game views.
 
-Compare the two returned images at 4× zoom.
+Check the zoom shown for each image before comparing them.
 The second image shows the standing pose from the Art Card.
 
 Use the Art Card to check movement and the corresponding
@@ -171,6 +171,7 @@ Check custom drawing and animation in the game when needed.
 ### Deliver the design card
 
 Share the final Art Card and worn PNG links with the player.
+Use the equipped character PNG in chat and on the Mod Page.
 
 Example:
 

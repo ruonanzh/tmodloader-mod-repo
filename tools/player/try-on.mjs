@@ -6,6 +6,7 @@ import {
   vanillaContentDirs,
   vanillaImagePath,
 } from "../../.pi/lib/game-paths.ts";
+import { previewStrip } from "../../.pi/lib/art-context.ts";
 import { overlay } from "../../.pi/lib/art-wear.ts";
 import { decodePng, encodePng } from "../../.pi/lib/art-png.ts";
 import { newImage, blitNearest, cropPixels } from "../../.pi/lib/static-art.ts";
@@ -116,29 +117,18 @@ export async function inspectionImages(parts, { bare, frames }) {
       pieces.push(frame);
     }
   }
-  return {
-    equipment: strip(pieces),
-    comparison: strip([bare, frames[index][0]]),
-  };
+  return characterPreview(pieces, bare, frames[index][0]);
 }
 
-function strip(images) {
-  const zoom = 4;
-  const width = images.reduce((sum, i) => sum + i.width, 0);
-  const height = Math.max(...images.map((i) => i.height));
-  const result = newImage(width * zoom, height * zoom);
-  let left = 0;
-  for (const image of images) {
-    blitNearest(
-      result,
-      image,
-      left,
-      Math.floor((height - image.height) / 2) * zoom,
-      zoom,
-    );
-    left += image.width * zoom;
-  }
-  return encodePng(result);
+function characterPreview(pieces, bare, character) {
+  const layers = previewStrip(pieces);
+  const pair = previewStrip([bare, character]);
+  return {
+    equipment: layers.image,
+    comparison: pair.image,
+    zoom: [layers.zoom, pair.zoom],
+    character: previewStrip([character]).image,
+  };
 }
 
 // Stack both views in one PNG. The card mirrors the equipped view for left.
@@ -259,7 +249,7 @@ export async function mountPreview(parts, read, options) {
   const bare = overlay(size, [{ offset: at(0) }], [base]);
   const film = newImage(size[0] * frames, size[1] * 3);
   const cells = [];
-  let comparison, equipment;
+  let inspection;
   for (let i = 0; i < frames; i++) {
     const pieces = entries.map(([, im]) =>
       cropPixels(im, [0, i * h, w, h - 2]),
@@ -279,16 +269,14 @@ export async function mountPreview(parts, read, options) {
       ),
     );
     if (i === first) {
-      equipment = strip(pieces);
-      comparison = strip([bare, mounted]);
+      inspection = characterPreview(pieces, bare, mounted);
     }
   }
   return {
     bare: encodePng(bare),
     strip: encodePng(film),
     cells,
-    equipment,
-    comparison,
+    ...inspection,
     sequences,
   };
 }

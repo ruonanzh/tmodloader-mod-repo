@@ -27,14 +27,14 @@ export type MountOptions = {
 function describeMount(
   parts: { slot: string; path: string }[],
   action: string,
+  zoom: [string, string],
 ) {
   return [
     [
       "Offline mount preview.",
       "The mount is shown in the first frame of the " + action + " animation.",
-      "Both images are enlarged 4×.",
       "",
-      "Image 1: Your mount artwork" +
+      `Image 1 (${zoom[0]}): Your mount artwork` +
         (parts.length > 1 ? ", shown in separate layers." : "."),
       ...parts.map(({ slot, path }, i) => {
         const side = parts.length === 2 ? (i ? "Right" : "Left") : slot;
@@ -42,7 +42,7 @@ function describeMount(
       }),
     ].join("\n"),
     [
-      "Image 2: The same character before and after mounting.",
+      `Image 2 (${zoom[1]}): The same character before and after mounting.`,
       "Left: Unmounted.",
       "Right: Riding your mount.",
       "",
@@ -56,6 +56,7 @@ function describeImages(
   root: string,
   wearable: { slot: string; path: string }[],
   images: Record<string, Buffer>,
+  zoom: [string, string],
 ) {
   const parts = wearable.map(({ slot, path }) => {
     const wings = slot === "Wings";
@@ -73,15 +74,11 @@ function describeImages(
   });
   const reference = parts.every((p) => p.reference);
   const mixed = !reference && parts.some((p) => p.reference);
-  const lines = [
-    "Offline equipment preview.",
-    "Both images are enlarged 4× for inspection.",
-    "",
-  ];
+  const lines = ["Offline equipment preview.", ""];
   const first = parts[0];
   if (parts.length === 1) {
     lines.push(
-      "Image 1: " +
+      `Image 1 (${zoom[0]}): ` +
         (reference ? "Reference artwork" : "Your artwork") +
         ", " +
         first.name +
@@ -97,7 +94,9 @@ function describeImages(
         ? "Reference equipment"
         : "Your equipment";
     lines.push(
-      "Image 1: " + label + " in the standing pose, from left to right.",
+      `Image 1 (${zoom[0]}): ` +
+        label +
+        " in the standing pose, from left to right.",
     );
     for (const part of parts) {
       const origin = mixed
@@ -128,7 +127,7 @@ function describeImages(
           ? "your wings"
           : "your artwork";
   const comparison = [
-    "Image 2: The same character without equipment (left) and with " + target + " (right).",
+    `Image 2 (${zoom[1]}): The same character without equipment (left) and with ${target} (right).`,
   ];
   if (reference)
     comparison.push("Check the equipment size, position and visible shape.");
@@ -165,6 +164,8 @@ export async function previewWearable(
     cells: Record<string, number[]>[];
     equipment: Uint8Array;
     comparison: Uint8Array;
+    character: Uint8Array;
+    zoom: [string, string];
     sequences?: { label: string; frames: number[] }[];
   }>({ cwd: root, images, mount }, signal, "tools/player/try-on.mjs");
   if (result.error) throw Error(result.error);
@@ -190,13 +191,25 @@ export async function previewWearable(
     join(mod, ".preview", name + ".modpage.html"),
     Buffer.from(html),
   );
+  const character = publishArtOutput(
+    root,
+    resolve(
+      root,
+      card.replace(
+        /\.modpage\.html$/,
+        mount ? ".mounted.png" : ".equipped.png",
+      ),
+    ),
+    Buffer.from(result.character),
+  );
   const [parts, comparison] = mount
-    ? describeMount(wearable, Object.keys(mount.actions ?? {})[0] ?? "mount")
-    : describeImages(root, wearable, images);
+    ? describeMount(wearable, Object.keys(mount.actions ?? {})[0] ?? "mount", result.zoom)
+    : describeImages(root, wearable, images, result.zoom);
   return {
     ok: true,
     path,
     card,
+    character,
     wearable,
     ...(mount ? { mount: true } : {}),
     notes: wearable.flatMap(({ path }, i) => gridNotes(path, worn[i].png)),

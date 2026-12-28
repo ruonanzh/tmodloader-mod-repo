@@ -68,7 +68,7 @@ test("mount preview crops gaps, applies per-frame rider offsets and respects fro
 });
 
 test(
-  "mount tool returns ordered 4x images and a playable card without replacing source files",
+  "mount tool returns ordered images with their zoom levels and a playable card without replacing source files",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
   async (t) => {
     let tool;
@@ -127,20 +127,34 @@ test(
       .join("\n");
     assert.match(
       text,
-      /first frame.*flight.*4×.*Image 1.*bee.png.*wing.png.*Image 2.*Mount Art Card/is,
+      /first frame.*flight.*Image 1.*5×.*bee.png.*wing.png.*Image 2.*3×.*Mounted character PNG.*Mount Art Card/is,
     );
     const [layers, pair] = reply.content
       .filter((c) => c.type === "image")
       .map((c) => decodePng(Buffer.from(c.data, "base64")));
-    assert.deepEqual([layers.width, layers.height], [320, 224]);
-    assert.equal(pixel(layers, 76, 72), 0xff0001ff);
-    assert.equal(pixel(layers, 236, 72), 0x440001ff);
+    assert.deepEqual([layers.width, layers.height], [400, 280]);
+    assert.equal(pixel(layers, 95, 90), 0xff0001ff);
+    assert.equal(pixel(layers, 295, 90), 0x440001ff);
     const html = readFileSync(join(cwd, reply.details.card), "utf8");
     assert.match(html, /Flight/);
     assert.match(html, /Unmounted/);
     assert.match(html, /BackExtra/);
     assert.match(html, /name="pause"/);
-    assert.ok(pair.width > 0 && pair.height > 0);
+    assert.deepEqual([pair.width, pair.height], [672, 303]);
+    assert.match(reply.details.character, /bee\.mounted\.png$/);
+    const character = decodePng(
+      readFileSync(join(cwd, reply.details.character)),
+    );
+    assert.deepEqual(
+      [character.width, character.height],
+      [pair.width / 2, pair.height],
+    );
+    const stride = character.width * 4;
+    for (let y = 0; y < character.height; y++)
+      assert.deepEqual(
+        character.rgba.subarray(y * stride, (y + 1) * stride),
+        pair.rgba.subarray((2 * y + 1) * stride, (2 * y + 2) * stride),
+      );
     const next = await run({ source: { front: source.back } });
     assert.equal(next.details.ok, true);
     assert.notEqual(next.details.card, reply.details.card);

@@ -69,7 +69,7 @@ test("try-on uses body layer order, hides covered pixels, and mirrors the equipp
   );
 });
 
-test("equipment context shows separate standing parts and then the same pose on the player at 4x", async () => {
+test("equipment context shows separate standing parts and then the same pose on the player at independent zoom levels", async () => {
   const { tryOn, inspectionImages } =
     await import("../tools/player/try-on.mjs");
   const blank = newImage(360, 224);
@@ -86,10 +86,10 @@ test("equipment context shows separate standing parts and then the same pose on 
   const images = await inspectionImages(parts, pose);
   const separate = decodePng(images.equipment);
   const pair = decodePng(images.comparison);
-  assert.deepEqual([separate.width, separate.height], [(40 + 86) * 4, 62 * 4]);
+  assert.deepEqual([separate.width, separate.height], [(40 + 86) * 5, 62 * 5]);
   assert.deepEqual([pair.width, pair.height], [848, 296]);
   const pixel = (x, y) =>
-    separate.rgba.readUInt32BE(4 * (y * 4 * separate.width + x * 4));
+    separate.rgba.readUInt32BE(4 * (y * 5 * separate.width + x * 5));
   assert.equal(pixel(15, 23 + 3), 0x113355ff);
   assert.equal(pixel(16, 22 + 3), 0x223344ff);
   assert.equal(pixel(17, 21 + 3), 0x557711ff);
@@ -191,7 +191,7 @@ test(
     assert.match(first.content[0].text, /PASS\nOffline equipment preview\./);
     assert.match(
       first.content[0].text,
-      /4×.*Image 1.*head v1.png.*40 × 56/s,
+      /Image 1.*7×.*head v1.png.*40 × 56/s,
     );
     assert.deepEqual(
       first.content.map((c) => c.type),
@@ -205,12 +205,27 @@ test(
           return [image.width, image.height];
         }),
       [
-        [160, 224],
+        [280, 392],
         [640, 288],
       ],
     );
-    assert.match(first.content[2].text, /Image 2.*left.*right/is);
+    assert.match(first.content[2].text, /Image 2.*4×.*left.*right/is);
     assert.match(first.content.at(-1).text, /\[Finished PNG\].*head%20v1.png/);
+    assert.match(
+      first.content.at(-1).text,
+      /\[Equipped character PNG\].*head%20v1.equipped.png/,
+    );
+    assert.equal(first.details.character, dir + "/head v1.equipped.png");
+    const saved = readFileSync(join(cwd, first.details.character));
+    const single = decodePng(saved);
+    assert.deepEqual([single.width, single.height], [320, 288]);
+    assert.ok(single.rgba[3] === 0);
+    const pair = decodePng(Buffer.from(first.content[3].data, "base64"));
+    for (let y = 0; y < single.height; y++)
+      assert.deepEqual(
+        single.rgba.subarray(y * 1280, (y + 1) * 1280),
+        pair.rgba.subarray(y * 2560 + 1280, (y + 1) * 2560),
+      );
     const html = readFileSync(join(cwd, first.details.card), "utf8");
     const all = await render(cwd, source);
     assert.deepEqual(
@@ -223,11 +238,13 @@ test(
     );
     assert.equal(
       decodePng(Buffer.from(all.content[1].data, "base64")).width,
-      984,
+      1230,
     );
     const strip = decodePng(Buffer.from(all.content[3].data, "base64"));
     assert.ok(strip.width > strip.height * 2);
     assert.notEqual(all.details.card, first.details.card);
+    assert.notEqual(all.details.character, first.details.character);
+    assert.deepEqual(readFileSync(join(cwd, first.details.character)), saved);
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
     const card = readFileSync(join(cwd, all.details.card), "utf8");
     assert.doesNotMatch(card, /download=/);

@@ -277,7 +277,7 @@ Use the version that best matches the game and the player's request.
 
 Use `preview_2d_asset` with `image` to check the pixel grid and see the whole PNG.
 The tool returns the preview in the session. It does not create an Art Card.
-The grid check uses the original PNG. The preview uses integer zoom up to 4×.
+The grid check uses the original PNG. The preview uses integer zoom to target at least 256 pixels on the shorter side when possible.
 If the original exceeds 1600 pixels on either side, the tool reduces the preview to fit.
 Some vanilla textures use a different grid. Compare the reference before you apply `pixelate`.
 
