@@ -487,6 +487,17 @@ Example: use `preview_2d_asset` after editing the tile sheet.
 }
 ```
 
+For floor furniture, compare the assembled sprite with the Guide.
+Use the complete sprite without tile gaps.
+
+Example: check a workbench.
+
+`preview_2d_asset`
+
+```json
+{"type":"on_ground","source":"<assembled_workbench_png>"}
+```
+
 ## Use the artwork in game
 
 Use the Item PNG for the placing item and the Tile PNG for the block, grass or furniture.

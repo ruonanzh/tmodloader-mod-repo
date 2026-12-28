@@ -73,8 +73,8 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.ok(!local.properties.tileSize && !local.properties.states);
     const preview = definitions.find(t => t.name === "preview_2d_asset").parameters;
     assert.deepEqual(preview.required, ["type", "source"]);
-    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "bodyFrame", "duration", "frames", "heightBoost", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
-    assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["image","item","animated_item","animation","food","furniture","block","grass","wall","wearable","mount"]);
+    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "bodyFrame", "duration", "frame", "frames", "heightBoost", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
+    assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["image","on_ground","item","animated_item","animation","food","furniture","block","grass","wall","wearable","mount"]);
     for (const props of [referenceParams,preview.properties]) {
       assert.ok(props.tileSize && props.states);
     }

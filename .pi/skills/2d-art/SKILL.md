@@ -176,6 +176,7 @@ In recolor examples, replace placeholders such as `<Projectile_1_png>` with the 
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 Use `process_2d_asset` for recoloring, pixel grid repair, optional outlines, item animation and video frame selection.
 Use `preview_2d_asset` with `type: "image"` to check a PNG or a complete sprite sheet.
+Use `type: "on_ground"` to compare visible size and facing with the Guide.
 Use `type: "animation"` to play an existing sprite sheet.
 Use the matching art type for an Art Card.
 
@@ -185,6 +186,7 @@ shows the selected artwork.
 | Type | Artwork | Generate | Process | Preview |
 |---|---|:---:|:---:|:---:|
 | `image` | General artwork | Yes | Yes | Yes |
+| `on_ground` | Ground comparison | No | No | Yes |
 | `item` | Static item icons | Yes | Yes | Yes |
 | `animated_item` | Animated item icons | Yes | Yes | Yes |
 | `animation` | Existing character animations | No | No | Yes |

@@ -75,6 +75,19 @@ Skip this step if the sheet already has the gap.
 node tools/art-card/examples/mount-sheet.mjs your_mods/star/.preview/run_v1.png 7 your_mods/star/.preview/run_mount_v1.png
 ```
 
+For a mount that walks on the ground, measure the feet on the body layer.
+Include the frame gap when measuring the cell.
+Adjust `yOffset` by the distance from the feet to the ground in the riding preview.
+Check the rider separately.
+
+Example: check the Bunny mount without the rider.
+
+`preview_2d_asset`
+
+```json
+{"type":"on_ground","source":"your_mods/star/.preview/bunny_v1.png","frames":7}
+```
+
 ## Align the rider
 
 Compare the saddle position across frames.

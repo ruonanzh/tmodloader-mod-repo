@@ -49,6 +49,35 @@ Item_75 has eight cells. Each cell is 22 by 26 pixels. The visible area is 22 by
 With a 26-pixel stride, cell 3 begins at y=78. Preserve the two gap rows.
 For layered previews, composite from back to front. Check timing, dyes, alignment and occlusion in the client.
 
+## Compare a frame with the Guide
+
+Use `preview_2d_asset` to inspect one frame without
+creating an Art Card.
+
+Example: check frame 3 of an eight-frame walk cycle.
+
+`preview_2d_asset`
+
+```json
+{"type":"on_ground","source":"<sprite_sheet_png>","frames":8,"frame":3}
+```
+
+The comparison keeps the original facing direction.
+Both sprites use the same pixel scale.
+
+The bottom transparent margin is measured in original pixels.
+The lowest visible pixel may be part of a weapon, tail
+or other equipment.
+
+For a character that walks on the ground, use a standing frame.
+Subtract `Bottom transparent margin` from the frame height to
+locate the bottom edge of the visible sprite.
+Check that this edge is at the feet.
+Use the same ground anchor throughout the walk cycle.
+
+The preview aligns the visible sprite with the ground.
+Check the drawing code for the actual position in the game.
+
 ## Preview an animation
 
 Use a vertical sprite sheet with equal frame heights.

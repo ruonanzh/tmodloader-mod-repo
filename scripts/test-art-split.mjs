@@ -2803,8 +2803,7 @@ test("image out preserves existing files and stays in the bound project", async 
   assert.deepEqual(bytes(reference), png(16, 16));
 });
 
-test("animation ground comparison keeps frame zero unmirrored and skips an empty first frame", async t => {
-  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+function installGuideStage(cwd, png) {
   const cache = join(cwd, ".preview/terraria-assets-v1");
   mkdirSync(cache, { recursive: true });
   mkdirSync(join(cwd, "tools"));
@@ -2823,6 +2822,11 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
     writeFileSync(manifest, JSON.stringify({items}));
     parentPort.postMessage({manifest, success: items.length});
   `);
+}
+
+test("animation ground comparison keeps frame zero unmirrored and skips an empty first frame", async t => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  installGuideStage(cwd, png);
   const source = file("walk.png");
   const sheet = decodePng(png(20, 80));
   sheet.rgba.fill(0, 0, 20 * 40 * 4);
@@ -2847,4 +2851,49 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
   const blank = await inspect(request);
   assert.deepEqual(blank.content.map(c => c.type), ["text", "image", "text"]);
   assert.doesNotMatch(blank.content[0].text, /Image 1:/);
+});
+
+test("on_ground selects the requested frame, preserves facing and reads attachments without binding", async t => {
+  const { cwd, ctx, inspect, png } = await fixture(t, "preview");
+  installGuideStage(cwd, png);
+  ctx.sessionManager.getEntries = () => [];
+  const temp = mkdtempSync(join(tmpdir(), "player ground "));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const source = join(temp, "walk.png");
+  const rgba = Buffer.alloc(16 * 32 * 4);
+  rgba.writeUInt32BE(0xff0000ff, (16 * (16 + 7) + 5) * 4);
+  rgba.writeUInt32BE(0x00ff00ff, (16 * (16 + 7) + 6) * 4);
+  rgba.writeUInt32BE(0xffff0080, (16 * (16 + 8) + 6) * 4);
+  const original = encodePng({ width: 16, height: 32, rgba });
+  writeFileSync(source, original);
+  const before = readdirSync(cwd, { recursive: true });
+  const req = { type: "on_ground", source, frames: 2 };
+  const result = await inspect({ ...req, frame: 1 });
+  assert.deepEqual(result.content.map(c => c.type), ["text", "image"]);
+  assert.match(result.content[0].text, /Frame index: 1.*Frame count: 2.*Frame size: 16 × 16 px.*Visible size: 2 × 2 px.*Bottom transparent margin: 7 px.*at 3× zoom/s);
+  assert.doesNotMatch(result.content[0].text, /Art Card|modpage/);
+  const im = decodePng(Buffer.from(result.content[1].data, "base64"));
+  const red = im.rgba.indexOf(Buffer.from([255,0,0,255]));
+  assert.ok(red >= 0);
+  assert.equal(im.rgba.readUInt32BE(red + 12), 0x00ff00ff);
+  assert.equal(Math.floor(red / 4 / im.width), (56 + 14 - 2) * 3);
+  const blank = await inspect(req);
+  assert.match(blank.content[0].text, /Frame index: 0.*no visible pixels/s);
+  assert.doesNotMatch(blank.content[0].text, /Visible size|Bottom transparent/);
+  assert.deepEqual(readFileSync(source), original);
+  assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
+});
+
+test("on_ground works on a single PNG without game assets and rejects invalid selections", async t => {
+  const { cwd, file, inspect, png } = await fixture(t, "preview");
+  const source = file("single.png"), req = {type: "on_ground", source};
+  writeFileSync(join(cwd, source), png(3200, 40));
+  const before = readdirSync(cwd, { recursive: true });
+  const result = await inspect(req);
+  assert.match(result.content[0].text, /Frame index: 0.*Frame count: 1.*Visible size: 3200 × 40 px.*margin: 0 px.*Guide comparison is unavailable.*50%/s);
+  const im = decodePng(Buffer.from(result.content[1].data, "base64"));
+  assert.deepEqual([im.width, im.height], [1600, 20]);
+  for (const bad of [{frame:1},{frame:-1},{frame:0.5},{frames:0},{frames:3},{frames:2.5},{out:file("copy.png")}])
+    await assert.rejects(inspect({...req,...bad}), /INVALID/);
+  assert.deepEqual(readdirSync(cwd, {recursive:true}), before);
 });

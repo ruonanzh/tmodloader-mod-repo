@@ -276,3 +276,14 @@ test('each art JSON example names its tool directly above the block', () => {
     }
   }
 })
+
+test('ground references use on_ground without requesting files or cards', () => {
+  for (const name of ['sheet', 'npc', 'town-npc', 'mount', 'projectile', 'tile']) {
+    const calls = examples(read('2d-' + name)).filter(p => p.type === 'on_ground')
+    assert.ok(calls.length, name)
+    for (const p of calls) {
+      assert.ok(p.source && !p.out && !p.action)
+      assert.ok((p.frame ?? 0) >= 0 && (p.frame ?? 0) < (p.frames ?? 1))
+    }
+  }
+})

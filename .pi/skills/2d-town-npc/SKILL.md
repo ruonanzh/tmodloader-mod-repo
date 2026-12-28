@@ -110,6 +110,17 @@ across all actions.
 
 ## Preview and deliver
 
+Example: check a resident that walks on the ground.
+
+`preview_2d_asset`
+
+```json
+{"type":"on_ground","source":"your_mods/star/.preview/resident_v1.png","frames":26}
+```
+
+For default NPC drawing at scale 1, set `DrawOffsetY` to the
+standing frame's bottom margin minus 4 pixels.
+
 Use `preview_2d_asset` to check the finished animation.
 
 Example: preview a resident with the Guide's frame layout.

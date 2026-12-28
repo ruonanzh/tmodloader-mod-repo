@@ -632,12 +632,12 @@ export function checkStatic(
   };
 }
 // Measure all poses in the same coordinate system so their motion survives fitting.
-export function subjectBounds(frames: PngImage[]): ArtCrop {
+export function subjectBounds(frames: PngImage[], alphaThreshold = 128): ArtCrop {
   const { width, height } = frames[0];
   let left = width, top = height, right = -1, bottom = -1;
   for (const raw of frames) {
     for (let i = 0; i < width * height; i++) {
-      if (raw.rgba[4 * i + 3] <= 128) continue;
+      if (raw.rgba[4 * i + 3] <= alphaThreshold) continue;
       const x = i % width, y = Math.floor(i / width);
       left = Math.min(left, x);
       top = Math.min(top, y);

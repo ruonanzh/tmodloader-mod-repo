@@ -115,7 +115,7 @@ function render([
 
 export async function loadItemStage(
   workspace: string,
-  mod: string,
+  mod: string | (() => string),
   signal?: AbortSignal,
   extra?: "food" | "guide",
 ): Promise<ItemStage | undefined> {

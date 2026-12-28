@@ -12,7 +12,7 @@ import {
 } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type MountOptions, type WornTextures } from "./wearable.ts";
-import { decodePng, encodePng } from "./art-png.ts";
+import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
 import { guideScene, loadItemStage } from "./item-stage.ts";
 import { cropPixels, gridNotes, pixelatePng, resizeNearest, subjectBounds } from "./static-art.ts";
@@ -52,10 +52,62 @@ function binding(ctx: ArtToolContext) {
   return { root, mod, modDir: portablePath(root, mod) };
 }
 
+async function groundPreview(
+  ctx: ArtToolContext,
+  root: string,
+  sheet: PngImage,
+  frames = 1,
+  frame = 0,
+  signal?: AbortSignal,
+) {
+  const width = sheet.width, height = sheet.height / frames;
+  if (!Number.isSafeInteger(frames) || frames < 1 || !Number.isInteger(height) ||
+      !Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
+    throw Error("INVALID_PREVIEW");
+
+  const cell = frames === 1 ? sheet : cropPixels(sheet, [0, frame * height, width, height]);
+  const info = [
+    `Frame index: ${frame}`,
+    `Frame count: ${frames}`,
+    `Frame size: ${width} × ${height} px`,
+  ];
+  const result = { ok: true, width, height, frames, frame, groundInfo: info };
+  if (!cell.rgba.some((alpha, i) => i % 4 === 3 && alpha)) {
+    info.push("NOTE: The selected frame has no visible pixels.");
+    return result;
+  }
+
+  // Count partially visible pixels in both the measurements and the comparison.
+  const bounds = subjectBounds([cell], 0);
+  const [, top, visibleWidth, visibleHeight] = bounds;
+  const bottomMargin = height - top - visibleHeight;
+  const stage = await loadItemStage(root, () => findBoundMod(ctx, root, {}), signal, "guide");
+  const scene = stage?.guide ? guideScene(stage, cropPixels(cell, bounds)) : undefined;
+  const { image, zoom } = previewGrid([scene ?? cell]);
+  info.push(
+    `Visible size: ${visibleWidth} × ${visibleHeight} px`,
+    `Bottom transparent margin: ${bottomMargin} px`,
+    "",
+  );
+  if (scene) {
+    info.push(
+      `Ground comparison at ${zoom} zoom.`,
+      "Left: the vanilla Guide NPC.",
+      "Right: the selected frame without mirroring.",
+      "Both sprites are aligned to the ground for comparison.",
+      "This preview does not apply your mod's drawing code.",
+    );
+  } else {
+    info.push("NOTE: The Guide comparison is unavailable.", `Showing the selected frame at ${zoom}.`);
+  }
+  return { ...result, visibleWidth, visibleHeight, bottomMargin, imagePreview: image };
+}
+
 export async function previewArtwork(
   input: MountOptions & {
     type:
       | "image"
+      | "on_ground"
       | "item"
       | "animated_item"
       | "animation"
@@ -67,6 +119,7 @@ export async function previewArtwork(
       | "wearable"
       | "mount";
     source: string | WornTextures;
+    frame?: number;
     out?: string;
     tileSize?: number[];
     states?: string[];
@@ -79,13 +132,13 @@ export async function previewArtwork(
   if (out !== undefined && type !== "image") throw Error("INVALID_ACTION");
   // The workspace and extracted PNG can use different aliases of the same Mac directory.
   const source =
-    (type === "image" || type === "animation") &&
+    (type === "image" || type === "on_ground" || type === "animation") &&
     typeof input.source === "string" &&
     isAbsolute(input.source) &&
     input.source.startsWith(resolve(ctx.cwd) + sep)
       ? portablePath(resolve(ctx.cwd), input.source)
       : input.source;
-  if (type === "image") {
+  if (type === "image" || type === "on_ground") {
     if (typeof source !== "string" || !source) throw Error("INVALID_PATH");
     const root = realpathSync.native(ctx.cwd);
     const target = out === undefined
@@ -96,6 +149,8 @@ export async function previewArtwork(
       ? readRequired(isAbsolute(source) ? dirname(source) : root, resolve(root, source))
       : readArtReference(root, () => findBoundMod(ctx, root, {}), source);
     const image = decodePng(bytes);
+    if (type === "on_ground")
+      return groundPreview(ctx, root, image, input.frames, input.frame, signal);
     const { width, height } = image;
     const path = isAbsolute(source) ? source : portablePath(root, resolve(root, source));
     const notes = gridNotes(path, image);
@@ -732,7 +787,10 @@ export async function artReply(
   const info = [status];
   // With inline images, keep the file links and warnings after the last image.
   const lines: string[] = views?.length ? [] : info;
-  if (Buffer.isBuffer(details.imagePreview)) {
+  if (Array.isArray(details.groundInfo)) {
+    lines.push(...details.groundInfo);
+    delete details.groundInfo;
+  } else if (Buffer.isBuffer(details.imagePreview)) {
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
     lines.push(

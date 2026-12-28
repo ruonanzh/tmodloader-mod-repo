@@ -37,6 +37,26 @@ Example: recolor the Wooden Arrow projectile for an ice arrow.
 {"action":"recolor","type":"image","source":"<Projectile_1_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/arrow_v1.png"}
 ```
 
+For a pet or minion that walks on the ground, use the standing frame.
+For default drawing at scale 1 without rotation, set `DrawOriginOffsetY`
+to the projectile height minus the foot position measured from the top of the frame.
+
+Example: extract the Puppy sheet.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/Projectile_334"}
+```
+
+Example: check the standing pose of the Puppy.
+
+`preview_2d_asset`
+
+```json
+{"type":"on_ground","source":"<Projectile_334_png>","frames":11,"frame":0}
+```
+
 ## Check movement
 
 For Projectile_111, verify the 48 by 320 sheet before editing. Use the original pose and approved design for new art.
