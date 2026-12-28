@@ -19,11 +19,13 @@ import { tmodBytes } from "./fixtures/tmod.mjs";
 let onBuild;
 let diagnosed;
 let diagnosticErrors = [];
+const requiredTextures = [];
+const textureKeys = new Set();
 const key = Symbol.for("test-preset-validation.dependencies");
 globalThis[key] = {
   isExcludedInput,
   readTmod,
-  async buildTml({ root, sourceDir, name = basename(sourceDir), prepareSource }) {
+  async buildTml({ root, sourceDir, name = basename(sourceDir), prepareSource, textureKeys: keys }) {
     const stage = join(root, "src", name);
     mkdirSync(stage, { recursive: true });
     if (sourceDir) cpSync(sourceDir, stage, { recursive: true });
@@ -32,11 +34,12 @@ globalThis[key] = {
     const artifact = join(root, "save", "Mods", name + ".tmod");
     mkdirSync(dirname(artifact), { recursive: true });
     writeFileSync(artifact, tmodBytes(name));
+    for (const key of textureKeys) keys?.add(key);
     return { artifact, version: "1.0.0", log: join(root, "out.log") };
   },
   async diagnose(root) {
     diagnosed = root;
-    return { warnings: [], errors: diagnosticErrors, itemBindings: [] };
+    return { warnings: [], errors: diagnosticErrors, itemBindings: [], requiredTextures };
   },
 };
 
@@ -68,6 +71,8 @@ function setup(t) {
     onBuild = undefined;
     diagnosed = undefined;
     diagnosticErrors = [];
+    requiredTextures.length = 0;
+    textureKeys.clear();
     rmSync(cwd, { recursive: true, force: true });
   });
   const modDir = "your_mods/Coast";
@@ -244,4 +249,22 @@ test("validate_mod rejects an empty project and a preset added during a code bui
   assert.equal(changed.ok, false, changed.text);
   assert.match(changed.text, /presets.*changed/i);
   await assert.rejects(installArtifact());
+});
+
+test("validate_mod invalidates a previous build when the next package loses a required texture", async (t) => {
+  const { source, validate, installArtifact } = setup(t);
+  source();
+  requiredTextures.push({ at: "Boar.cs:3", kind: "NPC", key: "CoastMod/NPCs/Boar" });
+  textureKeys.add("NPCs/Boar");
+  assert.equal((await validate()).ok, true);
+  textureKeys.clear();
+  const missing = await validate();
+  assert.equal(missing.ok, false);
+  assert.match(missing.text, /^FAIL: Boar.cs:3 Missing NPC texture: CoastMod\/NPCs\/Boar\nNEXT:/);
+  await assert.rejects(installArtifact(), /changed input/i);
+  textureKeys.add("NPCs/boar");
+  const repaired = await validate();
+  assert.equal(repaired.ok, true);
+  assert.match(repaired.text, /WARN: .*texture case mismatch/);
+  assert.equal((await installArtifact()).name, "CoastMod");
 });

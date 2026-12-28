@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { readPaths } from "./game-paths.ts";
 import { buildTml, readTmod, isExcludedInput } from "./tml-build.ts";
-import { diagnose, type ItemBinding } from "./tml-diagnostics.ts";
+import { diagnose, type ItemBinding, type RequiredTexture } from "./tml-diagnostics.ts";
 import { decodePng } from "./art-png.ts";
 import { buildPresetMod, presetModName, presetSnapshot } from "./presets.ts";
 import { modSource, project, requirePlain, sha } from "./mod-project.ts";
@@ -88,6 +88,25 @@ function write(record: string, data: unknown) {
   writeFileSync(tmp, JSON.stringify(data, null, 2), { flag: "wx" });
   renameSync(tmp, record);
 }
+
+export function checkTextures(
+  required: RequiredTexture[],
+  packaged: ReadonlySet<string>,
+  warnings: string[],
+) {
+  const errors: string[] = [];
+  const lower = new Set([...packaged].map(key => key.toLowerCase()));
+  for (const { at, kind, key } of required) {
+    const path = key.slice(key.indexOf("/") + 1);
+    if (packaged.has(path)) continue;
+    if (lower.has(path.toLowerCase())) {
+      const warning = at + " texture case mismatch " + key;
+      if (!warnings.includes(warning)) warnings.push(warning);
+    } else errors.push(at + " Missing " + kind + " texture: " + key);
+  }
+  return errors;
+}
+
 export async function validate(path: string, signal?: AbortSignal) {
   const { mod, cwd, record } = state(path);
   const id = randomUUID(),
@@ -122,19 +141,34 @@ export async function validate(path: string, signal?: AbortSignal) {
         errors: ["Build skipped"],
       };
     let itemBindings: ItemBinding[] = [];
+    let requiredTextures: RequiredTexture[] = [];
     if (root) {
       const diagnostics = await diagnose(root, list, tmlDir);
       itemBindings = diagnostics.itemBindings;
+      requiredTextures = diagnostics.requiredTextures;
       warnings.push(...diagnostics.warnings);
       if (diagnostics.errors.length) throw Error(diagnostics.errors.join("\n"));
     }
     const loaderHash = sha(join(tmlDir, "tModLoader.dll"));
-    const options = { tmlDir, root: join(dirname(record), id), signal };
+    const textureKeys = requiredTextures.length ? new Set<string>() : undefined;
+    const options = { tmlDir, root: join(dirname(record), id), signal, textureKeys };
     const { artifact, version, log } =
       root && !presets.presetsHash
         ? await buildTml({ ...options, sourceDir: root })
         : await buildPresetMod({ ...options, projectDir: mod, presets });
     signal?.throwIfAborted();
+    if (textureKeys) {
+      const errors = checkTextures(requiredTextures, textureKeys, warnings);
+      if (errors.length)
+        return {
+          ok: false,
+          warnings,
+          errors,
+          text:
+            "FAIL: " + errors.join("\n") +
+            "\nNEXT: Add the missing textures or override the corresponding texture properties. Then run validate_mod again.",
+        };
+    }
     if (!presets.presetsHash && presetSnapshot(mod, signal).presetsHash)
       throw Error("Presets changed during build");
     const artifactHash = sha(artifact);

@@ -60,6 +60,7 @@ export function readTmodName(path: string) {
 export function readTmod(
   artifact: string,
   expectedPresets?: ReadonlyMap<string, string>,
+  textureKeys?: Set<string>,
 ) {
   const b = readFileSync(artifact);
   const { name, version, start, end } = tmodHeader(b);
@@ -70,8 +71,8 @@ export function readTmod(
       .digest()
       .equals(b.subarray(end, end + 20)),
   );
-  if (expectedPresets?.size)
-    verifyPresetEntries(b, start + 1 + b[start], expectedPresets);
+  if (expectedPresets?.size || textureKeys)
+    readEntries(b, start + 1 + b[start], expectedPresets, textureKeys);
   return { name, version };
 }
 
@@ -82,10 +83,11 @@ export function verifyPackagedPresets(
   if (expected.size) readTmod(artifact, expected);
 }
 
-function verifyPresetEntries(
+function readEntries(
   bytes: Buffer,
   position: number,
-  expected: ReadonlyMap<string, string>,
+  expected?: ReadonlyMap<string, string>,
+  textureKeys?: Set<string>,
 ) {
   // .NET BinaryWriter strings start with their 7-bit encoded UTF-8 byte count.
   function readString() {
@@ -127,10 +129,12 @@ function verifyPresetEntries(
       length >= 0 && storedLength >= 0 && storedLength <= length,
       "Invalid tmod entry length",
     );
-    if (expected.has(name)) {
+    if (textureKeys && /\.(png|rawimg|xnb)$/i.test(name))
+      textureKeys.add(name.slice(0, name.lastIndexOf(".")));
+    if (expected?.has(name)) {
       assert.ok(!entries.has(name), "Duplicate packaged preset: " + name);
       entries.set(name, { offset: dataLength, length, storedLength });
-    } else if (/^Presets\/(?:Players|Worlds)(?:\/|$)/i.test(name)) {
+    } else if (expected?.size && /^Presets\/(?:Players|Worlds)(?:\/|$)/i.test(name)) {
       throw Error("Unexpected packaged preset: " + name);
     }
     dataLength += storedLength;
@@ -141,6 +145,7 @@ function verifyPresetEntries(
     "Invalid tmod file table length",
   );
 
+  if (!expected) return;
   for (const [name, hash] of expected) {
     const entry = entries.get(name);
     if (!entry) throw Error("Missing packaged preset: " + name);
@@ -352,11 +357,13 @@ export async function buildTml({
   name: virtualName,
   prepareSource,
   expectedPresets,
+  textureKeys,
   root,
   signal,
 }: {
   tmlDir: string;
   expectedPresets?: ReadonlyMap<string, string>;
+  textureKeys?: Set<string>;
   root: string;
   signal?: AbortSignal;
 } & BuildSource) {
@@ -388,7 +395,7 @@ export async function buildTml({
   prepareSource?.(src);
   await ctx.run(["-build", src]);
   const artifact = join(ctx.mods, name + ".tmod");
-  const meta = readTmod(artifact, expectedPresets);
+  const meta = readTmod(artifact, expectedPresets, textureKeys);
   assert.equal(meta.name, name);
   assert.deepEqual(
     JSON.parse(readFileSync(join(ctx.mods, "enabled.json"), "utf8")),

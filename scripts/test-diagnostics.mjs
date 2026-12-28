@@ -154,3 +154,63 @@ test("warn for explicit zero mount dimensions and disabled multi-tile frames", {
   assert.match(warnings[1], /textureHeight/);
   assert.match(warnings[2], /tileFrameImportant/);
 });
+
+test("required client textures follow namespace, Name, Texture and head attributes", { skip: !tml }, async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "ArtKeys"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const mod = basename(root);
+  writeFileSync(join(root, "build.txt"), "version = 1.0");
+  const source = `namespace ${mod} { namespace NPCs {
+[AutoloadBossHead] class BoarBoss : ModNPC { public override bool PreDraw() => false; }
+[AutoloadHead] class Guide : ModNPC { public override string Texture => "${mod}/Art/Guide"; }
+[AutoloadHead] class Elder : ModNPC { public override string Texture => GetPath(); public override string HeadTexture => "${mod}/Icons/Elder"; }
+[Terraria.ModLoader.AutoloadBossHead] class Worm : ModNPC { public override string Name => "Sand"; public override string BossHeadTexture { get { return "${mod}/Map/Worm"; } } }
+class Beast : ModNPC { void SetDefaults() { NPC.boss = true; } }
+class Shot : ModProjectile { public override string Texture => "${mod}/Art/Shot"; }
+class Ore : ModTile {}
+class Jewel : ModItem { const string Alias = "Diamond"; public override string Name => Alias; }
+class Dart : ModProjectile { const string Art = "${mod}/Art/Dart"; public override string Texture => Art; }
+class Agent : ModNPC { public override string Texture => $"{Mod.Name}/Dynamic"; }
+[AutoloadBossHead] class Cloud : ModNPC { public override string BossHeadTexture => FindHead(); }
+class Brick : ModWall {}
+class Speed : ModBuff {}
+class Wand : ModItem {}
+[AutoloadBossHead] class Original : ModNPC { public override string Texture => "Terraria/Images/NPC_1"; }
+class Imported : ModBuff { public override string Texture => "OtherMod/Buff"; }
+class Dynamic : ModNPC { public override string Texture => Choose(); }
+class Named : ModNPC { public override string Name => Choose(); }
+class Drawn : ModProjectile { public override void AutoStaticDefaults() {} }
+[Autoload(false)] class Disabled : ModNPC {}
+[Autoload(Side = ModSide.Server)] class Server : ModNPC {}
+class Conditional : ModTile { public override bool IsLoadingEnabled(Mod mod) => false; }
+abstract class Template : ModProjectile {}
+partial class Partial : ModNPC {}
+class Constructed : ModNPC { public Constructed(int id) {} }
+class Ride : ModMount {}
+class Options : GlobalNPC {}
+} }`;
+  writeFileSync(join(root, "Different.cs"), source);
+  const check = async () => (await diagnose(root, ["build.txt", "Different.cs"], tml)).requiredTextures;
+  const keys = await check();
+  assert.deepEqual(keys.map(({kind, key}) => [kind, key.slice(mod.length + 1)]), [
+    ["NPC", "NPCs/BoarBoss"], ["boss head", "NPCs/BoarBoss_Head_Boss"],
+    ["NPC", "Art/Guide"], ["NPC head", "Art/Guide_Head"], ["NPC head", "Icons/Elder"],
+    ["NPC", "NPCs/Sand"], ["boss head", "Map/Worm"], ["NPC", "NPCs/Beast"],
+    ["projectile", "Art/Shot"], ["tile", "NPCs/Ore"],
+    ["item", "NPCs/Diamond"], ["projectile", "Art/Dart"], ["NPC", "NPCs/Cloud"],
+    ["wall", "NPCs/Brick"],
+    ["buff", "NPCs/Speed"], ["item", "NPCs/Wand"],
+  ]);
+  assert.equal(keys[0].at, "Different.cs:2");
+  writeFileSync(join(root, "build.txt"), "version = 1.0\nbuildIgnore = *.png, Diff*.cs");
+  assert.deepEqual(await check(), []);
+  writeFileSync(join(root, "build.txt"), "version = 1.0\nbuildIgnore = *.png");
+  assert.deepEqual(await check(), keys);
+  writeFileSync(join(root, "build.txt"), "version = 1.0\nside = Server");
+  assert.deepEqual(await check(), []);
+  writeFileSync(join(root, "build.txt"), "version = 1.0");
+  writeFileSync(join(root, "Different.cs"), source + "\nclass Custom : Mod { public override IContentSource CreateDefaultContentSource() => CustomAssets(); }");
+  assert.deepEqual(await check(), []);
+});

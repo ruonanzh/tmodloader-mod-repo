@@ -175,3 +175,23 @@ for (const existing of [true, false]) {
     assert.equal(existsSync(join(root, "status.json")), false);
   });
 }
+
+test("client texture checks use the built package, including converted images", async (t) => {
+  const { checkTextures } = await import("../.pi/lib/mod-artifacts.ts");
+  const file = join(temporary(t), "LabPresets.tmod");
+  const entries = ["NPCs/Boar.rawimg", "Art/Guide.png", "Art/Guide_Head.xnb", "NPCs/Fish.cs"];
+  writeFileSync(file, packageBytes(entries.map(name => [name, Buffer.from("data")])));
+  const keys = new Set();
+  tml.readTmod(file, undefined, keys);
+  const required = (name, kind = "NPC") => ({key: "LabPresets/" + name, at: "Art.cs:3", kind});
+  const warnings = [];
+  const errors = checkTextures([
+    required("NPCs/Boar"), required("Art/Guide"), required("Art/Guide_Head", "NPC head"),
+    required("NPCs/boar"), required("NPCs/Fish"), required("NPCs/Boar_Head_Boss", "boss head")
+  ], keys, warnings);
+  assert.deepEqual(errors, [
+    "Art.cs:3 Missing NPC texture: LabPresets/NPCs/Fish",
+    "Art.cs:3 Missing boss head texture: LabPresets/NPCs/Boar_Head_Boss",
+  ]);
+  assert.deepEqual(warnings, ["Art.cs:3 texture case mismatch LabPresets/NPCs/boar"]);
+});

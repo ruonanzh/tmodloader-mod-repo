@@ -5,6 +5,65 @@ using System.Text.RegularExpressions;
 
 internal static class ArtChecks
 {
+    internal record RequiredTexture(string at, string kind, string key);
+
+    // Registration and AutoStaticDefaults request textures before PreDraw runs.
+    public static void RequireTextures(ClassDeclarationSyntax cls, string type, string mod, string at,
+        List<RequiredTexture> required)
+    {
+        var kind = type switch {
+            "ModNPC" => "NPC", "ModProjectile" => "projectile", "ModItem" => "item",
+            "ModTile" => "tile", "ModWall" => "wall", "ModBuff" => "buff", _ => null
+        };
+        if (kind == null || cls.TypeParameterList != null || cls.ParameterList?.Parameters.Count > 0 ||
+            cls.Modifiers.Any(SyntaxKind.AbstractKeyword) || cls.Modifiers.Any(SyntaxKind.PartialKeyword) ||
+            cls.Parent is TypeDeclarationSyntax) return;
+        var constructors = cls.Members.OfType<ConstructorDeclarationSyntax>()
+            .Where(c => !c.Modifiers.Any(SyntaxKind.StaticKeyword)).ToArray();
+        if (constructors.Length > 0 && constructors.All(c => c.ParameterList.Parameters.Count > 0)) return;
+        var attributes = cls.AttributeLists.SelectMany(a => a.Attributes)
+            .Select(a => a.Name.GetLastToken().ValueText).ToHashSet();
+        if (attributes.Overlaps(new[] { "Autoload", "AutoloadAttribute", "ExtendsFromMod", "ExtendsFromModAttribute" })) return;
+        bool Method(string name) => cls.Members.OfType<MethodDeclarationSyntax>()
+            .Any(m => m.Identifier.ValueText == name);
+        if (Method("IsLoadingEnabled")) return;
+
+        // An unresolved override must never fall back to the default path.
+        string Property(string name, string fallback)
+        {
+            var p = cls.Members.OfType<PropertyDeclarationSyntax>()
+                .FirstOrDefault(p => p.Identifier.ValueText == name && p.Modifiers.Any(SyntaxKind.OverrideKeyword));
+            if (p == null) return fallback;
+            var getter = p.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
+            var value = p.ExpressionBody?.Expression ?? getter?.ExpressionBody?.Expression;
+            if (getter?.Body?.Statements is [ReturnStatementSyntax statement]) value = statement.Expression;
+            if (value is IdentifierNameSyntax id)
+                value = cls.Members.OfType<FieldDeclarationSyntax>()
+                    .Where(f => f.Modifiers.Any(SyntaxKind.ConstKeyword))
+                    .SelectMany(f => f.Declaration.Variables)
+                    .FirstOrDefault(v => v.Identifier.ValueText == id.Identifier.ValueText)?.Initializer?.Value;
+            return (value as LiteralExpressionSyntax)?.Token.Value as string;
+        }
+
+        void Add(string label, string key)
+        {
+            if (key != null && key.StartsWith(mod + "/", StringComparison.Ordinal))
+                required.Add(new(at, label, key));
+        }
+
+        var name = Property("Name", cls.Identifier.ValueText);
+        var ns = string.Join(".", cls.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+            .Reverse().Select(n => n.Name.ToString()));
+        var texture = Property("Texture", name == null ? null : (ns + "." + name).Replace('.', '/'));
+        if (!Method("AutoStaticDefaults") || type is "ModTile" or "ModWall" or "ModBuff")
+            Add(kind, texture);
+        if (type != "ModNPC") return;
+        if (attributes.Contains("AutoloadHead"))
+            Add("NPC head", Property("HeadTexture", texture + "_Head"));
+        if (attributes.Contains("AutoloadBossHead"))
+            Add("boss head", Property("BossHeadTexture", texture + "_Head_Boss"));
+    }
+
     public static void Equipment(ClassDeclarationSyntax cls, string key, string mod,
         HashSet<string> textures, string at, List<string> warnings)
     {

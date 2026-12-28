@@ -161,12 +161,14 @@ export async function buildPresetMod({
   root,
   signal,
   presets,
+  textureKeys,
 }: {
   projectDir: string;
   tmlDir: string;
   root: string;
   signal?: AbortSignal;
   presets?: ReturnType<typeof presetSnapshot>;
+  textureKeys?: Set<string>;
 }) {
   signal?.throwIfAborted();
   const requested = resolve(projectDir);
@@ -226,6 +228,7 @@ export async function buildPresetMod({
     signal,
     prepareSource,
     expectedPresets: selected.expected,
+    textureKeys,
   });
   const now = presetSnapshot(mod, signal);
   assert.equal(

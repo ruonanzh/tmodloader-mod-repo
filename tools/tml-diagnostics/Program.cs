@@ -59,7 +59,13 @@ void ItemBinding(ClassDeclarationSyntax cls, string key)
         itemBindings.Add(new { key, kind = "animation", ticksPerFrame, frames, world });
 }
 var errors = new List<string>();
+var requiredTextures = new List<ArtChecks.RequiredTexture>();
+var manifest = File.ReadAllText(Path.Combine(root, "build.txt"));
+var customAssets = Regex.IsMatch(manifest, @"(?im)^\s*(side\s*=\s*server|noCompile\s*=\s*true)\s*$");
 var localization = new LocalizationChecks(mod, errors, warnings);
+var ignored = Regex.Matches(manifest, @"(?im)^\s*buildIgnore\s*=\s*(.+)$")
+    .SelectMany(match => match.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+    .Select(mask => mask.Replace('\\', '/')).ToArray();
 var textures = files.Where(f => Regex.IsMatch(f, @"\.(png|rawimg|xnb)$", RegexOptions.IgnoreCase))
     .Select(f => mod + "/" + f[..f.LastIndexOf('.')]).ToHashSet();
 
@@ -80,12 +86,20 @@ foreach (var path in files)
         continue;
     }
     if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) continue;
+    if (path.StartsWith('.') || ignored.Any(mask => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(mask, path))) continue;
     var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, path))).GetRoot();
     localization.AddSource(tree.SyntaxTree);
+    // A conditional override can change which texture the compiled class uses.
+    var conditional = tree.ContainsDirectives && tree.DescendantTrivia().Any(t => t.IsKind(SyntaxKind.IfDirectiveTrivia));
     foreach (var cls in tree.DescendantNodes().OfType<ClassDeclarationSyntax>())
     {
         var type = cls.BaseList?.Types.FirstOrDefault()?.Type.ToString().Split('.').Last();
         localization.Content(cls, type, At(cls));
+        if (type == "Mod" && cls.Members.Any(m =>
+            m is MethodDeclarationSyntax method && method.Identifier.ValueText == "CreateDefaultContentSource" ||
+            m.DescendantTokens().Any(t => t.ValueText == "ContentAutoloadingEnabled")))
+            customAssets = true;
+        if (!customAssets && !conditional) ArtChecks.RequireTextures(cls, type, mod, At(cls), requiredTextures);
         if (type != "ModItem")
         {
             ArtChecks.Drawing(cls, type, At(cls), warnings);
@@ -129,4 +143,5 @@ foreach (var path in files)
     }
 }
 localization.Finish();
-Console.WriteLine(JsonSerializer.Serialize(new { warnings, errors, itemBindings }));
+if (customAssets) requiredTextures.Clear();
+Console.WriteLine(JsonSerializer.Serialize(new { warnings, errors, itemBindings, requiredTextures }));

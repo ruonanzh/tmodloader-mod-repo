@@ -62,6 +62,8 @@ export type ItemBinding = { key: string } & (
   | { kind: "animation"; ticksPerFrame: number; frames: number; world: boolean }
 );
 
+export type RequiredTexture = { at: string; kind: string; key: string };
+
 export async function diagnose(
   root: string,
   list: string[],
@@ -70,12 +72,13 @@ export async function diagnose(
   warnings: string[];
   errors: string[];
   itemBindings: ItemBinding[];
+  requiredTextures: RequiredTexture[];
 }> {
   const warnings = checkManifest(
     await readFile(join(root, "build.txt"), "utf8"),
   );
   if (!list.some((f) => /\.(cs|hjson)$/i.test(f)))
-    return { warnings, errors: [], itemBindings: [] };
+    return { warnings, errors: [], itemBindings: [], requiredTextures: [] };
   const dotnet = desktopDotnet();
   const helper = bundledDiagnostics(
     fileURLToPath(new URL("../../", import.meta.url)),
@@ -101,6 +104,7 @@ export async function diagnose(
       warnings: warnings.concat(result.warnings),
       errors: result.errors,
       itemBindings: result.itemBindings,
+      requiredTextures: result.requiredTextures,
     };
   } finally {
     await rm(cwd, { recursive: true, force: true });
