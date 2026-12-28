@@ -47,6 +47,7 @@ public override void SetDefaults()
 ## Animate a companion
 
 Use [character animation](../2d-animation/SKILL.md) for new artwork.
+Check the [item and buff icons](../2d-icon/SKILL.md) that accompany the summon.
 Set the frame count in `ModProjectile.SetStaticDefaults()`.
 Select a frame in the projectile's existing AI.
 

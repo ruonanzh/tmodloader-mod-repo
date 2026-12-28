@@ -110,7 +110,8 @@ public sealed class GaleEye : ModNPC
 
 The modded type keeps its own name.
 Use [localization](../localization/SKILL.md) for `Mods.MyMod.NPCs.GaleEye.DisplayName`.
-If creating encounter art, verify both the animation frames and the map icon.
+For encounter art, check the [NPC animation](../2d-npc/SKILL.md)
+and the [boss map head](../2d-icon/SKILL.md#npc-and-boss-map-heads) for each phase.
 
 ## Animate an encounter
 

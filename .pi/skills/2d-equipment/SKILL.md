@@ -75,7 +75,8 @@ and new or modified worn textures.
 
 Use the worn sprite sheets for `head`, `body`, `legs`,
 `back` and `wings`.
-See [item artwork](../2d-item/SKILL.md) for inventory icons.
+See [inventory icons](../2d-icon/SKILL.md#inventory-icons) for the matching icon
+and [item artwork](../2d-item/SKILL.md) for its in-game views.
 
 Compare the two returned images at 4× zoom.
 The second image shows the standing pose from the Art Card.

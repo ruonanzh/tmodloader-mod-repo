@@ -32,24 +32,7 @@ Example: recolor a panel for a frost menu. The panel uses white pixels, so map w
 {"action":"recolor","type":"image","source":"<PanelBackground_png>","mode":"map","map":{"#FFFFFF":"#77CDEF"},"out":"your_mods/star/.preview/panel_v1.png"}
 ```
 
-For [buff icons](../buff/SKILL.md#buff-icons-and-localization), town NPC heads and boss map icons, check the matching icon family.
-
-```json
-{"action":"preview","keys":["Images/Buff_2","Images/NPC_Head_1","Images/NPC_Head_Boss_0"]}
-```
-
-Example: adapt a buff icon to the frost palette.
-
-```json
-{"action":"extract","key":"Images/Buff_2"}
-```
-
-```json
-{"action":"recolor","type":"image","source":"<Buff_2_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/frost_buff_v1.png"}
-```
-
-For the mod list, place `icon.png` (80 × 80) and the optional `icon_small.png` (30 × 30)
-at the mod source root. Check readability at both sizes.
+See [icons](../2d-icon/SKILL.md) for inventory and status icons, NPC and boss map heads, and mod icons.
 For a presentation image, reuse the finished sprites and a relevant scene from the mod.
 For a world scene, use the PNG from [world editing](../world-edit/SKILL.md).
 Check menu controls at the player's UI scale.

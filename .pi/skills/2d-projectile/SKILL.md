@@ -38,4 +38,5 @@ For Projectile_111, verify the 48 by 320 sheet before editing. Use the original 
 Idle uses 0, running uses 0 through 6, rising uses 4, falling uses 6 and following uses 7.
 Review shared poses after every repair. Correct reversed cells individually after checking game flips.
 For rotation, trace the draw origin and offsets. Check the center across angles and both directions.
-Test summon, turn, jump, catch-up and dismissal. Check the item and Buff images separately.
+Test summon, turn, jump, catch-up and dismissal.
+For pets and minions, check the [summoning item and buff icons](../2d-icon/SKILL.md) separately.

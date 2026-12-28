@@ -10,6 +10,7 @@ For a single pose, see [static images](../2d-static/SKILL.md).
 For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
 
 Read TownNPCProfiles.cs, Main.cs and NPC.cs. Confirm the body, head and variant keys together.
+Match each [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads) to its variant. Check the dialogue portrait separately.
 For the Siamese cat, check for 28 cells of 44 by 40 pixels before editing the sheet. Check that the other five variants remain unchanged.
 The Guide's normal and shimmer bodies both measure 40 by 1456. Verify head IDs 1 and 72 separately.
 Check a new resident's own registration. ExamplePerson registers 25 frames despite borrowing Guide animation.

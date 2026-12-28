@@ -42,7 +42,7 @@ const routes = {
 }
 const examples = text => [...text.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)].map(m => JSON.parse(m[1]))
 const read = name => readFileSync(new URL('../' + name + '/SKILL.md', overview), 'utf8')
-const pages = ['animation', 'static', 'drawing', 'sheet', 'tile', 'item', ...Object.keys(routes)]
+const pages = ['animation', 'static', 'drawing', 'sheet', 'tile', 'item', 'icon', 'mount', ...Object.keys(routes)]
 function checkPage(name) {
   const text = read(name)
   assert.equal(text.match(/^---\r?\nname: ([\w-]+)\r?\ndescription: .+/)?.[1], name)
@@ -86,7 +86,8 @@ test('Item art explains shared textures', () => {
   const shared = text.split('## Shared textures')[1].split('\n## ')[0].trim()
   assert.match(shared, /Inventory icons, world drops and held items may share the same texture/)
   assert.match(shared, /all three places/)
-  assert.doesNotMatch(shared, /SKILL[.]md|[.]cs\b/)
+  assert.match(shared, /\.\.\/2d-icon\/SKILL\.md#inventory-icons/)
+  assert.doesNotMatch(shared.replace(/\]\([^)]+\)/g, ']'), /SKILL[.]md|[.]cs\b/)
 })
 test('Image generation separates vanilla style from player design', () => {
   const art = read('2d-art')
@@ -251,7 +252,7 @@ test('Appearance, effects, environment and UI examples use game images and offli
   const equipment = read('2d-equipment')
   for (const slot of ['HandsOn','HandsOff','Front','Shoes','Waist','Shield','Neck','Face','Balloon','Beard'])
     assert.ok(equipment.includes('Acc_' + slot), slot)
-  for (const name of ['2d-hair','2d-player-skin','2d-equipment','2d-projectile','visual-effects','biome','ui']) {
+  for (const name of ['2d-hair','2d-player-skin','2d-equipment','2d-projectile','2d-icon','2d-mount','visual-effects','biome','ui']) {
     const calls = examples(read(name))
     assert.ok(calls.some(p => p.action === 'extract' && p.key.startsWith('Images/')), name)
     assert.ok(calls.some(p => p.action === 'recolor' && p.source && p.out && p.type === 'image'), name)

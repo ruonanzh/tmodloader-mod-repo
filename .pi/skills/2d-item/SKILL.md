@@ -12,6 +12,7 @@ For a specification question, give the texture key, dimensions and sampled frame
 
 Inventory icons, world drops and held items may share the same texture.
 Replacing that texture can change how the item looks in all three places.
+See [icons](../2d-icon/SKILL.md#inventory-icons) for inventory icon references.
 
 ## Find a reference
 

@@ -342,7 +342,7 @@ Buffs/
 ```
 
 Use a vanilla buff icon as a reference for dimensions and style.
-Follow [static images](../2d-static/SKILL.md) for new artwork and recoloring.
+See [status icons](../2d-icon/SKILL.md#buff-and-debuff-icons) for examples.
 
 For a mod named `MyMod` and a buff named `Accelerated`, use the following localization keys.
 

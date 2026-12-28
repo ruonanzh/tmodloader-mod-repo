@@ -23,6 +23,7 @@ For new furniture, prefer a vanilla sprite with a similar
 viewing angle and silhouette.
 
 Use the inventory icon or one complete furniture sprite.
+For the placing item, see [inventory icons](../2d-icon/SKILL.md#inventory-icons).
 The material and colors can differ from the requested design.
 
 For furniture without a suitable reference, generate from the prompt.

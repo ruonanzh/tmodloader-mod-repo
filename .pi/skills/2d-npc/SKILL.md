@@ -40,3 +40,4 @@ Watch the original grayscale texture under game tint. Compare facing, landing an
 
 Repair only the faulty cell. Review every action that uses the repaired cell. Preserve the first output for comparison.
 For segmented creatures or phase changes, trace separate parts, heads and custom drawing.
+For a boss, check whether a phase change also changes the [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads).

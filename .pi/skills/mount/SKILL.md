@@ -7,7 +7,8 @@ description: Create a mount or change riding speed, flight or jump behavior.
 
 Connect the [item](../item/SKILL.md) to the mount with `Item.DefaultToMount`. Set `MountData.buff` to the riding buff. In the [buff](../buff/SKILL.md), keep the player on the correct mount while the buff is active.
 
-Use a similar vanilla mount to check the [frame layout](../2d-sheet/SKILL.md), texture layers and rider offsets. Check the offset for each frame.
+See [mount artwork](../2d-mount/SKILL.md) for texture layers, frame spacing and the item and buff icons.
+Check the rider offset for each frame.
 
 ## Inspection examples
 

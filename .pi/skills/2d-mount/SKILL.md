@@ -1,0 +1,94 @@
+---
+name: 2d-mount
+description: Prepare mount textures, animation frames, rider alignment and matching item and buff icons.
+---
+
+# Mount artwork
+
+Follow [2D art](../2d-art/SKILL.md) for approval and delivery.
+Use [mounts](../mount/SKILL.md) for movement, frame settings and rider offsets.
+
+## Find a reference
+
+Choose a vanilla mount with similar movement and rider position.
+Find its item, riding buff and textures in [asset links](../../../docs/game-data/asset-links.tsv).
+Use `find_game_asset` to compare them.
+
+Example: compare the bee mount with its wings and icons.
+
+```json
+{"action":"preview","keys":["Images/Item_2502","Images/Buff_132","Images/Mount_Bee","Images/Mount_BeeWings"]}
+```
+
+## Choose the layers
+
+Start with one layer when it fits the design.
+For a mount named `FrostBunny`, the default texture names include:
+
+| File | Position |
+|---|---|
+| `FrostBunny_Back.png` | Behind the rider |
+| `FrostBunny_Front.png` | In front of the rider |
+
+Use `_BackExtra` or `_FrontExtra` for an additional layer.
+A glow layer follows its base layer. For example, `_FrontGlow` pairs with `_Front`.
+
+Check `Mount.Draw` for special cases. The bee body and wings can use different frames.
+The UFO uses `Mount_UFOGlow` as its front extra layer.
+
+## Prepare the animation
+
+Prefer a [recolor](../2d-static/SKILL.md#recolor-an-image) of the complete sheet.
+Keep the original frame order, margins and spacing.
+
+Example: recolor the Bunny mount.
+
+```json
+{"action":"extract","key":"Images/Mount_Bunny"}
+```
+
+```json
+{"action":"recolor","type":"image","source":"<Mount_Bunny_png>","mode":"gradient","gradient":["#182849","#68BADA","#F2FFFF"],"out":"your_mods/star/.preview/bunny_v1.png"}
+```
+
+If the player requests AI animation, follow [character animation](../2d-animation/SKILL.md).
+Prepare the mount without a rider. Keep the same canvas for all actions.
+See [sprite sheets](../2d-sheet/SKILL.md#combine-character-animations) to combine actions before adding gaps.
+
+The default draw code skips the last two rows of each frame cell.
+The Bunny sheet is 62 × 434 pixels. Its seven cells are 62 pixels high.
+Each cell displays 60 rows.
+
+Example: add two transparent rows to each frame of a tightly packed sheet.
+Run this example from the workspace root. Use the actual frame count.
+Skip this step if the sheet already has the gap.
+
+```sh
+node tools/art-card/examples/mount-sheet.mjs your_mods/star/.preview/run_v1.png 7 your_mods/star/.preview/run_mount_v1.png
+```
+
+## Align the rider
+
+Compare the saddle position across frames.
+Use `xOffset` and `yOffset` for the mount and `playerYOffsets` for each rider pose.
+Check both directions, ground contact and the transition into the air.
+
+## Inventory and buff icons
+
+Use [icons](../2d-icon/SKILL.md) for the summoning item and riding buff.
+The Bunny mount uses a carrot as its item icon.
+
+```json
+{"action":"preview","keys":["Images/Item_2428","Images/Buff_128","Images/Mount_Bunny"]}
+```
+
+## Check and deliver
+
+Example: check the entire sheet with `preview_2d_asset`.
+
+```json
+{"type":"image","source":"your_mods/star/.preview/bunny_v1.png"}
+```
+
+Check the rider and layer order in the game.
+Share the selected sheet and icons. Include the Animation Art Card when available.
