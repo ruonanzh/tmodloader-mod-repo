@@ -29,6 +29,10 @@ Translate the label and keep the actual workspace-relative path.
 ## Deliver finished art
 
 For tool-created art, link each finished PNG for the selected version once.
+
+When the tool returns a preview PNG or a character PNG,
+show it in chat.
+
 If the art tool returns an Art Card, share it with the finished artwork.
 Link the summary Mod Page once.
 
@@ -49,6 +53,12 @@ Use actual workspace-relative paths. Omit missing entries. Translate the labels.
 ```
 
 Keep the full path from `your_mods/` in each target, including the mod name and preview directory. Check that all targets exist from the session’s working directory. Omit duplicate filename lists.
+
+```md
+![Riding preview](your_mods/star/.preview/bee_v1.mounted.png)
+
+[Mount Art Card](your_mods/star/.preview/bee_v1.modpage.html)
+```
 
 ## PNG previews
 

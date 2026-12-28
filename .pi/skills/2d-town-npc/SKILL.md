@@ -7,7 +7,9 @@ description: Create town NPC variants, heads and walk cycles.
 
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For a single pose, see [static images](../2d-static/SKILL.md).
-For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
+For cell mapping, see [sprite sheets](../2d-sheet/SKILL.md).
+To play a recolored or edited sheet, see
+[Preview an animation](../2d-sheet/SKILL.md#preview-an-animation).
 
 Read TownNPCProfiles.cs, Main.cs and NPC.cs. Confirm the body, head and variant keys together.
 Match each [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads) to its variant. Check the dialogue portrait separately.

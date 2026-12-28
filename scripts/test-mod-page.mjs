@@ -140,6 +140,7 @@ for (const item of [null, ...["shown", "pending", "hidden"].map(held => ({ ...sc
 const placed = (view) => renderArtCard("Walk", png, png, 2, undefined, undefined, view);
 const terrain = { surface: png, shapes: png, dirt: png, icon: png, reference: png };
 const examples = [
+  placed({width:1,height:1,frameCount:1,guide:png,sequences:[{label:"Attack",frames:[0]}]}),
   renderArtCard("Walk", undefined, png, 2, {
     views: ["Inventory and world", "Held", "Plated"].map(name => ({ name, strip: png })),
   }, { ...scenes, plate: pair, held: "shown" }),

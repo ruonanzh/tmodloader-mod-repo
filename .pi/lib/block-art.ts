@@ -11,6 +11,7 @@ import {
   modFile,
   portablePath,
   publishArtwork,
+  withTilePreview,
   publishArtOutput,
   readArtReference,
   readChecked,
@@ -318,13 +319,13 @@ function publishTerrain(
     wall,
   );
   signal?.throwIfAborted();
-  return {
+  return withTilePreview(root, {
     ok: true,
     terrain: true,
     artPreview,
     ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     ...publishArtwork(root, mod, out, encodePng(sheet), html, item),
-  };
+  });
 }
 
 export async function finishBlock(
@@ -399,7 +400,7 @@ export function previewBlock(
     undefined,
     wall,
   );
-  return {
+  return withTilePreview(root, {
     ok: true,
     notes: gridNotes(source, sheet),
     terrain: true,
@@ -412,5 +413,5 @@ export function previewBlock(
       join(mod, ".preview", name + ".modpage.html"),
       Buffer.from(html),
     ),
-  };
+  });
 }

@@ -10,6 +10,7 @@ import {
   modFile,
   portablePath,
   publishArtwork,
+  withTilePreview,
   publishArtOutput,
   readChecked,
   readRequired,
@@ -218,12 +219,12 @@ export async function generateFurniture(
     raw,
   );
   signal?.throwIfAborted();
-  return {
+  return withTilePreview(root, {
     ok: true,
     furniture: layout,
     artPreview,
     ...publishArtwork(root, mod, out, tile, html, item),
-  };
+  });
 }
 
 export function finishFurniture(
@@ -274,7 +275,7 @@ export function previewFurniture(
   const furniture = furnitureLayout(p);
   const png = readRequired(root, path);
   const { html, artPreview } = card(name, png, furniture, icon);
-  return {
+  return withTilePreview(root, {
     ok: true,
     notes: gridNotes(p.source, png),
     artPreview,
@@ -286,5 +287,5 @@ export function previewFurniture(
       join(mod, ".preview", name + ".modpage.html"),
       Buffer.from(html),
     ),
-  };
+  });
 }

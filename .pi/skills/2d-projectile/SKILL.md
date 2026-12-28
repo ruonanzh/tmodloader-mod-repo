@@ -6,7 +6,9 @@ description: Create poses for pets that follow the player or check frames for ro
 # Create following pet poses or check rotating projectile frames
 
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
-For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
+For cell mapping, see [sprite sheets](../2d-sheet/SKILL.md).
+To play a recolored or edited sheet, see
+[Preview an animation](../2d-sheet/SKILL.md#preview-an-animation).
 
 For pet behavior, see [summons](../summon/SKILL.md).
 

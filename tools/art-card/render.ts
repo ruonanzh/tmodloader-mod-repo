@@ -211,9 +211,29 @@ type Motion = {
   sourcePreview: Buffer;
 };
 
-function motionViews(m: Motion, sheet: Buffer) {
-  const { width: w, height: h, duration, indices, ticksPerFrame: ticks } = m;
+type SheetMotion = {
+  width: number;
+  height: number;
+  frameCount: number;
+  duration?: number;
+  sequences: { label: string; frames: number[] }[];
+  guide?: Buffer;
+};
+
+function actionSteps(frames: number[], pose: (i: number) => string) {
+  return frames
+    .map((i, j) => `${(j * 100) / frames.length}%{${pose(i)}}`)
+    .join("");
+}
+
+function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
+  const { width: w, height: h } = m;
+  const indices =
+    "indices" in m
+      ? m.indices
+      : Array.from({ length: m.frameCount }, (_, i) => i);
   const n = indices.length;
+  const duration = m.duration ?? n / 10;
   const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(470 / w, 250 / h))));
   const sprite = (scale: number) =>
     `<div class="motion-sprite" style="width:${w * scale}px;height:${h * scale}px"></div>`;
@@ -223,18 +243,18 @@ function motionViews(m: Motion, sheet: Buffer) {
     caption: string,
     checked = false,
   ) =>
-    `<label><input type="radio" name="${name}" value="${value}" ${checked ? "checked" : ""}>${caption}</label>`;
+    `<label${name === "pose" && "frameCount" in m && /^\d+$/.test(value) ? ` style="--index:${value}"` : ""}><input type="radio" name="${name}" value="${value}" ${checked ? "checked" : ""}>${caption}</label>`;
   const cells = indices
     .map((source, i) =>
       radio(
         "pose",
         String(i),
-        `<span class="thumb" style="aspect-ratio:${w}/${h};background-position:0 ${(100 * i) / Math.max(1, n - 1)}%"></span><b>${i}</b> · #${source}`,
+        `<span class="thumb" style="aspect-ratio:${w}/${h};background-position:0 ${(100 * i) / Math.max(1, n - 1)}%"></span><b>${i}</b>${"indices" in m ? ` · #${source}` : ""}`,
       ),
     )
     .join("");
   const data = "data:image/png;base64,";
-  return `<style>
+  const style = `<style>
 .art-card:has(.motion){max-width:1130px;padding:20px;overflow-wrap:anywhere}
 .art-card:has(.motion) :is(h1,h2){font-family:inherit;margin:0 0 12px;line-height:1.2}
 .motion{--speed:${duration}s;--scene:#394d67;--strip:url("${data + sheet.toString("base64")}");display:grid;gap:14px}
@@ -266,13 +286,58 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 .motion .timeline b{color:#8ce5cf}
 .motion .thumb{display:block;width:min(100%,${Math.min(128, (84 * w) / h)}px);margin:0 auto 8px}
 @container(max-width:780px){.motion .pair{grid-template-columns:1fr}.motion .screen,.motion video{min-height:190px;height:auto;max-height:270px}}
+</style>`;
+  const controls = `<div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${[0.5, 1, 2].map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div>`;
+  if ("frameCount" in m) {
+    const actions = m.sequences.length
+      ? m.sequences
+      : [{ label: "Animation", frames: indices }];
+    // All views and the sheet marker follow one discrete frame index.
+    const rules = actions
+      .map(({ frames }, i) => {
+        const steps = actionSteps(frames, (frame) => `--cell:${frame}`);
+        return `@keyframes sheet-${i}{${steps}100%{--cell:${frames[0]}}}
+.sheet-motion:has([name=action][value="${i}"]:checked){animation:sheet-${i} calc(${m.duration ?? frames.length / 10}s * var(--rate)) steps(1,end) infinite}`;
+      })
+      .join("\n");
+    const guide = m.guide && readPngSize(m.guide);
+    return `${style}<style>
+.sheet-motion{--rate:1;--cell:0}
+${rules}
+.sheet-motion:has([name=speed][value="0.5"]:checked){--rate:2}
+.sheet-motion:has([name=speed][value="2"]:checked){--rate:0.5}
+.sheet-motion:has([name=pose][value=pause]:checked){animation-play-state:paused}
+.motion.sheet-motion .motion-sprite{animation:none;background-position:0 calc(var(--cell) * ${100 / Math.max(1, n - 1)}%)}
+${indices.map((i) => `.motion.sheet-motion:has([name=pose][value="${i}"]:checked){animation:none;--cell:${i}}`).join("\n")}
+.sheet-motion .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet-motion .pair section:last-child .motion-sprite{transform:scaleX(-1)}
+.sheet-motion .native-view{align-items:end}
+.sheet-motion .ground{display:flex;gap:28px;align-items:end;border-bottom:2px solid #809786}
+.sheet-motion details{overflow:auto}
+.sheet-motion summary{cursor:pointer;color:var(--accent)}
+.sheet-motion .original{width:${w}px;height:${h * n}px;background:var(--scene) var(--strip) no-repeat;image-rendering:pixelated;margin:12px auto}
+.sheet-motion .original::after{content:"";display:block;height:${h}px;transform:translateY(calc(var(--cell)*100%));box-shadow:inset 0 0 0 2px #ffd354}
+.sheet-motion .timeline label{box-shadow:inset 0 0 0 2px color-mix(in srgb,transparent min(100%,calc(abs(var(--cell) - var(--index))*100%)),#ffd354)}
+@container(max-width:580px){.sheet-motion .pair{grid-template-columns:1fr}}
 </style>
+<div class="motion sheet-motion" data-preview-only>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span><span>Animation · ${zoom}×</span></div>
+<div class="controls">${actions.map((a, i) => radio("action", String(i), escape(a.label), i === 0)).join("")}</div>
+<div class="pair">${["Original", "Mirrored"].map((label) => `<section><h2>${label}</h2><div class="screen">${sprite(zoom)}</div></section>`).join("")}</div>
+${controls}
+<section><h2>Game size · 1×</h2><div class="native-view"><div class="ground">${m.guide && guide ? img(m.guide, guide.width, guide.height, "Guide") : ""}${sprite(1)}</div></div></section>
+<section><h2>Frame</h2><div class="timeline">${cells}</div></section>
+<details><summary>Original sprite sheet</summary><div class="original"></div></details>
+</div>`;
+  }
+  const ticks = m.ticksPerFrame;
+  return `${style}
 <div class="motion" data-preview-only>
 <div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span><span>${Number(duration.toFixed(3))} s · ${Number((60 / ticks).toFixed(2))} FPS · ${ticks} ticks/frame</span></div>
 <div class="pair"><section><div class="file-only"><h2>Source video</h2><video controls muted loop playsinline preload="metadata" src="${escape(m.source)}"></video></div>
 <div class="source-sample"><h2>Selected source poses</h2><div class="screen"><div class="motion-sprite" style="width:240px;height:240px;--strip:url(data:image/png;base64,${m.sourcePreview.toString("base64")})"></div></div><small>Source video · ${escape(decodeURIComponent(m.source))}</small></div></section>
 <section><h2>Animation · ${zoom}×</h2><div class="screen">${sprite(zoom)}</div>
-<div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${[0.5, 1, 2].map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div></section></div>
+${controls}</section></div>
 <section><h2>Game size · 1×</h2><div class="native-view">${m.player ? img(m.player, readPngSize(m.player).width, readPngSize(m.player).height, "Player") : ""}${sprite(1)}</div></section>
 <section><div class="line"><h2>Selected frames</h2><small>Game frame · #Source frame</small></div><div class="timeline">${cells}</div></section>
 </div>`;
@@ -328,9 +393,7 @@ function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable
       const label = actionId(title, i);
       const name = "wear-" + label.toLowerCase().replace(" ", "-");
       if (frames.length === 1) return `${selector(label)}{${pose(frames[0])}}`;
-      const steps = frames
-        .map((i, j) => `${(j * 100) / frames.length}%{${pose(i)}}`)
-        .join("");
+      const steps = actionSteps(frames, pose);
       return `@keyframes ${name}{${steps}100%{${pose(frames[0])}}}
 ${selector(label)}{animation:${name} ${frames.length * 140}ms steps(1,end) infinite}`;
     })
@@ -427,7 +490,7 @@ export function renderArtCard(
     tryOn?: Buffer;
   },
   item?: ItemScenes | null,
-  placed?: Furniture | Terrain | FirstFrame | Motion | Wearable,
+  placed?: Furniture | Terrain | FirstFrame | Motion | SheetMotion | Wearable,
 ): string {
   function preview(bytes: Buffer, title: string, scale: number) {
     const { width, height } = readPngSize(bytes);
@@ -441,7 +504,7 @@ export function renderArtCard(
     placed &&
     ("worn" in placed
       ? wearableViews(asset, placed)
-      : "indices" in placed
+      : "indices" in placed || "frameCount" in placed
         ? motionViews(placed, asset)
         : "firstFrame" in placed
           ? firstFrameViews(placed, original, asset)

@@ -47,6 +47,26 @@ Item_75 has eight cells. Each cell is 22 by 26 pixels. The visible area is 22 by
 With a 26-pixel stride, cell 3 begins at y=78. Preserve the two gap rows.
 For layered previews, composite from back to front. Check timing, dyes, alignment and occlusion in the client.
 
+## Preview an animation
+
+Use a vertical sprite sheet with equal frame heights.
+Use the frame count from the game or the mod.
+
+Example: play a recolored Bunny sheet.
+
+```json
+{"type":"animation","source":"your_mods/star/.preview/bunny_v1.png","frames":7}
+```
+
+Example: play a four-frame flight cycle.
+
+```json
+{"type":"animation","source":"your_mods/star/.preview/bat_v1.png","frames":4,"duration":0.4}
+```
+
+Use the Art Card to check movement and alignment.
+Check the actual timing and behavior in the game.
+
 ## Combine character animations
 
 Use the same approved starting frame, returned
@@ -72,5 +92,21 @@ node tools/art-card/examples/combine-actions.mjs \
 - Walk: frames 0 through 7.
 - Attack: frames 8 through 13.
 
+Example: preview both actions from the combined sheet.
+
+```json
+{
+  "type": "animation",
+  "source": "your_mods/assassin/.preview/assassin_actions_v1.png",
+  "frames": 14,
+  "actions": {
+    "Walk": [0, 1, 2, 3, 4, 5, 6, 7],
+    "Attack": [8, 9, 10, 11, 12, 13]
+  }
+}
+```
+
 Keep the original pixel grid.
 Check the transition between actions in the game.
+
+Share the Animation Art Card and the finished sprite sheet.

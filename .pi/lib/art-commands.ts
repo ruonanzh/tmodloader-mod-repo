@@ -1,4 +1,4 @@
-import { itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
+import { previewGrid, itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -14,7 +14,8 @@ import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type MountOptions, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
-import { gridNotes, pixelatePng, resizeNearest } from "./static-art.ts";
+import { loadItemStage } from "./item-stage.ts";
+import { cropPixels, gridNotes, pixelatePng, resizeNearest } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -57,6 +58,7 @@ export async function previewArtwork(
       | "image"
       | "item"
       | "animated_item"
+      | "animation"
       | "food"
       | "furniture"
       | "block"
@@ -72,23 +74,26 @@ export async function previewArtwork(
   ctx: ArtToolContext,
   signal?: AbortSignal,
 ): Promise<Result> {
-  const { source, type } = input;
+  const { type } = input;
+  // The workspace and extracted PNG can use different aliases of the same Mac directory.
+  const source =
+    (type === "image" || type === "animation") &&
+    typeof input.source === "string" &&
+    isAbsolute(input.source) &&
+    input.source.startsWith(resolve(ctx.cwd) + sep)
+      ? portablePath(resolve(ctx.cwd), input.source)
+      : input.source;
   if (type === "image") {
     if (typeof source !== "string" || !source) throw Error("INVALID_PATH");
     const root = realpathSync.native(ctx.cwd);
-    // The workspace and extracted PNG can use different aliases of the same Mac directory.
-    const file =
-      isAbsolute(source) && source.startsWith(resolve(ctx.cwd) + sep)
-        ? portablePath(resolve(ctx.cwd), source)
-        : source;
     const bytes = readArtReference(
       root,
       () => findBoundMod(ctx, root, {}),
-      file,
+      source,
     );
     const image = decodePng(bytes);
     const { width, height } = image;
-    const path = portablePath(root, resolve(root, file));
+    const path = portablePath(root, resolve(root, source));
     const notes = gridNotes(path, image);
     if (
       !notes.length &&
@@ -121,6 +126,86 @@ export async function previewArtwork(
     return previewWearable(root, mod, source, signal, type === "mount" ? input : undefined);
   }
   if (!source || typeof source !== "string") throw Error("INVALID_PATH");
+  if (type === "animation") {
+    const { frames, actions, duration } = input;
+    if (
+      !frames ||
+      !Number.isSafeInteger(frames) ||
+      frames < 1 ||
+      (duration !== undefined && (!Number.isFinite(duration) || duration <= 0))
+    )
+      throw Error("INVALID_PREVIEW");
+    const bytes = readArtReference(root, mod, source);
+    const sheet = decodePng(bytes);
+    const width = sheet.width,
+      height = sheet.height / frames;
+    if (!Number.isInteger(height)) throw Error("INVALID_PREVIEW");
+    const sequences = Object.entries(actions ?? {}).map(([label, rows]) => {
+      if (
+        !Array.isArray(rows) ||
+        !rows.length ||
+        rows.some((i) => !Number.isInteger(i) || i < 0 || i >= frames)
+      )
+        throw Error("INVALID_PREVIEW");
+      return { label, frames: rows as number[] };
+    });
+    // The agent sees each cell once, even when several actions reuse it.
+    const grid = previewGrid(
+      Array.from({ length: frames }, (_, i) =>
+        cropPixels(sheet, [0, i * height, width, height]),
+      ),
+    );
+    const name = basename(source, extname(source));
+    const stage = await loadItemStage(root, mod, signal, "guide");
+    signal?.throwIfAborted();
+    const html = renderArtCard(
+      name,
+      undefined,
+      bytes,
+      1,
+      undefined,
+      undefined,
+      {
+        width,
+        height,
+        frameCount: frames,
+        duration,
+        sequences,
+        guide: stage?.guide && encodePng(stage.guide),
+      },
+    );
+    const caption = [
+      "Offline animation preview.",
+      `Frame size: ${width} × ${height} px`,
+      "Frames: " + frames,
+      `Sheet size: ${width} × ${sheet.height} px`,
+      ...(sequences.length
+        ? [
+            "Actions:",
+            ...sequences.map((a) => a.label + ": " + a.frames.join(", ")),
+          ]
+        : []),
+      grid.reduction,
+      `All frames at ${grid.zoom} zoom, in sprite sheet order.${grid.order}`,
+      "Check the alignment, silhouette and outlines.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return {
+      ok: true,
+      path: portablePath(root, resolve(root, source)),
+      card: publishArtOutput(
+        root,
+        join(mod, ".preview", name + ".modpage.html"),
+        Buffer.from(html),
+      ),
+      width,
+      height,
+      frameCount: frames,
+      artPreview: [{ image: grid.image, caption }],
+      notes: gridNotes(source, sheet),
+    };
+  }
   if (type === "animated_item") {
     return processAnimatedItem(
       root,
@@ -678,18 +763,22 @@ export async function artReply(
         const label = details.wearable.length === 1 ? "Finished" : slot;
         lines.push("", "[" + label + " PNG](" + markdownPath(path) + ")");
       }
-    } else if (Array.isArray(details.frames) && details.ticksPerFrame) {
-      info.push(
-        "Frame size: " + details.width + " × " + details.height,
-        "Frames: " + details.frames.length,
-        "Source frames: " + details.frames.join(", "),
-        "Sheet size: " +
-          details.width +
-          " × " +
-          Number(details.height) * details.frames.length,
-        "Duration: " + details.duration + " s",
-        "Ticks per frame: " + details.ticksPerFrame,
-      );
+    } else if (
+      details.frameCount ||
+      (Array.isArray(details.frames) && details.ticksPerFrame)
+    ) {
+      if (Array.isArray(details.frames))
+        info.push(
+          "Frame size: " + details.width + " × " + details.height,
+          "Frames: " + details.frames.length,
+          "Source frames: " + details.frames.join(", "),
+          "Sheet size: " +
+            details.width +
+            " × " +
+            Number(details.height) * details.frames.length,
+          "Duration: " + details.duration + " s",
+          "Ticks per frame: " + details.ticksPerFrame,
+        );
       lines.push(
         "[Animation Art Card](" + markdownPath(String(details.card)) + ")",
         "",
@@ -736,6 +825,8 @@ export async function artReply(
           "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
         );
       }
+      if (typeof details.preview === "string")
+        lines.push("[Preview PNG](" + markdownPath(details.preview) + ")");
       lines.push(
         "",
         "[Art Card](" + markdownPath(String(details.card)) + ")",

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   mkdtempSync,
   realpathSync,
+  symlinkSync,
   mkdirSync,
   readdirSync,
   rmSync,
@@ -1187,6 +1188,7 @@ test("furniture generates a tile sheet, matching icon and selectable states, the
   assert.equal(item, path.replace(/\.png$/, ".item.png"));
   assert.ok(bytes(item).length);
   assert.match(result.content.at(-1).text, /\[Tile PNG\].*\n\n\[Item PNG\]/);
+  assert.deepEqual(bytes(result.details.preview), Buffer.from(result.content[1].data,"base64"));
   const sheet = decodePng(bytes(path));
   assert.deepEqual([sheet.width, sheet.height], [108, 72]);
   const at = (x, y) => sheet.rgba.readUInt32BE(4 * (x + y * 108));
@@ -1570,6 +1572,7 @@ test("terrain block preserves the template and selects all 16 patches, including
     /Texture repeat: 4 × 4 tiles[\s\S]*Art Card[\s\S]*Tile PNG[\s\S]*Item PNG/,
   );
   assert.equal(item, file("ore.item.png"));
+  assert.deepEqual(bytes(result.details.preview), Buffer.from(result.content[1].data,"base64"));
   const tile = decodePng(bytes(path)),
     icon = decodePng(bytes(item));
   assert.deepEqual(
@@ -1744,6 +1747,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
     /NOTE: Walls use the built-in style reference/,
   );
   const { path, item, card, raw: source } = first.details;
+  assert.deepEqual(bytes(first.details.preview), Buffer.from(first.content[1].data,"base64"));
   const sheet = decodePng(bytes(path)),
     icon = decodePng(bytes(item));
   assert.deepEqual(
@@ -2611,4 +2615,102 @@ test("preview zoom uses the complete layout and keeps separate frame and image l
   assert.equal(wide.zoom, "0.8×");
   const image = decodePng(wide.image);
   assert.deepEqual([image.width, image.height], [1600, 64]);
+});
+
+test("animation plays sheet actions but sends each source frame once in sheet order", async (t) => {
+  const { cwd, ctx, file, inspect, png, bytes } = await fixture(t, "preview");
+  const source = file("fox #1.png");
+  const sheet = decodePng(png(24, 72));
+  for (let i = 0; i < 3; i++)
+    sheet.rgba.fill(
+      Buffer.from([i + 1, 0, 0, 255]),
+      i * 24 * 24 * 4,
+      (i + 1) * 24 * 24 * 4,
+    );
+  const original = encodePng(sheet);
+  writeFileSync(join(cwd, source), original);
+  const input = { type: "animation", source, frames: 3 };
+  const r = await inspect({
+    ...input,
+    actions: { "Walk & run": [2, 2, 1, 0], "\u8df3\u8dc3": [1] },
+    duration: 0.8,
+  });
+  assert.deepEqual(
+    r.content.map((c) => c.type),
+    ["text", "image", "text"],
+  );
+  assert.match(
+    r.content[0].text,
+    /24 × 24.*Frames: 3.*Walk & run: 2, 2, 1, 0.*\u8df3\u8dc3: 1.*sprite sheet order/s,
+  );
+  assert.match(
+    r.content[2].text,
+    /Animation Art Card.*Sprite Sheet PNG.*fox%20%231.png/s,
+  );
+  const preview = decodePng(Buffer.from(r.content[1].data, "base64"));
+  const colors = new Set();
+  for (let i = 0; i < preview.rgba.length; i += 4)
+    if (preview.rgba[i + 3]) colors.add(preview.rgba[i]);
+  assert.deepEqual([...colors], [1, 2, 3]);
+  const html = bytes(r.details.card).toString();
+  assert.match(html, /Walk &amp; run/);
+  assert.match(html, /0.8s/);
+  assert.equal(html.split(original.toString("base64")).length, 2);
+  assert.doesNotMatch(html, /<video|<script|Source video|#Source frame/);
+  assert.match(html, /name="feedback"/);
+  const plain = await inspect(input);
+  assert.notEqual(plain.details.card, r.details.card);
+  assert.equal(bytes(r.details.card).toString(), html);
+  assert.deepEqual(bytes(source), original);
+  assert.match(bytes(plain.details.card).toString(), /0.3s/);
+  const cache = ".preview/terraria-assets-v1";
+  mkdirSync(join(cwd, cache), { recursive: true });
+  const vanilla = cache + "/NPC_46_Bunny_0a12b345.png";
+  writeFileSync(join(cwd, vanilla), original);
+  const ref = await inspect({ ...input, source: vanilla });
+  assert.match(ref.details.card, /^your_mods\/Star\/\.preview\//);
+  assert.equal(ref.details.path, vanilla);
+  const parent = mkdtempSync(join(tmpdir(), "art-alias-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const alias = join(parent, "workspace");
+  symlinkSync(cwd, alias, "junction");
+  ctx.cwd = alias;
+  const resolved = await inspect({ ...input, source: join(alias, vanilla) });
+  assert.equal(resolved.details.path, vanilla);
+  ctx.cwd = cwd;
+  for (const bad of [
+    { frames: undefined },
+    { frames: 5 },
+    { actions: { Run: [3] } },
+    { actions: { Run: [] } },
+  ])
+    await assert.rejects(inspect({ ...input, ...bad }), /INVALID_/);
+});
+
+test("furniture saves the exact inline PNG outside src and preserves previous outputs", async (t) => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  const source = "your_mods/Star/src/Star/seat.png";
+  mkdirSync(join(cwd, "your_mods/Star/src/Star"), { recursive: true });
+  writeFileSync(join(cwd, source), png(18, 18));
+  const request = { type: "furniture", source, tileSize: [1, 1] };
+  const r = await inspect(request);
+  assert.equal(r.details.preview, file("seat.preview.png"));
+  assert.deepEqual(
+    bytes(r.details.preview),
+    Buffer.from(r.content[1].data, "base64"),
+  );
+  assert.match(
+    r.content[2].text,
+    /Preview PNG.*seat.preview.png.*Art Card.*Tile PNG/s,
+  );
+  const next = await inspect(request);
+  assert.notEqual(r.details.preview, next.details.preview);
+  assert.equal(
+    next.details.preview,
+    next.details.card.replace(".modpage.html", ".preview.png"),
+  );
+  assert.deepEqual(bytes(r.details.preview), bytes(next.details.preview));
+  assert.deepEqual(readdirSync(join(cwd, "your_mods/Star/src/Star")), [
+    "seat.png",
+  ]);
 });

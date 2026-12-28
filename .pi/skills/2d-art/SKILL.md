@@ -133,8 +133,9 @@ Use `find_game_asset` to find, compare and extract game textures.
 In recolor examples, replace placeholders such as `<Projectile_1_png>` with the extracted `item.png` path.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 Use `process_2d_asset` for recoloring, pixel grid repair, optional outlines, item animation and video frame selection.
-Use `preview_2d_asset` with `type: "image"` to inspect a PNG or a complete sprite sheet.
-Use the matching art type for an Art Card or an equipment try-on.
+Use `preview_2d_asset` with `type: "image"` to check a PNG or a complete sprite sheet.
+Use `type: "animation"` to play an existing sprite sheet.
+Use the matching art type for an Art Card.
 
 Reuse the Art Card returned by an art tool when it already
 shows the selected artwork.
@@ -144,12 +145,14 @@ shows the selected artwork.
 | `image` | General artwork | Yes | Yes | Yes |
 | `item` | Static item icons | Yes | Yes | Yes |
 | `animated_item` | Animated item icons | Yes | Yes | Yes |
+| `animation` | Existing character animations | No | No | Yes |
 | `food` | Food sheets | Yes | Yes | Yes |
 | `furniture` | Furniture | Yes | Yes | Yes |
 | `block` | Terrain blocks | Yes | Yes | Yes |
 | `grass` | Grass and terrain surfaces | Yes | Yes | Yes |
 | `wall` | Background walls | Yes | Yes | Yes |
 | `wearable` | Equipment try-on | No | No | Yes |
+| `mount` | Riding preview | No | No | Yes |
 | `first_frame` | Character starting frames | Yes | No | No |
 | `video` | Character animation | Yes | Yes | No |
 

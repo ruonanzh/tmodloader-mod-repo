@@ -386,6 +386,9 @@ Check action transitions and both facing directions in the game.
 Open the Animation Art Card. Check the movement,
 silhouette and playback speed.
 
+If you edit or combine the finished sheets,
+[preview the final animation](../2d-sheet/SKILL.md#preview-an-animation).
+
 Share the card and finished sprite sheet with the player.
 
 ```md

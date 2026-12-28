@@ -230,6 +230,21 @@ export function publishArtOutput(
   }
 }
 
+// Reuse the inline image. Follow the actual card name after any conflict.
+export function withTilePreview<
+  T extends { card?: string; artPreview: { image: Buffer }[] },
+>(root: string, result: T) {
+  if (!result.card) return result;
+  const path = resolve(
+    root,
+    result.card.replace(/\.modpage\.html$/, ".preview.png"),
+  );
+  return {
+    ...result,
+    preview: publishArtOutput(root, path, result.artPreview[0].image),
+  };
+}
+
 /** Publish a matching pair, keeping HTML outside the game payload. */
 export function publishArtwork(
   root: string,

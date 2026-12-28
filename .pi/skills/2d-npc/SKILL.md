@@ -7,7 +7,9 @@ description: Draw and repair enemy or critter poses across animation states.
 
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For a single pose, see [static images](../2d-static/SKILL.md).
-For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
+For cell mapping, see [sprite sheets](../2d-sheet/SKILL.md).
+To play a recolored or edited sheet, see
+[Preview an animation](../2d-sheet/SKILL.md#preview-an-animation).
 
 Check the vanilla NPC's `npcFrameCount` in
 [NPCs](../../../docs/game-data/npcs.tsv).

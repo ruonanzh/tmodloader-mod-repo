@@ -205,6 +205,7 @@ test("grass generates with a built-in strip, finishes saved jobs offline and pre
       /288 × 396.*Art Card.*Tile PNG.*Item PNG/s,
     );
     assert.deepEqual(atPath(result.details.path), atPath(first.details.path));
+    assert.deepEqual(atPath(result.details.preview), Buffer.from(result.content[1].data,"base64"));
     assert.match(atPath(result.details.card).toString(), /Continuous surface/);
   }
   assert.equal(post.mock.callCount(), 1);

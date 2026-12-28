@@ -463,10 +463,14 @@ For blocks and grass, check edges, corners, repeated textures and dirt transitio
 For walls, check the repeated pattern, corners and window openings.
 For furniture, check each state.
 
-Share the returned PNG links with the player.
-Include the Art Card when available.
+Use the preview PNG in chat and on the Mod Page.
+Use the tile or wall sheet and the inventory icon in the mod.
+
+Share the Art Card and the finished PNG links.
 
 ```md
+![TV cabinet](your_mods/home/.preview/tv_v1.preview.png)
+
 [Art Card](your_mods/home/.preview/tv_v1.modpage.html)
 
 [Tile PNG](your_mods/home/.preview/tv_v1.png)
