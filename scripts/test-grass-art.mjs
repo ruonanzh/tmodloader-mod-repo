@@ -185,7 +185,7 @@ test("grass generates with a built-in strip, finishes saved jobs offline and pre
     body.prompt,
     /Cherry flowers.*green grass.*image 2 as the primary design reference/s,
   );
-  assert.match(first.content[0].text, /NOTE: Grass uses/);
+  assert.match(first.content.at(-1).text, /NOTE: Grass uses/);
   const atPath = (p) => readFileSync(join(root, p));
   const fresh = await gen({ action: "finish", type, source: playerRef, out });
   rmSync(join(root, "tools"), { recursive: true });
@@ -201,7 +201,7 @@ test("grass generates with a built-in strip, finishes saved jobs offline and pre
   });
   for (const result of [first, fresh, again, preview]) {
     assert.match(
-      result.content[0].text,
+      result.content.map((c) => c.text).join("\n"),
       /288 × 396.*Art Card.*Tile PNG.*Item PNG/s,
     );
     assert.deepEqual(atPath(result.details.path), atPath(first.details.path));

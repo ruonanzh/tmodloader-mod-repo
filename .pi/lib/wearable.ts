@@ -127,22 +127,13 @@ function describeImages(
         : images.wings
           ? "your wings"
           : "your artwork";
-  lines.push(
-    "",
-    "Image 2: The character before and after equipping " + target + ".",
-    "This is the same standing pose shown in the Art Card.",
-    "Left: Unequipped.",
-    "Right: Equipped.",
-    "",
-  );
+  const comparison = [
+    "Image 2: The same character without equipment (left) and with " + target + " (right).",
+  ];
   if (reference)
-    lines.push("Check the equipment size, position and visible shape.");
-  else
-    lines.push(
-      "Check whether the worn appearance matches the player's request.",
-      "Adjust the artwork and preview it again if needed.",
-    );
-  return lines;
+    comparison.push("Check the equipment size, position and visible shape.");
+  else comparison.push("Check the fit and look for unintended overlap.");
+  return [lines.join("\n"), comparison.join("\n")];
 }
 
 export async function previewWearable(
@@ -199,6 +190,9 @@ export async function previewWearable(
     join(mod, ".preview", name + ".modpage.html"),
     Buffer.from(html),
   );
+  const [parts, comparison] = mount
+    ? describeMount(wearable, Object.keys(mount.actions ?? {})[0] ?? "mount")
+    : describeImages(root, wearable, images);
   return {
     ok: true,
     path,
@@ -206,15 +200,9 @@ export async function previewWearable(
     wearable,
     ...(mount ? { mount: true } : {}),
     notes: wearable.flatMap(({ path }, i) => gridNotes(path, worn[i].png)),
-    tryOn: {
-      lines: mount ? [] : describeImages(root, wearable, images),
-      captions: mount
-        ? describeMount(
-            wearable,
-            Object.keys(mount.actions ?? {})[0] ?? "mount",
-          )
-        : undefined,
-      images: [Buffer.from(result.equipment), Buffer.from(result.comparison)],
-    },
+    artPreview: [
+      { caption: parts, image: Buffer.from(result.equipment) },
+      { caption: comparison, image: Buffer.from(result.comparison) },
+    ],
   };
 }

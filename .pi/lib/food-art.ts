@@ -1,3 +1,4 @@
+import { itemPreview } from "./art-context.ts";
 import { basename, extname } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { runAssetWorker } from "./asset-worker.ts";
@@ -96,11 +97,11 @@ export async function foodCard(
     name: ["Inventory and world", "Held", "Plated"][i],
     strip: encodePng(cut(image, cell)),
   }));
-  const stage = await loadItemStage(root, mod, signal, true);
+  const stage = await loadItemStage(root, mod, signal, "food");
   const scenes = stage
     ? composeItemScenes(stage, image, image, { held: true }, table)
     : null;
-  return renderArtCard(
+  const html = renderArtCard(
     basename(name, extname(name)),
     undefined,
     png,
@@ -108,4 +109,12 @@ export async function foodCard(
     { views },
     scenes,
   );
+  return {
+    html,
+    artPreview: itemPreview(
+      scenes,
+      png,
+      views.map((v) => v.strip),
+    ),
+  };
 }

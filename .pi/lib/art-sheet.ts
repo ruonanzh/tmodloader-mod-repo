@@ -1,3 +1,4 @@
+import { animationPreview } from "./art-context.ts";
 import { prepareAnimation, sheetDigest } from "./item-animation.ts";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { itemCardScenes, validateItemPreview } from "./art-item-preview.ts";
@@ -162,7 +163,7 @@ export async function runArtSheet(
     return {
       ok: !gapChanges,
       output: path,
-      ...(card ? { card } : {}),
+      ...(card ? { card, artPreview: animationPreview(frames) } : {}),
       animation,
       issues,
       review: issues.length > 0,

@@ -1,3 +1,4 @@
+import { previewGrid } from "./art-context.ts";
 import { basename, extname } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, readPngSize, type PngImage } from "./art-png.ts";
@@ -10,7 +11,7 @@ import {
   readRequired,
 } from "./art-tool-files.ts";
 import { CHARACTER_COLORS, styleFrames, unfakePixels } from "./art-unfake.ts";
-import { loadItemStage } from "./item-stage.ts";
+import { loadItemStage, guideScene, type ItemStage } from "./item-stage.ts";
 import {
   blitNearest,
   cropPixels,
@@ -94,7 +95,10 @@ export async function playerPreview(
   mod: string,
   signal?: AbortSignal,
 ) {
-  const stage = await loadItemStage(root, mod, signal);
+  return playerSprite(await loadItemStage(root, mod, signal));
+}
+
+function playerSprite(stage?: ItemStage) {
   let player: Buffer | undefined;
   if (stage) {
     const sprite = stage.player;
@@ -197,7 +201,23 @@ export async function generateFirstFrame(
   for (let i = 0; i < video.rgba.length; i += 4)
     if (!video.rgba[i + 3]) video.rgba.writeUInt32BE(fill, i);
   const firstFrame = encodePng(video);
-  const player = await playerPreview(root, mod, signal);
+  const stage = await loadItemStage(root, mod, signal, "guide");
+  const player = playerSprite(stage);
+  const scene = stage && guideScene(stage, character);
+  const comparison = previewGrid(
+    [scene ?? character],
+    scene && scene.width > 192 ? 2 : 4,
+  );
+  const scale = comparison.zoom
+    ? comparison.zoom + " zoom"
+    : comparison.w + " × " + comparison.h + " px";
+  const caption = scene
+    ? "Image 2: Offline game preview at " +
+      scale +
+      ".\nLeft: The vanilla Guide NPC.\nRight: Your character.\nBoth use the same pixel scale.\nCompare their size and position relative to the ground."
+    : "Image 2: Finished character at " +
+      scale +
+      ". The Guide comparison is unavailable.";
   signal?.throwIfAborted();
   const name = basename(out, extname(out));
   const html = renderArtCard(name, reference, png, 1, undefined, undefined, {
@@ -211,6 +231,14 @@ export async function generateFirstFrame(
   });
   return {
     ok: true,
+    artPreview: [
+      {
+        caption:
+          "Image 1: The original video first frame.\nCheck the design and space for movement.",
+        image: firstFrame,
+      },
+      { caption, image: comparison.image },
+    ],
     ...publishArtwork(root, mod, out, png, html, undefined, {
       firstFrame,
       raw,

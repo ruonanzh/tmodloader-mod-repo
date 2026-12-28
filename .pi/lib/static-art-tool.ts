@@ -1,3 +1,4 @@
+import { itemPreview } from "./art-context.ts";
 import { realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -347,9 +348,15 @@ export async function finishStaticArt(
             signal,
           )
         : await foodSheet(raw, palette, p.chromaKey, signal);
-    const html = await foodCard(workspace, mod, out ?? "Food", sheet, signal);
+    const { html, artPreview } = await foodCard(
+      workspace,
+      mod,
+      out ?? "Food",
+      sheet,
+      signal,
+    );
     signal?.throwIfAborted();
-    return { ok: true, ...publishArtwork(workspace, mod, out, sheet, html) };
+    return { ok: true, artPreview, ...publishArtwork(workspace, mod, out, sheet, html) };
   }
   const grid = measureGrid(reference, p.block);
   // A reference crop is already at native size. Only a separate source needs fitting.
@@ -416,6 +423,7 @@ export async function finishStaticArt(
       warning: !check.styleOk
         ? "Check the visible pixel blocks. Check the transparency of the pixels."
         : undefined,
+      ...(html ? { artPreview: itemPreview(scenes, png) } : {}),
       ...publishArtwork(workspace, mod, out, png, html),
     };
   }

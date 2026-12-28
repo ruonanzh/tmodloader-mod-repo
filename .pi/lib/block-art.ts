@@ -1,3 +1,4 @@
+import { terrainPreview } from "./art-context.ts";
 import { basename, dirname, extname, join } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
@@ -161,23 +162,27 @@ function card(
   raw?: Buffer,
   wall = false,
 ) {
-  if (wall)
-    return renderArtCard(name, raw, encodePng(sheet), 1, undefined, undefined, {
-      ...wallViews(sheet),
+  const grass = !wall && sheet.width === 4 * W && sheet.height === 4 * 396;
+  const views = wall
+    ? wallViews(sheet)
+    : grass
+      ? grassViews(sheet)
+      : blockViews(sheet);
+  const page = wall ? sheet : cropPixels(sheet, [0, 0, W, grass ? 396 : H]);
+  return {
+    html: renderArtCard(name, raw, encodePng(page), 1, undefined, undefined, {
+      ...views,
       icon,
       reference,
-    });
-  if (sheet.width === 4 * W && sheet.height === 4 * 396) {
-    return renderArtCard(
-      name,
-      raw,
-      encodePng(cropPixels(sheet, [0, 0, W, 396])),
-      1,
-      undefined,
-      undefined,
-      { ...grassViews(sheet), icon, reference },
-    );
-  }
+    }),
+    artPreview: terrainPreview(
+      views,
+      wall ? "wall" : grass ? "grass" : "block",
+    ),
+  };
+}
+
+function blockViews(sheet: PngImage) {
   if (sheet.width !== 4 * W || sheet.height !== 4 * H)
     throw Error(
       `INVALID_LAYOUT: Expected a ${4 * W} x ${4 * H} generated terrain tile sheet. Received ${sheet.width} x ${sheet.height}.`,
@@ -214,15 +219,7 @@ function card(
       }),
     ),
   );
-  return renderArtCard(
-    name,
-    raw,
-    encodePng(cropPixels(sheet, [0, 0, W, H])),
-    1,
-    undefined,
-    undefined,
-    { surface, dirt, shapes, icon, reference },
-  );
+  return { surface, dirt, shapes };
 }
 
 // Keep the entire repeat unit. Padding or cropping would break the seam.
@@ -312,7 +309,7 @@ function publishTerrain(
   const item = wall
     ? wallIcon(sheet)
     : encodePng(cropPixels(sheet, [162, 54, 16, 16]));
-  const html = card(
+  const { html, artPreview } = card(
     out ? basename(out, extname(out)) : "Block",
     sheet,
     item,
@@ -324,6 +321,7 @@ function publishTerrain(
   return {
     ok: true,
     terrain: true,
+    artPreview,
     ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     ...publishArtwork(root, mod, out, encodePng(sheet), html, item),
   };
@@ -393,11 +391,19 @@ export function previewBlock(
   const sibling = join(dirname(path), name + ".item.png");
   const icon = readChecked(root, sibling);
   const sheet = decodePng(readRequired(root, path));
-  const html = card(name, sheet, icon, undefined, undefined, wall);
+  const { html, artPreview } = card(
+    name,
+    sheet,
+    icon,
+    undefined,
+    undefined,
+    wall,
+  );
   return {
     ok: true,
     notes: gridNotes(source, sheet),
     terrain: true,
+    artPreview,
     ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,

@@ -1,3 +1,4 @@
+import { animationPreview } from "./art-context.ts";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import {
@@ -163,6 +164,10 @@ export async function processVideo(
   signal?.throwIfAborted();
   return {
     ok: true,
+    artPreview: animationPreview(
+      frames.map((f) => scaled.get(f)!),
+      true,
+    ),
     ...publishArtwork(root, mod, out, png, html),
     width,
     height,

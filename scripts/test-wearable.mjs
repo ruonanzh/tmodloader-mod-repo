@@ -191,28 +191,31 @@ test(
     assert.match(first.content[0].text, /PASS\nOffline equipment preview\./);
     assert.match(
       first.content[0].text,
-      /enlarged 4×.*Image 1: Your artwork, head v1.png.*40 × 56.*Image 2:.*Left: Unequipped.*Right: Equipped/s,
+      /4×.*Image 1.*head v1.png.*40 × 56/s,
     );
     assert.deepEqual(
       first.content.map((c) => c.type),
-      ["text", "image", "image"],
+      ["text", "image", "text", "image", "text"],
     );
     assert.deepEqual(
-      first.content.slice(1).map((c) => {
-        const image = decodePng(Buffer.from(c.data, "base64"));
-        return [image.width, image.height];
-      }),
+      first.content
+        .filter((c) => c.type === "image")
+        .map((c) => {
+          const image = decodePng(Buffer.from(c.data, "base64"));
+          return [image.width, image.height];
+        }),
       [
         [160, 224],
         [640, 288],
       ],
     );
-    assert.match(first.content[0].text, /\[Finished PNG\].*head%20v1.png/);
+    assert.match(first.content[2].text, /Image 2.*left.*right/is);
+    assert.match(first.content.at(-1).text, /\[Finished PNG\].*head%20v1.png/);
     const html = readFileSync(join(cwd, first.details.card), "utf8");
     const all = await render(cwd, source);
     assert.deepEqual(
       all.content.map((c) => c.type),
-      ["text", "image", "image"],
+      ["text", "image", "text", "image", "text"],
     );
     assert.match(
       all.content[0].text,
@@ -222,7 +225,7 @@ test(
       decodePng(Buffer.from(all.content[1].data, "base64")).width,
       984,
     );
-    const strip = decodePng(Buffer.from(all.content[2].data, "base64"));
+    const strip = decodePng(Buffer.from(all.content[3].data, "base64"));
     assert.ok(strip.width > strip.height * 2);
     assert.notEqual(all.details.card, first.details.card);
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
@@ -238,11 +241,11 @@ test(
     assert.doesNotMatch(html, /name="part"/);
     assert.doesNotMatch(html, /name="pose" value="20"/);
     assert.match(card, /86 × 248/);
-    assert.match(all.content[0].text, /\[Wings PNG\]/);
-    assert.match(all.content[0].text, /\[Body PNG\]/);
-    assert.match(all.content[0].text, /WARN: .*head v1\.png.*pixelate/);
-    assert.match(all.content[0].text, /WARN: .*wings v1\.png/);
-    assert.doesNotMatch(all.content[0].text, /WARN: .*legs v1\.png/);
+    assert.match(all.content.at(-1).text, /\[Wings PNG\]/);
+    assert.match(all.content.at(-1).text, /\[Body PNG\]/);
+    assert.match(all.content.at(-1).text, /WARN: .*head v1\.png.*pixelate/);
+    assert.match(all.content.at(-1).text, /WARN: .*wings v1\.png/);
+    assert.doesNotMatch(all.content.at(-1).text, /WARN: .*legs v1\.png/);
     const cache = ".preview/terraria-assets-v1";
     mkdirSync(join(cwd, cache), { recursive: true });
     const back = cache + "/Acc_Back_9_HivePack_0d67e42f.png";

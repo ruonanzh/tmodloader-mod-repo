@@ -186,7 +186,10 @@ test("mixed grid preview keeps the card and names the source for optional repair
   writeFileSync(join(cwd, reference), mixed);
   const preview = await inspect({ type: "item", source: reference });
   assert.match(preview.content[0].text, /^PASS\n/);
-  assert.match(preview.content[0].text, /WARN: .*ref\.png.*2 × 2.*action=pixelate/s);
+  assert.match(
+    preview.content.at(-1).text,
+    /WARN: .*ref\.png.*2 × 2.*action=pixelate/s,
+  );
   assert.ok(bytes(preview.details.card).toString().includes(mixed.toString("base64")));
   assert.deepEqual(bytes(reference), mixed);
   await assert.rejects(run({ action: "pixelate", source: reference, out: "your_mods/Other/icon.png" }));
@@ -195,7 +198,7 @@ test("mixed grid preview keeps the card and names the source for optional repair
   image.rgba[0] = 32;
   writeFileSync(join(cwd, clean), encodePng(image));
   const again = await inspect({ type: "item", source: clean });
-  assert.doesNotMatch(again.content[0].text, /pixelate|WARN/);
+  assert.doesNotMatch(again.content.at(-1).text, /pixelate|WARN/);
 });
 
 test("pixelate uses the dominant color offline and preserves canvas, placement and prior versions", {
@@ -359,11 +362,14 @@ for (const action of ["recolor", "animate"]) {
     assert.notEqual(png, request.out);
     assert.deepEqual(bytes(png), bytes(request.out));
     assert.equal(item.details.card, png.replace(/\.png$/, ".modpage.html"));
-    assert.equal(item.content.length, 1);
-    assert.ok(
-      item.content[0].text.includes("[Art Card](" + item.details.card + ")"),
+    assert.deepEqual(
+      item.content.map((c) => c.type),
+      ["text", "image", "text"],
     );
-    assert.ok(item.content[0].text.includes("[Finished PNG](" + png + ")"));
+    assert.ok(
+      item.content.at(-1).text.includes("[Art Card](" + item.details.card + ")"),
+    );
+    assert.ok(item.content.at(-1).text.includes("[Finished PNG](" + png + ")"));
     assert.doesNotMatch(
       item.content[0].text,
       /Send |Show |preview\.png|comparison\.png/,
@@ -415,10 +421,14 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
   const { details, content } = await run(input);
   assert.equal(details.path, source);
   assert.equal(details.card, file("Red (A)#1.modpage.html"));
-  assert.deepEqual(content, [
+  assert.deepEqual(
+    content.map((c) => c.type),
+    ["text", "image", "text"],
+  );
+  assert.deepEqual(content.slice(-1), [
     {
       type: "text",
-      text: "PASS\n[Art Card](your_mods/Star/.preview/Red%20%28A%29%231.modpage.html)\n\n[Finished PNG](your_mods/Star/src/Star/Red%20%28A%29%231.png)",
+      text: "[Art Card](your_mods/Star/.preview/Red%20%28A%29%231.modpage.html)\n\n[Finished PNG](your_mods/Star/src/Star/Red%20%28A%29%231.png)",
     },
   ]);
   const html = bytes(details.card).toString();
@@ -752,9 +762,9 @@ test("food uses one local reference, fits three rows and finishes offline", asyn
     out: file("pear.png"),
   });
   assert.ok(food.ok, JSON.stringify(food));
-  assert.match(content[0].text, /NOTE: Food uses the built-in style reference/);
-  assert.match(content[0].text, /NOTE: Food uses a 40 × 126 PNG/);
-  assert.match(content[0].text, /\[Art Card\].*\n\n\[Finished PNG\]/);
+  assert.match(content.at(-1).text, /NOTE: Food uses the built-in style reference/);
+  assert.match(content.at(-1).text, /NOTE: Food uses a 40 × 126 PNG/);
+  assert.match(content.at(-1).text, /\[Art Card\].*\n\n\[Finished PNG\]/);
   const sheet = decodePng(bytes(food.path));
   assert.deepEqual([sheet.width, sheet.height], [40, 126]);
   const ranges = [];
@@ -987,7 +997,7 @@ test("animated items keep a shared crop, frame order, timing and offline resizin
     assert.equal(png.rgba.readUInt32BE(left + 8), 0xb45a28ff);
   }
   assert.match(content[0].text, /Frames: 4\nTicks per frame: 6/);
-  assert.match(content[0].text, /\[Art Card\]/);
+  assert.match(content.at(-1).text, /\[Art Card\]/);
   const html = bytes(r.card).toString();
   const loops = [...html.matchAll(/data:image\/png;base64,([^"]+)/g)]
     .map((m) => Buffer.from(m[1], "base64"))
@@ -1172,7 +1182,7 @@ test("furniture generates a tile sheet, matching icon and selectable states, the
   assert.notEqual(path, out);
   assert.equal(item, path.replace(/\.png$/, ".item.png"));
   assert.ok(bytes(item).length);
-  assert.match(result.content[0].text, /\[Tile PNG\].*\n\n\[Item PNG\]/);
+  assert.match(result.content.at(-1).text, /\[Tile PNG\].*\n\n\[Item PNG\]/);
   const sheet = decodePng(bytes(path));
   assert.deepEqual([sheet.width, sheet.height], [108, 72]);
   const at = (x, y) => sheet.rgba.readUInt32BE(4 * (x + y * 108));
@@ -1237,8 +1247,8 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
   );
   assert.equal(preview.details.ok, true);
   assert.notEqual(preview.details.card, details.card);
-  assert.doesNotMatch(preview.content[0].text, /Item PNG/);
-  assert.match(preview.content[0].text, /Tile PNG/);
+  assert.doesNotMatch(preview.content.at(-1).text, /Item PNG/);
+  assert.match(preview.content.at(-1).text, /Tile PNG/);
 });
 
 test("furniture ignores soft alpha differences on a half-covered edge but keeps a solid detail", async (t) => {
@@ -1552,7 +1562,7 @@ test("terrain block preserves the template and selects all 16 patches, including
   assert.equal(pixel(style, 0, 0), pixel(template, 18, 18));
   const { path, item, card, raw: source } = result.details;
   assert.match(
-    result.content[0].text,
+    result.content.map((c) => c.text).join("\n"),
     /Texture repeat: 4 × 4 tiles[\s\S]*Art Card[\s\S]*Tile PNG[\s\S]*Item PNG/,
   );
   assert.equal(item, file("ore.item.png"));
@@ -1726,7 +1736,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
     /One blue crystal[.]\s+Single repeat unit[.].*image 2 as the primary design reference/s,
   );
   assert.match(
-    first.content[0].text,
+    first.content.at(-1).text,
     /NOTE: Walls use the built-in style reference/,
   );
   const { path, item, card, raw: source } = first.details;
@@ -1785,7 +1795,7 @@ test("wall uses the built-in reference, publishes four native variants and repla
   assert.equal(preview.details.item, item);
   for (const r of [first, replay, preview])
     assert.match(
-      r.content[0].text,
+      r.content.map((c) => c.text).join("\n"),
       /2 × 2 wall cells.*468 × 252.*Art Card.*Wall PNG.*Item PNG/s,
     );
 });
@@ -1817,11 +1827,20 @@ test("first_frame: offline character sizing adds motion space and groups paths o
     assert.equal(d.raw, d.path.replace(/\.png$/, ".raw.png"));
     assert.equal(d.card, d.path.replace(/\.png$/, ".modpage.html"));
     assert.deepEqual(bytes(d.raw), raw);
+    assert.deepEqual(
+      reply.content.map((c) => c.type),
+      ["text", "image", "text", "image", "text"],
+    );
+    assert.deepEqual(
+      Buffer.from(reply.content[1].data, "base64"),
+      bytes(d.firstFrame),
+    );
+    assert.match(reply.content[2].text, /Guide comparison is unavailable/);
     assert.match(
-      reply.content[0].text,
+      reply.content.at(-1).text,
       /First Frame Card.*\n\n\[First Frame PNG\]/,
     );
-    assert.match(reply.content[0].text, /NOTE: OUTPUT_CONFLICT/);
+    assert.match(reply.content.at(-1).text, /NOTE: OUTPUT_CONFLICT/);
     const html = bytes(d.card).toString();
     assert.doesNotMatch(html, /name="framing"|type="radio"/);
     assert.match(html, /Show background/);
@@ -2313,8 +2332,8 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   assert.equal(p.details.ticksPerFrame, 12);
   assert.deepEqual(p.details.frames, frames);
   assert.match(p.content[0].text, /Source frames: 95, 12, 12, 0/);
-  assert.match(p.content[0].text, /Animation Art Card/);
-  assert.match(p.content[0].text, /Sprite Sheet PNG/);
+  assert.match(p.content.at(-1).text, /Animation Art Card/);
+  assert.match(p.content.at(-1).text, /Sprite Sheet PNG/);
   const html = bytes(p.details.card).toString();
   assert.ok(html.includes("clip%20%231.mp4"));
   assert.ok(html.includes('name="feedback"'));
@@ -2393,4 +2412,164 @@ test("video: selecting a different motion range preserves the same source frame"
   const {subjectBounds}=await import("../.pi/lib/static-art.ts");
   const [x,,w]=subjectBounds([{width:96,height:64,rgba:a}]);
   assert.deepEqual([x,w],[38,20]);
+});
+
+test("preview shows every furniture state in input order without tile gaps", async (t) => {
+  const { inspect, reference, cwd, png } = await fixture(t, "process");
+  const sheet = decodePng(png(36, 36));
+  for (let i = 0; i < 4; i++) {
+    const start = 18 * (i % 2) + 36 * 18 * Math.floor(i / 2);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++)
+        sheet.rgba.writeUInt32BE((i + 1) * 0x10000ff, (start + x + 36 * y) * 4);
+  }
+  writeFileSync(join(cwd, reference), encodePng(sheet));
+  for (const states of [
+    [],
+    ["Off", "On"],
+    ["Low", "Medium", "High"],
+    ["Locked", "Charging", "Open", "Empty"],
+  ]) {
+    const r = await inspect({
+      type: "furniture",
+      source: reference,
+      tileSize: [1, 1],
+      states,
+    });
+    assert.deepEqual(
+      r.content.map((c) => c.type),
+      ["text", "image", "text"],
+    );
+    const text = r.content[0].text;
+    let last = -1;
+    for (const state of states) {
+      const next = text.indexOf(state, last + 1);
+      assert.ok(next > last, text);
+      last = next;
+    }
+    if (!states.length) assert.doesNotMatch(text, /States in/);
+    const im = decodePng(Buffer.from(r.content[1].data, "base64"));
+    const colors = new Set();
+    for (let j = 0; j < im.rgba.length; j += 4)
+      if (im.rgba[j + 3]) colors.add(im.rgba.readUInt32BE(j));
+    assert.deepEqual(
+      [...colors],
+      Array.from({ length: states.length || 1 }, (_, i) => (i + 1) * 0x10000ff),
+    );
+    assert.match(r.content.at(-1).text, /Art Card.*Tile PNG/s);
+    assert.ok(!("artPreview" in r.details));
+  }
+});
+
+test("a long animated item wraps all frames in order and excludes gap rows", async (t) => {
+  const { inspect, reference, cwd, png } = await fixture(t, "process");
+  const sheet = decodePng(png(64, 66 * 64));
+  for (let i = 0; i < 64; i++)
+    sheet.rgba.fill(
+      Buffer.from([i + 1, 0, 0, 255]),
+      i * 66 * 64 * 4,
+      (i * 66 + 64) * 64 * 4,
+    );
+  writeFileSync(join(cwd, reference), encodePng(sheet));
+  const r = await inspect({
+    type: "animated_item",
+    source: reference,
+    frames: 64,
+    duration: 3.2,
+  });
+  assert.deepEqual(
+    r.content.map((c) => c.type),
+    ["text", "image", "text"],
+  );
+  const im = decodePng(Buffer.from(r.content[1].data, "base64"));
+  assert.ok(im.width <= 768 && im.height <= 512);
+  assert.match(r.content[0].text, /left to right.*top to bottom/i);
+  const colors = new Set();
+  for (let i = 0; i < im.rgba.length; i += 4)
+    if (im.rgba[i + 3]) colors.add(im.rgba[i]);
+  assert.deepEqual(
+    [...colors],
+    Array.from({ length: 64 }, (_, i) => i + 1),
+  );
+});
+
+test("missing game textures show finished item and food sprites without simulated scenes", async (t) => {
+  const { inspect, cwd, reference, png, file } = await fixture(t, "preview");
+  const item = await inspect({ type: "item", source: reference });
+  assert.match(
+    item.content[0].text,
+    /Game textures unavailable.*Finished item PNG at 4×/s,
+  );
+  const food = file("snack.png");
+  writeFileSync(join(cwd, food), png(40, 126));
+  const result = await inspect({ type: "food", source: food });
+  assert.match(
+    result.content[0].text,
+    /Game textures unavailable.*Food sprites.*inventory and world, held, plated/s,
+  );
+  for (const r of [item, result]) {
+    assert.deepEqual(
+      r.content.map((c) => c.type),
+      ["text", "image", "text"],
+    );
+    assert.match(r.content[2].text, /Art Card.*Finished PNG/s);
+  }
+});
+
+test("large frame previews reduce all frames and report their actual pixel size", async () => {
+  const { animationPreview } = await import("../.pi/lib/art-context.ts");
+  const frames = Array.from({ length: 12 }, (_, i) => ({
+    width: 400,
+    height: 300,
+    rgba: Buffer.alloc(400 * 300 * 4, Buffer.from([i, 0, 0, 255])),
+  }));
+  const [{ caption, image }] = animationPreview(frames, true);
+  const im = decodePng(image);
+  assert.ok(im.width <= 768 && im.height <= 512);
+  const [, w, h] = caption.match(
+    /Reduced preview. Each frame is (\d+) × (\d+) px in this preview/,
+  );
+  assert.equal(Number(w), Math.floor((Number(h) * 4) / 3));
+  assert.equal(im.rgba.readUInt32BE(4 * (Number(w) - 1)), 255);
+  const colors = new Set();
+  for (let i = 0; i < im.rgba.length; i += 4)
+    if (im.rgba[i + 3]) colors.add(im.rgba[i]);
+  assert.deepEqual(
+    [...colors],
+    frames.map((_, i) => i),
+  );
+});
+
+test("large static previews label a reduction as a size, not a zoom factor", async (t) => {
+  const { cwd, inspect, reference, png } = await fixture(t, "preview");
+  writeFileSync(join(cwd, reference), png(1024, 512));
+  const result = await inspect({ type: "item", source: reference });
+  const im = decodePng(Buffer.from(result.content[1].data, "base64"));
+  assert.deepEqual([im.width, im.height], [768, 384]);
+  assert.doesNotMatch(result.content[0].text, /px zoom/);
+});
+
+test("Guide and character share a ground line and scale on a large stage", async () => {
+  const { guideScene } = await import("../.pi/lib/item-stage.ts");
+  const solid = (width, height, n) => ({
+    width,
+    height,
+    rgba: Buffer.alloc(width * height * 4, Buffer.from([n, 0, 0, 255])),
+  });
+  const stage = {
+    world: solid(112, 80, 1),
+    groundY: 63,
+    guide: solid(26, 46, 2),
+  };
+  const image = guideScene(stage, solid(164, 132, 3));
+  const count = (row, value) =>
+    image.rgba
+      .subarray(row * image.width * 4, (row + 1) * image.width * 4)
+      .filter((v, i) => !(i % 4) && v === value).length;
+  const ground = image.height - 17;
+  assert.equal(count(ground - 1, 2), 26);
+  assert.equal(count(ground - 1, 3), 164);
+  assert.equal(count(ground, 1), image.width);
+  assert.equal(count(ground - 132, 3), 164);
+  assert.equal(count(ground - 133, 3), 0);
 });

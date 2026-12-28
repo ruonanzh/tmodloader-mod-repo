@@ -1,3 +1,4 @@
+import { itemPreview, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -154,8 +155,9 @@ export async function previewArtwork(
   const bytes = readRequired(root, path);
   const name = basename(path, extname(path));
   let html: string;
+  let artPreview: ArtView[];
   if (type === "food") {
-    html = await foodCard(root, mod, path, bytes, signal);
+    ({ html, artPreview } = await foodCard(root, mod, path, bytes, signal));
   } else {
     const image = decodePng(bytes);
     const scenes = await itemCardScenes(
@@ -167,6 +169,7 @@ export async function previewArtwork(
       signal,
     );
     html = renderArtCard(name, undefined, bytes, 4, undefined, scenes);
+    artPreview = itemPreview(scenes, bytes);
   }
   signal?.throwIfAborted();
   const card = publishArtOutput(
@@ -178,6 +181,7 @@ export async function previewArtwork(
     ok: true,
     path: portablePath(root, path),
     card,
+    artPreview,
     notes: gridNotes(source, bytes),
   };
 }
@@ -616,10 +620,11 @@ export async function artReply(
   const output = details.output ?? details.path;
   const png =
     details.ok && typeof output === "string" && /\.png$/i.test(output);
-  const lines = [status];
-  const tryOn = details.tryOn as
-    { lines: string[]; images: Buffer[]; captions?: string[] } | undefined;
-  delete details.tryOn;
+  const views = png ? details.artPreview as ArtView[] | undefined : undefined;
+  delete details.artPreview;
+  const info = [status];
+  // With inline images, keep the file links and warnings after the last image.
+  const lines: string[] = views?.length ? [] : info;
   if (Buffer.isBuffer(details.imagePreview)) {
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
@@ -660,10 +665,8 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
-    if (tryOn && Array.isArray(details.wearable)) {
+    if (Array.isArray(details.wearable)) {
       lines.push(
-        ...tryOn.lines,
-        "",
         (details.mount ? "[Mount Art Card](" : "[Art Card](") + markdownPath(String(details.card)) + ")",
       );
       for (const { slot, path } of details.wearable) {
@@ -671,7 +674,7 @@ export async function artReply(
         lines.push("", "[" + label + " PNG](" + markdownPath(path) + ")");
       }
     } else if (Array.isArray(details.frames) && details.ticksPerFrame) {
-      lines.push(
+      info.push(
         "Frame size: " + details.width + " × " + details.height,
         "Frames: " + details.frames.length,
         "Source frames: " + details.frames.join(", "),
@@ -681,20 +684,22 @@ export async function artReply(
           Number(details.height) * details.frames.length,
         "Duration: " + details.duration + " s",
         "Ticks per frame: " + details.ticksPerFrame,
-        "",
+      );
+      lines.push(
         "[Animation Art Card](" + markdownPath(String(details.card)) + ")",
         "",
         "[Sprite Sheet PNG](" + markdownPath(output) + ")",
       );
     } else if (typeof details.firstFrame === "string") {
-      lines.push(
+      info.push(
         "Character size: " +
           details.characterWidth +
           " × " +
           details.characterHeight,
         "Game frame: " + details.width + " × " + details.height,
         "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
-        "",
+      );
+      lines.push(
         "[First Frame Card](" + markdownPath(String(details.card)) + ")",
         "",
         "[First Frame PNG](" + markdownPath(details.firstFrame) + ")",
@@ -705,12 +710,12 @@ export async function artReply(
       );
     } else if (details.furniture || details.terrain) {
       if (details.wall) {
-        lines.push(
+        info.push(
           "Texture repeat: 2 × 2 wall cells",
           "Wall sheet: 468 × 252 pixels",
         );
       } else if (details.terrain) {
-        lines.push(
+        info.push(
           "Tile size: 16 × 16 pixels",
           "Texture repeat: 4 × 4 tiles",
           `Sheet layout: 4 × 4 pages, 288 × ${details.pageHeight ?? 270} pixels per page.`,
@@ -720,7 +725,7 @@ export async function artReply(
           string,
           number
         >;
-        lines.push(
+        info.push(
           `Tile size: ${width} × ${height}`,
           `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`,
           "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
@@ -752,7 +757,7 @@ export async function artReply(
         frames: number;
         ticksPerFrame: number;
       };
-      lines.push("Frames: " + frames, "Ticks per frame: " + ticksPerFrame);
+      info.push("Frames: " + frames, "Ticks per frame: " + ticksPerFrame);
     }
     if (details.warning) lines.push(String(details.warning));
     if (Array.isArray(details.issues)) lines.push(...details.issues);
@@ -773,27 +778,27 @@ export async function artReply(
   if (status !== "PASS")
     text += "\nNEXT: " + (details.next || recovery(code, details));
   const inline = details.imagePreview ?? details.frameSheetPng;
-  const images = tryOn?.images ?? (Buffer.isBuffer(inline) ? [inline] : []);
   delete details.imagePreview;
   delete details.frameSheetPng;
-  const pictures = images.map((image) => ({
+  const picture = (image: Buffer) => ({
     type: "image" as const,
     mimeType: "image/png" as const,
     data: image.toString("base64"),
-  }));
+  });
   const message = (text: string) => ({ type: "text" as const, text });
-  if (tryOn?.captions) {
-    const [layers, rider] = tryOn.captions;
-    return {
-      content: [
-        message(status + "\n" + layers),
-        pictures[0],
-        message(rider),
-        pictures[1],
-        message(text.slice(status.length).trim()),
-      ],
-      details,
-    };
+  if (views?.length) {
+    const content = views.flatMap(({ caption, image }, i) => [
+      message(i ? caption : [...info, caption].join("\n")),
+      picture(image),
+    ]);
+    content.push(message(text.trim()));
+    return { content, details };
   }
-  return { content: [message(text), ...pictures], details };
+  return {
+    content: [
+      message(text),
+      ...(Buffer.isBuffer(inline) ? [picture(inline)] : []),
+    ],
+    details,
+  };
 }

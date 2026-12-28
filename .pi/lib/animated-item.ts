@@ -1,3 +1,4 @@
+import { animationPreview } from "./art-context.ts";
 import { basename, dirname, extname, join } from "node:path";
 import { styleFrames } from "./art-unfake.ts";
 import { animationCard } from "./art-sheet.ts";
@@ -61,6 +62,7 @@ async function deliver(
   return {
     ok: true,
     ...files,
+    artPreview: animationPreview(prepared.result.frames),
     animation,
     issues,
     review: issues.length > 0,

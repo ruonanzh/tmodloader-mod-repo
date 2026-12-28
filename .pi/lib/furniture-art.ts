@@ -1,3 +1,4 @@
+import { furniturePreview } from "./art-context.ts";
 import { basename, dirname, extname, join } from "node:path";
 import { Type } from "typebox";
 import { renderArtCard } from "../../tools/art-card/render.ts";
@@ -140,17 +141,22 @@ function card(
     sheet.height < height * rows * 18 - 2
   )
     throw Error("INVALID_LAYOUT");
-  const views = states.map((label, i) => {
+  const frames = states.map((_, i) => {
     const frame = newImage(width * 16, height * 16);
     transfer(sheet, frame, layout, i, false);
-    return { label, png: encodePng(frame) };
+    return frame;
   });
-  return renderArtCard(name, original, png, 4, undefined, undefined, {
+  const views = frames.map((frame, i) => ({
+    label: states[i],
+    png: encodePng(frame),
+  }));
+  const html = renderArtCard(name, original, png, 4, undefined, undefined, {
     width,
     height,
     icon,
     views,
   });
+  return { html, artPreview: furniturePreview(frames, states) };
 }
 export async function generateFurniture(
   root: string,
@@ -204,7 +210,7 @@ export async function generateFurniture(
   });
   const tile = encodePng(sheet),
     item = encodePng(icon);
-  const html = card(
+  const { html, artPreview } = card(
     out ? basename(out, extname(out)) : "Furniture",
     tile,
     layout,
@@ -215,6 +221,7 @@ export async function generateFurniture(
   return {
     ok: true,
     furniture: layout,
+    artPreview,
     ...publishArtwork(root, mod, out, tile, html, item),
   };
 }
@@ -266,10 +273,11 @@ export function previewFurniture(
   const icon = readChecked(root, sibling);
   const furniture = furnitureLayout(p);
   const png = readRequired(root, path);
-  const html = card(name, png, furniture, icon);
+  const { html, artPreview } = card(name, png, furniture, icon);
   return {
     ok: true,
     notes: gridNotes(p.source, png),
+    artPreview,
     furniture,
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,
