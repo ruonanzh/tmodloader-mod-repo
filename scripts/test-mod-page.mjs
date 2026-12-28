@@ -148,6 +148,9 @@ const examples = [
   placed({ firstFrame: png, character: png, key: "#ff00ff", block: 2, raw: png, transparent: png, player: png }),
   placed({ source: "a%20b.mp4", width: 8, height: 12, duration: 0.4, ticksPerFrame: 6,
     indices: [5, 7, 9, 11], player: png, sourcePreview: png }),
+  placed({ strip: png, worn: ["Back", "BackExtra", "Front", "FrontExtra"].map(slot => ({ slot, name: "Ride.png", png })),
+    cells: [{ Back:[0], BackExtra:[0], Front:[0], FrontExtra:[0] }],
+    sequences: ["Run", "Flight", "Idle", "Animation"].map(label => ({label,frames:[0]})) }),
   placed({ strip: png, worn: ["Head", "Body", "Legs", "Back", "Wings"].map(slot => ({ slot, name: "Walk.png", png })),
     cells: Array(24).fill({ Head:[0], Body:[0], Legs:[0], Back:[0], Wings:[0] }) }),
 ];

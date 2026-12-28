@@ -42,7 +42,7 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Visual effects](../visual-effects/SKILL.md#choose-the-artwork) for particles, flames, glow and trails.
 - [Biomes](../biome/SKILL.md#scene-artwork) for backgrounds, water and weather.
 - [Icons](../2d-icon/SKILL.md) for inventory icons, status icons, NPC and boss map heads, and mod icons.
-- [Mounts](../2d-mount/SKILL.md) for mount layers, rider alignment and matching icons.
+- [Mounts](../2d-mount/SKILL.md) for mount layers, riding previews and matching icons.
 - [UI](../ui/SKILL.md#ui-and-mod-artwork) for panels, HUD elements and presentation artwork.
 
 Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.

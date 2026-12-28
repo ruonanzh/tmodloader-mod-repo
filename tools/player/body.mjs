@@ -83,7 +83,7 @@ export function bodyPose(i, female = 0) {
   };
 }
 
-export async function renderBody(summary, gear, read, pose = 0) {
+export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 5 ? 0 : pose) {
   const { head, body, legs, features = {} } = gear;
   const [helmet, torsoArmor, armArmor, legArmor] = await Promise.all(
     [head?.texture, body?.texture, body?.armsTexture, legs?.texture].map(
@@ -103,7 +103,6 @@ export async function renderBody(summary, gear, read, pose = 0) {
   };
   const layers = [];
   const draw = (texture, color = WHITE, crop) => layers.push({ texture, color, crop });
-  const legRow = pose < 5 ? 0 : pose;
   const player = (piece, color, crop) =>
     draw(playerTexture(variant, piece), color, crop ?? { row: [10,11,12].includes(piece) ? legRow : piece === 15 ? 0 : pose });
   const composite = !torsoArmor || body.composite;

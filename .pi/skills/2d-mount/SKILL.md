@@ -92,5 +92,16 @@ Example: check the entire sheet with `preview_2d_asset`.
 {"type":"image","source":"your_mods/star/.preview/bunny_v1.png"}
 ```
 
+Use the same frame numbers and rider offsets as in the mod.
+The two preview images show the first pose of the first action.
+
+```json
+{"type":"mount","source":{"back":"your_mods/star/.preview/bunny_v1.png"},"frames":7,"heightBoost":20,"playerYOffsets":[14,14,16,18,22,22,14],"actions":{"Run":[0,1,2,3,4,5,6]}}
+```
+
+```json
+{"type":"mount","source":{"back":"your_mods/star/.preview/bee_v1.png","backExtra":"your_mods/star/.preview/wings_v1.png"},"frames":11,"heightBoost":16,"playerYOffsets":16,"actions":{"Flight":[5,6,7,8,9,10],"Idle":[0]}}
+```
+
 Check the rider and layer order in the game.
-Share the selected sheet and icons. Include the Animation Art Card when available.
+Share the Mount Art Card, the selected sheet and the icons. Include the Animation Art Card when available.

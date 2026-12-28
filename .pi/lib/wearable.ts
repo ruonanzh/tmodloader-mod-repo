@@ -10,7 +10,47 @@ import {
 import { renderArtCard } from "../../tools/art-card/render.ts";
 
 const slots = ["head", "body", "legs", "back", "wings"] as const;
-export type WornTextures = Partial<Record<(typeof slots)[number], string>>;
+const mountSlots = ["back", "backExtra", "front", "frontExtra"] as const;
+export type WornTextures = Partial<
+  Record<(typeof slots | typeof mountSlots)[number], string>
+>;
+export type MountOptions = {
+  frames?: number;
+  heightBoost?: number;
+  bodyFrame?: number;
+  playerYOffsets?: number | number[];
+  xOffset?: number;
+  yOffset?: number;
+  actions?: object;
+};
+
+function describeMount(
+  parts: { slot: string; path: string }[],
+  action: string,
+) {
+  return [
+    [
+      "Offline mount preview.",
+      "The mount is shown in the first frame of the " + action + " animation.",
+      "Both images are enlarged 4×.",
+      "",
+      "Image 1: Your mount artwork" +
+        (parts.length > 1 ? ", shown in separate layers." : "."),
+      ...parts.map(({ slot, path }, i) => {
+        const side = parts.length === 2 ? (i ? "Right" : "Left") : slot;
+        return side + ": " + basename(path);
+      }),
+    ].join("\n"),
+    [
+      "Image 2: The same character before and after mounting.",
+      "Left: Unmounted.",
+      "Right: Riding your mount.",
+      "",
+      "Check the rider position, size and layer order.",
+      "Adjust the artwork or offsets if needed.",
+    ].join("\n"),
+  ];
+}
 
 function describeImages(
   root: string,
@@ -110,15 +150,19 @@ export async function previewWearable(
   mod: string,
   source: WornTextures,
   signal?: AbortSignal,
+  mount?: MountOptions,
 ) {
   const images: Record<string, Buffer> = {};
   const wearable = [];
-  for (const slot of slots) {
+  const worn: { slot: string; name: string; png: Buffer }[] = [];
+  for (const slot of mount ? mountSlots : slots) {
     const file = source[slot];
     if (file === undefined) continue;
     images[slot] = readArtReference(root, mod, file);
+    const label = slot[0].toUpperCase() + slot.slice(1);
+    worn.push({ slot: label, name: basename(file), png: images[slot] });
     wearable.push({
-      slot: slot[0].toUpperCase() + slot.slice(1),
+      slot: label,
       path: portablePath(root, resolve(root, file)),
     });
   }
@@ -130,7 +174,8 @@ export async function previewWearable(
     cells: Record<string, number[]>[];
     equipment: Uint8Array;
     comparison: Uint8Array;
-  }>({ cwd: root, images }, signal, "tools/player/try-on.mjs");
+    sequences?: { label: string; frames: number[] }[];
+  }>({ cwd: root, images, mount }, signal, "tools/player/try-on.mjs");
   if (result.error) throw Error(result.error);
   signal?.throwIfAborted();
   const path = wearable[0].path;
@@ -143,13 +188,10 @@ export async function previewWearable(
     undefined,
     undefined,
     {
-      worn: wearable.map(({ slot, path }) => ({
-        slot,
-        name: basename(path),
-        png: images[slot.toLowerCase()],
-      })),
+      worn,
       strip: Buffer.from(result.strip),
       cells: result.cells,
+      sequences: result.sequences,
     },
   );
   const card = publishArtOutput(
@@ -162,11 +204,16 @@ export async function previewWearable(
     path,
     card,
     wearable,
-    notes: wearable.flatMap(({ slot, path }) =>
-      gridNotes(path, images[slot.toLowerCase()]),
-    ),
+    ...(mount ? { mount: true } : {}),
+    notes: wearable.flatMap(({ path }, i) => gridNotes(path, worn[i].png)),
     tryOn: {
-      lines: describeImages(root, wearable, images),
+      lines: mount ? [] : describeImages(root, wearable, images),
+      captions: mount
+        ? describeMount(
+            wearable,
+            Object.keys(mount.actions ?? {})[0] ?? "mount",
+          )
+        : undefined,
       images: [Buffer.from(result.equipment), Buffer.from(result.comparison)],
     },
   };

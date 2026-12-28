@@ -10,7 +10,7 @@ import {
   sep,
 } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
-import { previewWearable, type WornTextures } from "./wearable.ts";
+import { previewWearable, type MountOptions, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
 import { gridNotes, pixelatePng, resizeNearest } from "./static-art.ts";
@@ -52,7 +52,7 @@ function binding(ctx: ArtToolContext) {
 }
 
 export async function previewArtwork(
-  input: {
+  input: MountOptions & {
     type:
       | "image"
       | "item"
@@ -62,11 +62,11 @@ export async function previewArtwork(
       | "block"
       | "grass"
       | "wall"
-      | "wearable";
+      | "wearable"
+      | "mount";
     source: string | WornTextures;
     tileSize?: number[];
     states?: string[];
-    frames?: number;
     duration?: number;
   },
   ctx: ArtToolContext,
@@ -117,9 +117,9 @@ export async function previewArtwork(
   }
   const { root, mod, modDir } = binding(ctx);
   const action = "preview";
-  if (type === "wearable") {
+  if (type === "wearable" || type === "mount") {
     if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
-    return previewWearable(root, mod, source, signal);
+    return previewWearable(root, mod, source, signal, type === "mount" ? input : undefined);
   }
   if (!source || typeof source !== "string") throw Error("INVALID_PATH");
   if (type === "animated_item") {
@@ -618,7 +618,7 @@ export async function artReply(
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const lines = [status];
   const tryOn = details.tryOn as
-    { lines: string[]; images: Buffer[] } | undefined;
+    { lines: string[]; images: Buffer[]; captions?: string[] } | undefined;
   delete details.tryOn;
   if (Buffer.isBuffer(details.imagePreview)) {
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
@@ -664,7 +664,7 @@ export async function artReply(
       lines.push(
         ...tryOn.lines,
         "",
-        "[Art Card](" + markdownPath(String(details.card)) + ")",
+        (details.mount ? "[Mount Art Card](" : "[Art Card](") + markdownPath(String(details.card)) + ")",
       );
       for (const { slot, path } of details.wearable) {
         const label = details.wearable.length === 1 ? "Finished" : slot;
@@ -776,15 +776,24 @@ export async function artReply(
   const images = tryOn?.images ?? (Buffer.isBuffer(inline) ? [inline] : []);
   delete details.imagePreview;
   delete details.frameSheetPng;
-  return {
-    content: [
-      { type: "text" as const, text },
-      ...images.map((image) => ({
-        type: "image" as const,
-        mimeType: "image/png",
-        data: image.toString("base64"),
-      })),
-    ],
-    details,
-  };
+  const pictures = images.map((image) => ({
+    type: "image" as const,
+    mimeType: "image/png" as const,
+    data: image.toString("base64"),
+  }));
+  const message = (text: string) => ({ type: "text" as const, text });
+  if (tryOn?.captions) {
+    const [layers, rider] = tryOn.captions;
+    return {
+      content: [
+        message(status + "\n" + layers),
+        pictures[0],
+        message(rider),
+        pictures[1],
+        message(text.slice(status.length).trim()),
+      ],
+      details,
+    };
+  }
+  return { content: [message(text), ...pictures], details };
 }

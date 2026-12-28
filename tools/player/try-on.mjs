@@ -84,8 +84,7 @@ export async function tryOn(parts, read, pose = 0) {
 }
 
 export async function inspectionImages(parts, { bare, frames }) {
-  const zoom = 4,
-    index = parts.wings ? 2 : 0;
+  const index = parts.wings ? 2 : 0;
   const pieces = [];
   for (const [slot, image] of Object.entries(parts)) {
     if (slot === "body") {
@@ -117,27 +116,29 @@ export async function inspectionImages(parts, { bare, frames }) {
       pieces.push(frame);
     }
   }
-  function strip(images) {
-    const width = images.reduce((sum, i) => sum + i.width, 0);
-    const height = Math.max(...images.map((i) => i.height));
-    const result = newImage(width * zoom, height * zoom);
-    let left = 0;
-    for (const image of images) {
-      blitNearest(
-        result,
-        image,
-        left,
-        Math.floor((height - image.height) / 2) * zoom,
-        zoom,
-      );
-      left += image.width * zoom;
-    }
-    return encodePng(result);
-  }
   return {
     equipment: strip(pieces),
     comparison: strip([bare, frames[index][0]]),
   };
+}
+
+function strip(images) {
+  const zoom = 4;
+  const width = images.reduce((sum, i) => sum + i.width, 0);
+  const height = Math.max(...images.map((i) => i.height));
+  const result = newImage(width * zoom, height * zoom);
+  let left = 0;
+  for (const image of images) {
+    blitNearest(
+      result,
+      image,
+      left,
+      Math.floor((height - image.height) / 2) * zoom,
+      zoom,
+    );
+    left += image.width * zoom;
+  }
+  return encodePng(result);
 }
 
 // Stack both views in one PNG. The card mirrors the equipped view for left.
@@ -166,7 +167,7 @@ async function motionStrip(parts, read, idle) {
   return { strip: encodePng(strip), cells };
 }
 
-async function preview({ cwd, images }) {
+async function preview({ cwd, images, mount }) {
   const dirs = vanillaContentDirs(readPaths(cwd));
   const parts = Object.fromEntries(
     Object.entries(images).map(([slot, bytes]) => [
@@ -183,6 +184,7 @@ async function preview({ cwd, images }) {
     return cache.get(name);
   }
   try {
+    if (mount) return await mountPreview(parts, read, mount);
     const idle = await tryOn(parts, read);
     return {
       bare: encodePng(idle.bare),
@@ -200,4 +202,93 @@ if (parentPort && workerData?.images) {
   } catch (error) {
     parentPort.postMessage({ error: error.message });
   }
+}
+
+// Mount.Draw centers each cell including its two trailing spacing rows.
+// PlayerDrawSet raises the rider, while Mount.Draw cancels that shift.
+export async function mountPreview(parts, read, options) {
+  const {
+    frames = 1,
+    heightBoost = 0,
+    bodyFrame = 3,
+    playerYOffsets = 0,
+    xOffset = 1,
+    yOffset = 4,
+    actions = {},
+  } = options;
+  const entries = Object.entries(parts);
+  const { width: w, height } = entries[0][1];
+  const h = height / frames;
+  const offsets = Array.isArray(playerYOffsets)
+    ? playerYOffsets
+    : Array(frames).fill(playerYOffsets);
+  const sequences = Object.entries(actions).map(([label, frames]) => ({
+    label,
+    frames,
+  }));
+  if (
+    !Number.isInteger(h) ||
+    h <= 2 ||
+    offsets.length !== frames ||
+    entries.some(([, im]) => im.width !== w || im.height !== height) ||
+    sequences.some(
+      (s) =>
+        !Array.isArray(s.frames) ||
+        !s.frames.length ||
+        s.frames.some((i) => !Number.isInteger(i) || i < 0 || i >= frames),
+    )
+  )
+    throw Error("INVALID_PREVIEW");
+  if (!sequences.length)
+    sequences.push({
+      label: "Animation",
+      frames: Array.from({ length: frames }, (_, i) => i),
+    });
+  const first = sequences[0].frames[0];
+  const base = await renderBody(starter, {}, read);
+  const rider = await renderBody(starter, {}, read, bodyFrame, 6);
+  // Measure both sprites from the player's feet. The default hitbox is 42 px high.
+  const top = Math.floor(yOffset - Math.floor((42 + heightBoost) / 2) - h / 2);
+  const cx = Math.max(56, Math.ceil(w / 2) + Math.abs(xOffset) + 4);
+  const bottom = Math.max(87, 62 + Math.max(...offsets), 4 - top);
+  const size = [
+    cx * 2,
+    bottom + Math.max(13, 12 - Math.min(...offsets), top + h + 2),
+  ];
+  const at = (dy) => [cx - 29, bottom - 58 - dy];
+  const bare = overlay(size, [{ offset: at(0) }], [base]);
+  const film = newImage(size[0] * frames, size[1] * 3);
+  const cells = [];
+  let comparison, equipment;
+  for (let i = 0; i < frames; i++) {
+    const pieces = entries.map(([, im]) =>
+      cropPixels(im, [0, i * h, w, h - 2]),
+    );
+    const offset = [cx + xOffset - Math.floor(w / 2), bottom + top];
+    const layers = entries.map((_, frame) => ({ frame, offset }));
+    const front = entries.filter(([slot]) => slot.startsWith("back")).length;
+    const mount = overlay(size, layers, pieces);
+    layers.splice(front, 0, { frame: pieces.length, offset: at(offsets[i]) });
+    const mounted = overlay(size, layers, [...pieces, rider]);
+    blitNearest(film, bare, i * size[0], 0, 1);
+    blitNearest(film, mount, i * size[0], size[1], 1);
+    blitNearest(film, mounted, i * size[0], size[1] * 2, 1);
+    cells.push(
+      Object.fromEntries(
+        entries.map(([slot]) => [slot[0].toUpperCase() + slot.slice(1), [i]]),
+      ),
+    );
+    if (i === first) {
+      equipment = strip(pieces);
+      comparison = strip([bare, mounted]);
+    }
+  }
+  return {
+    bare: encodePng(bare),
+    strip: encodePng(film),
+    cells,
+    equipment,
+    comparison,
+    sequences,
+  };
 }

@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview at up to 4× zoom and saves no files. The longest side is at most 1600 pixels. The grid check uses the original PNG.\n\nCreate an Art Card for static or animated items, food, furniture, blocks, grass, walls and wearable equipment. Use find_game_asset to inspect original game textures.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets.",
+      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview at up to 4× zoom and saves no files. The longest side is at most 1600 pixels. The grid check uses the original PNG.\n\nCreate an Art Card for static or animated items, food, furniture, blocks, grass, walls and wearable equipment. Use find_game_asset to inspect original game textures.\n\nWearable previews return two images at 4× zoom. The first shows the equipment separately. The second compares the character before and after equipping it. The Wearable Art Card also shows movement and the original sprite sheets. Use mount for a riding preview. Supply back, backExtra, front or frontExtra layers. The two 4× images show the first pose of the first action.",
     promptSnippet:
       "Check PNGs and complete sprite sheets, try on equipment and create Art Cards offline.",
     promptGuidelines: [
@@ -24,6 +24,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("grass"),
         Type.Literal("wall"),
         Type.Literal("wearable"),
+        Type.Literal("mount"),
       ]),
       source: Type.Union(
         [
@@ -35,10 +36,16 @@ export default function register(pi: ExtensionAPI) {
             back: Type.Optional(Type.String()),
             wings: Type.Optional(Type.String()),
           }),
+          Type.Object({
+            back: Type.Optional(Type.String()),
+            backExtra: Type.Optional(Type.String()),
+            front: Type.Optional(Type.String()),
+            frontExtra: Type.Optional(Type.String()),
+          }),
         ],
         {
           description:
-            "A project PNG. For wearable equipment, supply one or more worn PNG paths by slot. Image and wearable previews also accept extracted game textures.",
+            "A project PNG. For wearable equipment, supply one or more worn PNG paths by slot. For mounts, supply PNG paths by layer. Image and wearable previews also accept extracted game textures.",
         },
       ),
       tileSize: Type.Optional(
@@ -56,11 +63,30 @@ export default function register(pi: ExtensionAPI) {
       ),
       frames: Type.Optional(
         Type.Integer({
-          minimum: 2,
+          minimum: 1,
           maximum: 64,
           description:
-            "Number of frames. Required for an uncached animated item sheet.",
+            "Number of frames. Required for an uncached animated item sheet. For mounts, count all rows, including the gaps between frames in the sheet height.",
         }),
+      ),
+      heightBoost: Type.Optional(Type.Integer()),
+      bodyFrame: Type.Optional(Type.Integer({ minimum: 0, maximum: 19 })),
+      playerYOffsets: Type.Optional(
+        Type.Union([Type.Integer(), Type.Array(Type.Integer())]),
+      ),
+      xOffset: Type.Optional(Type.Integer()),
+      yOffset: Type.Optional(Type.Integer()),
+      actions: Type.Optional(
+        Type.Object(
+          {},
+          {
+            additionalProperties: Type.Array(Type.Integer({ minimum: 0 }), {
+              minItems: 1,
+            }),
+            description:
+              "Mount actions in display order. Use zero-based frame numbers.",
+          },
+        ),
       ),
       duration: Type.Optional(
         Type.Number({

@@ -279,12 +279,14 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 }
 
 type Wearable = {
+  sequences?: { label: string; frames: number[] }[];
   worn: { slot: string; name: string; png: Buffer }[];
   strip: Buffer;
   cells: Record<string, number[]>[];
 };
 
-function wearableViews(bare: Buffer, { worn, strip, cells }: Wearable) {
+function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable) {
+  const mount = !!sequences;
   const { width, height } = readPngSize(bare);
   const options = (name: string, labels: string[], selected: number) =>
     labels
@@ -293,16 +295,16 @@ function wearableViews(bare: Buffer, { worn, strip, cells }: Wearable) {
           `<label><input type="radio" name="${name}" value="${i}"${selected === i ? " checked" : ""}><span>${text}</span></label>`,
       )
       .join("");
-  const actions = [
+  const actions = sequences ?? [
     { label: "Idle", frames: [0] },
     { label: "Walk", frames: Array.from({ length: 14 }, (_, i) => i + 6) },
     { label: "Use item", frames: [1, 2, 3, 4] },
     { label: "Jump", frames: [5] },
   ];
-  if (cells.length > 20)
+  if (!mount && cells.length > 20)
     actions.push({ label: "Wings", frames: [20, 21, 22, 23] });
   const grid = (slot: string) =>
-    slot === "Body" ? 9 : slot === "Wings" ? 4 : 5;
+    mount ? Math.min(cells.length, 6) : slot === "Body" ? 9 : slot === "Wings" ? 4 : 5;
   // One CSS timeline drives all three characters and the source sheet markers.
   function pose(i: number) {
     const vars = [`--pose:${i}`];
@@ -320,8 +322,10 @@ function wearableViews(bare: Buffer, { worn, strip, cells }: Wearable) {
     `<label><input type="radio" name="pose" value="${value}"${checked ? " checked" : ""}><span${typeof value === "number" ? ` style="--index:${value}"` : ""}>${label}</span></label>`;
   const selector = (v: string | number) =>
     `.art-card .wear:has(input[name=pose][value="${v}"]:checked)`;
+  const actionId = (label: string, i: number) => mount ? "action-" + i : label;
   const motion = actions
-    .map(({ label, frames }) => {
+    .map(({ label: title, frames }, i) => {
+      const label = actionId(title, i);
       const name = "wear-" + label.toLowerCase().replace(" ", "-");
       if (frames.length === 1) return `${selector(label)}{${pose(frames[0])}}`;
       const steps = frames
@@ -350,9 +354,11 @@ ${selector(label)}{animation:${name} ${frames.length * 140}ms steps(1,end) infin
 ${motion}
 ${cells.map((_, i) => `${selector(i)}{${pose(i)}}`).join("\n")}
 .art-card .wear:has(input[type=checkbox][name=pause]:checked){animation-play-state:paused}
-.wear .sprite{display:block;width:calc(${width}px * var(--z));height:calc(${height}px * var(--z));image-rendering:pixelated;background-image:url(data:image/png;base64,${strip.toString("base64")});background-size:${cells.length * 100}% 200%;background-position:calc(-${width}px * var(--pose) * var(--z)) 100%}
+.wear .sprite{display:block;width:calc(${width}px * var(--z));height:calc(${height}px * var(--z));image-rendering:pixelated;background-image:url(data:image/png;base64,${strip.toString("base64")});background-size:${cells.length * 100}% ${mount ? 300 : 200}%;background-position:calc(-${width}px * var(--pose) * var(--z)) 100%}
 .wear figure:first-child .sprite{background-position-y:0}
+${mount ? ".wear figure:nth-child(2) .sprite{background-position-y:50%}" : ""}
 .wear figure:last-child .sprite{transform:scaleX(-1)}
+${mount ? "@container (max-width: 940px){.wear figure{flex-basis:max(calc(50% - 5px),calc(" + width + "px * var(--z)))}}" : ""}
 .wear .steps{margin:12px 0;gap:4px}
 .wear .steps span{min-width:25px;padding:3px 5px;font-size:13px}
 .wear .steps span{border-color:color-mix(in srgb,var(--frame) min(100%,calc(abs(var(--pose) - var(--index)) * 100%)),var(--accent))}
@@ -370,11 +376,11 @@ ${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:ch
 .wear h2{font:600 18px system-ui;margin:22px 0 0}
 </style>
 <div class="wear" data-preview-only>
-<div class="bar">Equipment · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
-<div class="choice">${actions.map((a) => choice(a.label, a.label, a.label === "Walk")).join("")}<label><input type="checkbox" name="pause"><span>Pause</span></label></div>
-<div class="lineup">${["Unequipped", "Right", "Left"].map((label) => `<figure><figcaption>${label}</figcaption><div><i class="sprite"></i></div></figure>`).join("")}</div>
-<div class="choice steps">Frame ${cells.map((_, i) => choice(i, i < 20 ? String(i + 1) : "W" + (i - 19))).join("")}</div>
-<h2>Equipment</h2>
+<div class="bar">${mount ? "Mount" : "Equipment"} · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
+<div class="choice">${actions.map((a,i) => choice(actionId(a.label,i), escape(a.label), mount ? i === 0 : a.label === "Walk")).join("")}<label><input type="checkbox" name="pause"><span>Pause</span></label></div>
+<div class="lineup">${(mount ? ["Unmounted", "Mount", "Right", "Left"] : ["Unequipped", "Right", "Left"]).map((label) => `<figure><figcaption>${label}</figcaption><div><i class="sprite"></i></div></figure>`).join("")}</div>
+<div class="choice steps">Frame ${cells.map((_, i) => choice(i, mount ? String(i) : i < 20 ? String(i + 1) : "W" + (i - 19))).join("")}</div>
+<h2>${mount ? "Mount layers" : "Equipment"}</h2>
 ${
   worn.length > 1
     ? `<div class="choice">${options(
@@ -389,12 +395,12 @@ ${worn
     const { width: w, height: h } = readPngSize(png);
     const wing = slot === "Wings",
       cols = grid(slot);
-    const cw = wing ? w : 40,
-      ch = wing ? Math.floor(h / 4) : 56;
+    const cw = mount || wing ? w : 40,
+      ch = mount ? h / cells.length : wing ? Math.floor(h / 4) : 56;
     const scale = slot === "Body" || wing ? 1 : 2;
     const size = `width:${cw * scale}px;height:${ch * scale}px`;
     const url = "data:image/png;base64," + png.toString("base64");
-    const count = slot === "Body" ? 36 : wing ? 4 : 20;
+    const count = mount ? cells.length : slot === "Body" ? 36 : wing ? 4 : 20;
     const gridCells = Array.from({ length: count }, (_, i) => {
       const x = slot === "Body" ? i % cols : 0,
         y = slot === "Body" ? Math.floor(i / cols) : i;
