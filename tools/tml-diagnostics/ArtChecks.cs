@@ -35,16 +35,22 @@ internal static class ArtChecks
         var name = cls.Identifier.ValueText;
         // An index can be Type, a content lookup or an alias. Do not guess its value.
         bool Registered(string field) => writes.Any(w => w.Left is ElementAccessExpressionSyntax index &&
-            index.Expression.ToString().Split('.').Last() == field);
+            index.Expression.ToString().Split('.').Last() == field &&
+            !(field == "tileFrameImportant" && index.ArgumentList.Arguments.ToString() == "Type" &&
+              w.IsKind(SyntaxKind.SimpleAssignmentExpression) && w.Right.IsKind(SyntaxKind.FalseLiteralExpression)));
 
         if (type == "ModMount")
         {
-            var fields = writes.Select(w => w.Left.ToString()).ToHashSet();
-            if (!fields.Any(f => f.StartsWith("MountData.")) ||
+            var fields = writes.ToLookup(w => w.Left.ToString().Replace("this.MountData.", "MountData."));
+            if (!fields.Any(f => f.Key.StartsWith("MountData.")) ||
                 nodes.OfType<ArgumentSyntax>().Any(a => a.Expression.ToString() == "MountData") ||
                 nodes.OfType<EqualsValueClauseSyntax>().Any(v => v.Value.ToString() == "MountData")) return;
             var missing = new[] { "textureWidth", "textureHeight", "totalFrames", "playerYOffsets" }
-                .Select(f => "MountData." + f).Where(f => !fields.Contains(f) && !fields.Contains("this." + f)).ToArray();
+                .Select(f => "MountData." + f)
+                .Where(f => !fields.Contains(f) ||
+                    (f is "MountData.textureWidth" or "MountData.textureHeight" &&
+                     fields[f].All(w => w.IsKind(SyntaxKind.SimpleAssignmentExpression) &&
+                         w.Right is LiteralExpressionSyntax literal && literal.Token.Value is 0))).ToArray();
             if (missing.Length > 0)
                 warnings.Add($"{at} {name} may have incomplete drawing settings. Check {string.Join(", ", missing)}.");
             return;

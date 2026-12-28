@@ -116,3 +116,41 @@ class Block : ModTile { void SetStaticDefaults() { TileObjectData.newTile.CopyFr
     assert.ok(art.some(w => /^Art.cs:\d+ /.test(w) && pattern.test(w)), art.join("\n"));
   }
 });
+
+test("warn for explicit zero mount dimensions and disabled multi-tile frames", { skip: !tml }, async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "DrawValues"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "build.txt"), "version = 1.0");
+  const mount = (name, width, height, extra = "") => `
+    class ${name} : ModMount { void SetStaticDefaults() {
+      MountData.totalFrames = 2;
+      MountData.playerYOffsets = new int[2];
+      MountData.textureWidth = ${width};
+      MountData.textureHeight = ${height};
+      ${extra}
+    } }`;
+  const tile = (name, width, extra = "") => `
+    class ${name} : ModTile { void SetStaticDefaults() {
+      Main.tileFrameImportant[Type] = false;
+      ${extra}
+      TileObjectData.newTile.Width = ${width};
+      TileObjectData.addTile(Type);
+    } }`;
+  writeFileSync(join(root, "Values.cs"), [
+    mount("Bee", 0, 638),
+    mount("Bird", 78, 0),
+    mount("Client", 0, 638, "if (!Main.dedServ) MountData.textureWidth = back.Width();"),
+    tile("Painting", 4),
+    tile("Block", 1),
+    tile("Table", 3, "Main.tileFrameImportant[Type] = true;"),
+  ].join("\n"));
+  const { errors, warnings } = await diagnose(root, ["build.txt", "Values.cs"], tml);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warnings.map(w => w.split(" ")[1]), ["Bee", "Bird", "Painting"]);
+  assert.match(warnings[0], /textureWidth/);
+  assert.doesNotMatch(warnings[0], /textureHeight/);
+  assert.match(warnings[1], /textureHeight/);
+  assert.match(warnings[2], /tileFrameImportant/);
+});
