@@ -189,7 +189,9 @@ test("creation separates questions, proposals, implementation and game evidence"
   assert.match(text, /reference\/effect-tests\//);
   assert.doesNotMatch(text, /recipe 7|recipes\.json|run\.ts \S+ world/);
   assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
-  assert.match(text, /Test in tModLoader.*Never copy player saves/i);
+  assert.match(text, /Never copy player saves/i);
+  assert.match(text, /additional tests are optional/i);
+  assert.doesNotMatch(text, /for gameplay code, test in tModLoader/i);
   assert.doesNotMatch(text, /resource_pack|pack\/pack\.json/);
 });
 
@@ -272,6 +274,7 @@ test("gameplay guides link to dedicated, discoverable effect tests", () => {
     "summon", "mount", "biome", "prefix", "fishing", "visual-effects", "config",
   ]) {
     assert.ok(creator.includes(`(../${name}/SKILL.md)`), name);
+    assert.match(skill(name), /^## Optional tests$/m, name);
     const links = [...skill(name).matchAll(/\(\.\.\/\.\.\/\.\.\/reference\/effect-tests\/([\w/-]+\.cs)\)/g)];
     assert.ok(links.length, name);
     for (const [, file] of links) {

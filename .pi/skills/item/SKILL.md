@@ -392,7 +392,7 @@ public override void UpdateArmorSet(Player player)
     => player.statDefense += 3;
 ```
 
-Adapt the [example test](../../../reference/effect-tests/item/armor-set.cs) to the request. Check the full set, a missing piece and a different piece.
+Optional [test example](../../../reference/effect-tests/item/armor-set.cs). Check the full set, a missing piece and a different piece.
 
 ## Accessories
 
@@ -533,11 +533,13 @@ Mods.MyMod.Items.BlueCrystal.Tooltip
 
 Use the player's requested name and description.
 
-## Test an item
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
+See the examples for [accessories](../../../reference/effect-tests/item/accessory.cs),
+[consumables](../../../reference/effect-tests/item/consumable.cs)
+and [weapons](../../../reference/effect-tests/item/weapon.cs).
 
-Adapt the [accessory](../../../reference/effect-tests/item/accessory.cs), [consumable](../../../reference/effect-tests/item/consumable.cs) or [weapon](../../../reference/effect-tests/item/weapon.cs) example to the requested effect.
+Adapt the relevant checks to the requested effect.
 
 Check the behavior the player requested.
 

@@ -92,6 +92,6 @@ Check the feet when switching between standing and running.
 Check the body position during flight.
 For a projectile with extra updates, account for the number of AI updates per game tick.
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/summon.cs) to the request. Change the expected slot cost. In the client, summon two companions and dismiss them. Check the owner and the slot count.
+See the [example](../../../reference/effect-tests/summon.cs). Change the expected slot cost. In the client, summon two companions and dismiss them. Check the owner and the slot count.

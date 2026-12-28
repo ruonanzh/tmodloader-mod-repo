@@ -52,7 +52,7 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
-   If a bug prevents the confirmed design from working, proceed directly to implementation in the bound project. Validate the fix. Test the fix. Skip the maintainer directory `scripts/` during mod sessions.
+   If a bug prevents the confirmed design from working, proceed directly to implementation in the bound project. Validate the fix. Repeat any relevant checks. Skip the maintainer directory `scripts/` during mod sessions.
 5. Show the proposal. End the turn.
    Before confirmation, create only the proposal page.
 
@@ -147,39 +147,56 @@ to keep single-player and multiplayer behavior compatible.
 
 ## Test before delivery
 
-Test the content you changed. Use the relevant skill and
-[reference scripts](../../../reference/effect-tests/) as starting points.
-Adapt the setup and expected results to the player's request or write your own test.
+Review the changes against the player's request.
+Run `validate_mod` before delivery.
 
-For gameplay code, test in tModLoader with disposable data. Never copy player saves.
-Headless tests run on a dedicated server. `IEffectTest` runs before a world opens.
+Additional tests are optional.
+Use them when code review and validation leave important
+gameplay behavior uncertain or when the player requests testing.
+
+For example, check a boss phase transition at the health
+threshold or inspect ore distribution in a generated world.
+
+Use the [reference scripts](../../../reference/effect-tests/)
+as examples. Adapt them or write your own test.
+
+When you test in tModLoader, use disposable data. Never copy player saves.
+Headless tests run on a dedicated server. No player joins automatically.
+`IEffectTest` runs before a world opens.
 `IWorldTest` runs in a temporary world and again after reload.
-No player joins automatically. Create the state the test needs.
-Check client-only behavior in the game client.
+Use the game client to check visible behavior when needed.
 
 Put C# tests in the project's `.preview/tests/`.
 Match the class name to the file. For example, `armor-set.cs` uses `ArmorSetTest` in `LabEffect`.
-After validation, run all tests
-or select one file from the workspace root.
+
+Example: run one test after validation.
+
+```sh
+node tools/headless-test/run.ts your_mods/<project> effect <test>.cs
+```
+
+Example: run all tests in the project.
 
 ```sh
 node tools/headless-test/run.ts your_mods/<project> effect
-node tools/headless-test/run.ts your_mods/<project> effect <test>.cs
 ```
 
 See the [runner](../../../tools/headless-test/README.md) for control and loaded-world tests.
 For presets, inspect the actual saved character or selected world.
 For mixed projects, check each applicable part.
 
-Fix failures and repeat the affected tests. Run `validate_mod` again if the mod changed.
-Report what you tested and what remains unverified.
+If a test fails, check the mod, the test and the test environment.
+Fix the cause and repeat the affected tests.
+Run `validate_mod` again if the mod changed.
+
+Report what you verified and what remains unverified.
 
 Trace each final texture for a new or changed item to the packaged file or the vanilla key in C#.
 Follow [2d-art](../2d-art/SKILL.md) for the matching checks and [how-to-speak](../how-to-speak/SKILL.md) for the final reply.
 
 ## Install when requested
 
-After validation and testing, report the result. Leave the game copy unchanged unless the player explicitly requested installation or an update for this version. If they did, follow `mod-installer` without asking again. Report isolated test results separately from observations in the player's installation.
+After validation, report the result and any additional tests. Leave the game copy unchanged unless the player explicitly requested installation or an update for this version. If they did, follow `mod-installer` without asking again. Report isolated test results separately from observations in the player's installation.
 
 ## Reply to the player
 

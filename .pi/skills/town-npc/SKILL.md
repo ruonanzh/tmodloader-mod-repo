@@ -203,7 +203,7 @@ public override void ModifyShop(NPCShop shop)
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/town-npc/shop.cs) to the request. Fill the same shop before and after the unlock.
+Optional [test example](../../../reference/effect-tests/town-npc/shop.cs). Fill the same shop before and after the unlock.
 
 ## State and multiplayer
 
@@ -217,19 +217,20 @@ Use a `ModSystem` for progression that belongs to the world rather than one resi
 Test first move-in, death and return, and save and reload if the requested feature depends on those transitions.
 Use NPC synchronization for custom state that clients need immediately.
 
-## Test a town NPC
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md).
-Copy the [town NPC test](../../../reference/effect-tests/town-npc.cs) into the bound project's `.preview/tests/` directory and adapt the expectations.
+The [town NPC example](../../../reference/effect-tests/town-npc.cs)
+checks NPC defaults, housing head registration, move-in conditions,
+shop buttons and day and night stock.
+
+Adapt the example to the behavior you want to verify.
 
 ```sh
 node tools/headless-test/run.ts your_mods/cave_supplier effect town-npc.cs
 ```
 
-The test checks town NPC defaults, housing head registration, the move-in predicate, the shop button callback and day and night stock.
-Use a disposable world to check housing and arrival before and after the requirement is met.
-Open the shop in game and check the dialogue, prices, purchase result and close and reopen behavior.
-Test with a second client if the resident offers any shared action.
+Use a disposable world to verify actual housing or arrival.
+Use the game client to verify dialogue and purchases.
 
 For a merchant who sells arrows only by day, compare both shop inventories.
 

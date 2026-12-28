@@ -76,6 +76,6 @@ public override bool Update(Dust dust)
 }
 ```
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/visual-effects.cs) to the request. Change the frame duration and check the last frame. The script checks timing. Check the visible effect in the client.
+See the [example](../../../reference/effect-tests/visual-effects.cs). Change the frame duration and check the last frame. The script checks timing. Check the visible effect in the client.

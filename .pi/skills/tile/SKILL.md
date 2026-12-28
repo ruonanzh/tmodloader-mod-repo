@@ -301,7 +301,7 @@ public override void LoadData(TagCompound tag) => Energy = tag.GetInt("energy");
 Set the same field in the [preset record](../world-edit/SKILL.md#mod-items-and-custom-entities).
 Check each instance after reloading the world.
 
-## Test placement in a world
+## Placement example
 
 For example, attach a BenchCounter entity to each TrailWorkbench. Register the placement hook before `TileObjectData.addTile(Type)`. Remove it in `KillMultiTile`. Add the save and load methods above if the counter stores energy.
 
@@ -328,7 +328,7 @@ public sealed class BenchCounter : ModTileEntity
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/tile/placement.cs)
+For an optional placement check, adapt the [example test](../../../reference/effect-tests/tile/placement.cs)
 to the requested furniture.
 
 Use the placing item's tile type and style.
@@ -343,10 +343,9 @@ state after reload.
 For timed behavior, advance the updates through
 the expected interval.
 
-## Test a tile
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-Adapt the [tile effect test](../../../reference/effect-tests/tile.cs) to check registration, the placing item, footprint, adjacency and the style's drop mapping.
+The [tile effect test](../../../reference/effect-tests/tile.cs) checks registration, the placing item, footprint, adjacency and the style's drop mapping.
 The effect test runs before a world opens.
 
 Use an isolated world to test valid and invalid anchors, adjacent placements, interaction and breaking each part of the furniture with the expected drop count.

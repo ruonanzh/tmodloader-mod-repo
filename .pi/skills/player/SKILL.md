@@ -94,7 +94,7 @@ public override void PostUpdateEquips()
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/player/state.cs) to the request. Set the condition before the update. Repeat the update and then remove the condition.
+Optional [test example](../../../reference/effect-tests/player/state.cs). Set the condition before the update. Repeat the update and then remove the condition.
 
 ## Save and synchronize custom values
 
@@ -102,11 +102,14 @@ Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that 
 
 Follow [multiplayer](../multiplayer/SKILL.md). A bonus derived from equipment can be computed where that equipment update runs. If another player or the server needs custom state, use `SyncPlayer()` for joining players and `CopyClientState()` with `SendClientChanges()` to detect relevant local changes. Send the required data with a `ModPacket` and apply it in `HandlePacket()`. For shared effects, validate requests and apply the accepted change on the server. Save hooks deal with disk state. Network hooks deal with joined players.
 
-## Test a player effect
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md). Adapt the [player effect test](../../../reference/effect-tests/player.cs). Copy it to the bound project's `.preview/tests/` and use the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
+The [player example](../../../reference/effect-tests/player.cs)
+checks equipment bonuses, removal and re-equipping.
 
-The example invokes the equipment and player hooks for two synthetic players. It checks the bonus, the unaffected player, removal and re-equipping. In game, equip and remove the item on a disposable character. Check death and respawn if either changes the effect. When persisting data, reload a disposable character in a fresh process. For synchronized effects, compare two clients and check a player joining after the state changes. Report the callback, save and multiplayer checks that actually ran.
+See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
+
+The example uses two synthetic players. For persistent effects, reload a disposable character. For shared effects, compare two clients.
 
 For a charm that adds six defense, compare the same player before and after equipping it.
 

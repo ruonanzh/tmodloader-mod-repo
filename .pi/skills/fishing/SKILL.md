@@ -37,6 +37,6 @@ public override void CatchFish(Terraria.DataStructures.FishingAttempt attempt,
 }
 ```
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/fishing.cs) to the request. Change the catch and the liquid. Check a normal catch and an enemy encounter. Verify the reward in the client.
+See the [example](../../../reference/effect-tests/fishing.cs). Change the catch and the liquid. Check a normal catch and an enemy encounter. Verify the reward in the client.

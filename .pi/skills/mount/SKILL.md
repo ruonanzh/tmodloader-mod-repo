@@ -73,10 +73,13 @@ MountData.playerYOffsets =
 
 Use the saddle position in each frame to adjust the rider offsets for a custom mount.
 Running speed affects the default frame progression.
-Test the mount at different speeds.
+For speed-dependent behavior, compare different speeds.
 
 If the mount uses multiple texture layers, check their alignment with the rider in both directions.
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/mount.cs) to the request. Compare both directions and a stationary jump. Check mounting, landing and dismounting in the client.
+The [mount example](../../../reference/effect-tests/mount.cs)
+shows how to check movement in both directions and a stationary jump.
+
+Use the game client to verify mounting, landing and dismounting.

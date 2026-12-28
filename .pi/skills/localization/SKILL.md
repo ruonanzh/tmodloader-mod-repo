@@ -244,11 +244,9 @@ Items: {
 Keep the existing project's naming convention.
 Include each part of the localization key only once.
 
-## Test localization
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-
-Adapt the [tooltip example](../../../reference/effect-tests/localization/tooltip.cs) to check resolved names and descriptions when switching languages.
+The [tooltip example](../../../reference/effect-tests/localization/tooltip.cs) checks resolved names and descriptions when switching languages.
 
 Check that the game resolves the expected names and descriptions in each supported language.
 

@@ -221,7 +221,7 @@ if (authority && NPC.ai[0] == 1f && ++NPC.ai[1] >= 60f)
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/boss/phase.cs) to the request. Check both sides of the health threshold and the first attack tick.
+Optional [test example](../../../reference/effect-tests/boss/phase.cs). Check both sides of the health threshold and the first attack tick.
 
 ## Modify an existing boss
 
@@ -230,20 +230,22 @@ Use `SetDefaults()` for base values, `ApplyDifficultyAndPlayerScaling()` for sca
 Use AI hooks to add a specific action or change an existing transition after confirming its state fields.
 Preserve the intended targeting, death events and loot when changing encounter behavior.
 
-## Test a boss
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md).
-Copy the [boss test](../../../reference/effect-tests/boss.cs) into the bound project's `.preview/tests/` and adapt it to the requested encounter.
+The [boss example](../../../reference/effect-tests/boss.cs)
+checks registration, phase transitions, speed, multiplayer
+authority and retreat behavior.
+
+Adapt the example to the requested encounter.
 
 ```sh
 node tools/headless-test/run.ts your_mods/gale_eye effect boss.cs
 ```
 
-The example checks boss registration, the half-health boundary, speed, a client-side phase guard and the retreat callback.
-Use a disposable world to verify summoning, targeting, encounter timing, movement and actual despawn.
-Check loot and progression after a kill and after an aborted fight.
-If the boss adds a progression flag, save and reopen the world.
-Check phase visibility for two clients and for a player who joins during the fight.
+For a health threshold, compare the behavior immediately
+above and at the threshold.
+
+For persistent progression, check the saved state after reload.
 
 For phase two at one third of 900 life, test 301 life first. Then check the transition at 300.
 

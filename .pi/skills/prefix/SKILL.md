@@ -33,6 +33,6 @@ public override bool CanRoll(Item item) => item.damage >= 20;
 public override void Apply(Item item) => item.crit += 3;
 ```
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/prefix.cs) to the request. Check an eligible item and an excluded item. Verify the stat after reforging. A single random roll cannot prove eligibility.
+See the [example](../../../reference/effect-tests/prefix.cs). Check an eligible item and an excluded item. Verify the stat after reforging. A single random roll cannot prove eligibility.

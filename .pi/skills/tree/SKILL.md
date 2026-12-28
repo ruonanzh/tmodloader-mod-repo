@@ -159,9 +159,9 @@ public sealed class CrystalTreeDrops : GlobalTile
 
 Use the same main trunk position when counting trees.
 
-## Test the change
+## Optional tests
 
-Adapt the [tree test](../../../reference/effect-tests/tree.cs) to the request.
+See the [tree example](../../../reference/effect-tests/tree.cs).
 Check the registered soil and wood. In a test world, grow several trees and try a blocked site.
 Check roots, both branches and all canopy frames in the client.
 Chop trees with different root layouts.

@@ -38,6 +38,6 @@ public sealed class TravelSettings : ModConfig
 }
 ```
 
-## Test the change
+## Optional tests
 
-Adapt the [example test](../../../reference/effect-tests/config.cs) to the request. Check the scope and default. Change the setting twice and check the effect. Reopen the settings to check persistence.
+See the [example](../../../reference/effect-tests/config.cs). Check the scope and default. Change the setting twice and check the effect. Reopen the settings to check persistence.

@@ -353,11 +353,9 @@ Mods.MyMod.Buffs.Accelerated.Description
 
 The description should explain the effect in the player's language.
 
-## Test a buff
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-
-Adapt the [player buff](../../../reference/effect-tests/buff/player-buff.cs) or [NPC debuff](../../../reference/effect-tests/buff/npc-debuff.cs) example to the requested behavior.
+See the [player buff](../../../reference/effect-tests/buff/player-buff.cs) and [NPC debuff](../../../reference/effect-tests/buff/npc-debuff.cs) examples.
 
 Compare the affected stats before applying the buff, while it is active and after it expires.
 

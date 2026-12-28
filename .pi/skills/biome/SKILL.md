@@ -108,7 +108,7 @@ public sealed class CrystalForest : ModBiome
 The count describes the current scan. For [multiplayer](../multiplayer/SKILL.md), check the biome of the relevant player.
 Example: use `spawnInfo.Player.InModBiome<CrystalForest>()` in an NPC spawn rule.
 
-## Test the change
+## Optional tests
 
 After you change the zone flags, update the biome state before you check an effect.
 
@@ -119,6 +119,6 @@ LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
 bool inside = player.InModBiome(biome);
 ```
 
-Adapt the [condition example](../../../reference/effect-tests/biome.cs) or the [entry and exit example](../../../reference/effect-tests/biome/activation.cs) to the request.
+See the [condition example](../../../reference/effect-tests/biome.cs) or the [entry and exit example](../../../reference/effect-tests/biome/activation.cs).
 Change one condition at a time. Check the requested scene or spawn change on both sides of the boundary.
 Example: adapt the [threshold test](../../../reference/effect-tests/biome/threshold.cs) to check 99, 100 and 99 tiles. Verify the actual tile scan separately in a world.

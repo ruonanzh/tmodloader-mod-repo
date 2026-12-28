@@ -147,11 +147,14 @@ Find the target layer by its verified name in `ModifyInterfaceLayers()`. To add 
 
 If the request is to hide a whole verified layer, set that layer's `Active` flag to `false`. For one element inside a layer, trace how the layer draws it and look for a narrower hook. Keep the layer usable if the expected target is absent. Return `true` from an overlay's draw delegate so later layers can draw.
 
-## Test UI and keybinds
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md). Adapt the [UI effect test](../../../reference/effect-tests/ui.cs) to the localization and server behavior in your mod. Copy it to the bound project's `.preview/tests/` and run the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects). The example targets a mod that loads on both sides and keeps the UI types client-only.
+The [UI example](../../../reference/effect-tests/ui.cs)
+checks server behavior and localized text for a client interface.
 
-The headless test checks that the dedicated server loads the mod without registering either client type. It also checks the resolved label and formatted readout. A graphical client is required to test registration in Controls, rebinding, one toggle per press, positioning, mouse interaction and rendering. Enter a disposable world, open and close the UI twice, change UI scale and reopen the world. For interactive UI, check that the panel consumes clicks only where intended. Record the visible result and report it separately from the server checks.
+See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
+
+Use a graphical client to check keybinds, layout and mouse interaction. For example, open and close the panel twice and change the UI scale.
 
 For a percentage readout, check the localized text for 25 out of 100 mana. Check the layout in a client.
 

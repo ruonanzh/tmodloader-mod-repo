@@ -204,11 +204,13 @@ CreateRecipe()
     .Register();
 ```
 
-## Test a recipe
+## Optional tests
 
-After `validate_mod`, adapt the [registration test](../../../reference/effect-tests/recipe/registration.cs) to the requested recipe.
+The [registration example](../../../reference/effect-tests/recipe/registration.cs)
+checks the registered recipe.
 
-For actual crafting, adapt the [crafting example](../../../reference/effect-tests/recipe/craft.cs) to the requested ingredients, conditions and output.
+The [crafting example](../../../reference/effect-tests/recipe/craft.cs)
+checks ingredient consumption, crafting conditions and output.
 
 For a new recipe, check the output, ingredients, quantities, crafting stations and conditions.
 

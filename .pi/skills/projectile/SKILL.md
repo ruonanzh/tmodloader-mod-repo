@@ -135,7 +135,7 @@ public override void AI()
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/projectile/homing.cs) to the request. Change the range or turn rate. Include a target the projectile must ignore.
+Optional [test example](../../../reference/effect-tests/projectile/homing.cs). Change the range or turn rate. Include a target the projectile must ignore.
 
 ## Modify an existing projectile
 
@@ -171,11 +171,14 @@ If a player-owned projectile spawns another projectile, have its owner perform t
 
 Use available `Projectile.ai` slots for small values other clients need. Check which slots the vanilla AI already uses. `Projectile.localAI` is local to the process. If custom synchronized state lives outside `ai`, pair `SendExtraAI()` with `ReceiveExtraAI()`. Set `Projectile.netUpdate` on the controlling side when networked state changes and peers need the new value. Keep graphics and sound playback on clients.
 
-## Test a projectile
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md). Adapt the [projectile effect test](../../../reference/effect-tests/projectile.cs) to confirm the firing item's projectile type, defaults and AI results. Copy it to the bound project's `.preview/tests/` and use the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
+The [projectile example](../../../reference/effect-tests/projectile.cs)
+checks the firing item's projectile type, defaults and AI results.
 
-The example calls the projectile AI through the loader. In game, fire the weapon and check motion, terrain collision, hits and removal. For an existing type, compare an affected shot with an unrelated shot. For multiplayer spawns or state changes, confirm two clients see the same result and each shot is created once. Report the loader observations and the in-game checks separately.
+See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
+
+Use the game client to check motion, terrain collision, hits and removal. For multiplayer spawns, check that each shot appears once on both clients.
 
 For a bolt that can hit three targets, check its initial penetration count.
 

@@ -168,17 +168,19 @@ Use `WorldGen.PlaceObject()` for frame-important objects and check the result. V
 Generate terrain during creation on the machine making the world. In multiplayer, let the server run the initial Hardmode tasks and send the resulting world sections.
 The generation hooks and `Shinies` anchor were checked against tModLoader build `27054496` in `WorldGen`, `GenPass` and `SystemLoader`.
 
-## Test generation
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-Adapt the [world generation effect test](../../../reference/effect-tests/world/generation.cs) to check pass placement, weight and the behavior when its anchor is unavailable.
+The [world generation effect test](../../../reference/effect-tests/world/generation.cs) checks pass placement, weight and the behavior when its anchor is unavailable.
 That test calls the pass-list hook before a world opens.
 
-Generate a fresh isolated world with the target mod and inspect the expected placement, tile counts and nearby terrain after all passes finish.
-Record the seed and placement coordinates or log the reason a pass skipped its feature.
-Repeat with the same seed and mod set to verify the result. Try another seed and the affected world sizes or seed variants to check bounds and failed placement paths.
+To verify generated terrain, create a fresh isolated world
+with the target mod. Inspect the placement, tile counts
+and nearby terrain.
+
+Use the same seed for comparisons.
+Try other seeds or world sizes when the result may vary.
 For a Hardmode change, trigger the conversion in an isolated existing world and check that the change survives save and reload.
-Adapt the [terrain test](../../../reference/effect-tests/world/terrain.cs) for a loaded world.
+The [terrain test](../../../reference/effect-tests/world/terrain.cs) uses a loaded world.
 Use `effect terrain.cs --control` to compare the same seed with and without the mod.
 Check the requested changes and unaffected areas in the snapshots.
 

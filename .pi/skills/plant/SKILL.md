@@ -136,11 +136,11 @@ public sealed class CrystalVine : ModTile
 The drawing method takes the vertical coordinate first.
 
 Check that the vine keeps its type on the intended support.
-Test wind movement outdoors.
+Check wind movement outdoors when needed.
 
-## Test the change
+## Optional tests
 
-Adapt the [plant test](../../../reference/effect-tests/plant.cs) to check registration.
+The [plant example](../../../reference/effect-tests/plant.cs) checks registration.
 For growth and harvest, adapt the [world placement test](../../../reference/effect-tests/tile/placement.cs).
 Check the plant on valid and invalid soil. Remove the support and check the drop.
 For crops, test harvest before and after maturity. For vines, cut a middle section.

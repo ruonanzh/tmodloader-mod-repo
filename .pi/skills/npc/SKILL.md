@@ -292,21 +292,21 @@ public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot)
 }
 ```
 
-Adapt the [example test](../../../reference/effect-tests/npc/conditional-loot.cs) to the request. Check eligibility and the registered chance separately. A single kill cannot establish the drop rate.
+Optional [test example](../../../reference/effect-tests/npc/conditional-loot.cs). Check eligibility and the registered chance separately. A single kill cannot establish the drop rate.
 
-## Test an NPC
+## Optional tests
 
-Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md).
-Copy the [NPC test](../../../reference/effect-tests/npc.cs) into the bound project's `.preview/tests/` directory and adapt it to the requested behavior.
+The [NPC example](../../../reference/effect-tests/npc.cs)
+checks NPC defaults, spawn conditions and registered drop rules.
+
+Adapt the example to the behavior you want to verify.
 
 ```sh
 node tools/headless-test/run.ts your_mods/cave_walker effect npc.cs
 ```
 
-The example checks spawned defaults on a test instance, the spawn-weight hook with allowed and blocked conditions, and the registered drop rule.
-Use a disposable world to observe natural spawn frequency, movement, animation, combat, drops and despawn.
-For changes to vanilla NPCs, compare the targeted type and an unrelated type.
-For shared effects, check one spawn or drop and its visibility on two clients.
+Use a disposable world when the behavior depends on terrain
+or natural spawning.
 
 For an enemy with 120 life in Classic mode, change the life check after initialization.
 

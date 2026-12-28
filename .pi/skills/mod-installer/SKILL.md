@@ -27,8 +27,8 @@ When `install_mod` suggests an available internal name for a new mod's first ins
 2. For a project with C# source, rename `src/<InternalName>/` and update affected C# namespaces, localization keys, asset paths and internal references. For a preset-only project, write the suggested internal name as the only line in `preset-name.txt` at the project root.
 3. Keep the workspace directory and player-facing display name unchanged.
 4. Run `validate_mod` to rebuild the mod.
-5. Repeat the relevant gameplay tests.
-6. Retry `install_mod` after validation and testing pass.
+5. Repeat any checks affected by the name change.
+6. Retry `install_mod` after validation passes.
 
 The player's installation request covers this retry.
 Tell the player that the existing mod was preserved.
