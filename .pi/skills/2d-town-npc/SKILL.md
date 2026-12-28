@@ -1,42 +1,142 @@
 ---
 name: 2d-town-npc
-description: Create town NPC variants, heads and walk cycles.
+description: Create sprites, variants and map heads for town NPCs and town pets.
 ---
 
-# Create town NPC variants, heads and walk cycles
+# Town NPC artwork
 
-Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
-For a single pose, see [static images](../2d-static/SKILL.md).
-For cell mapping, see [sprite sheets](../2d-sheet/SKILL.md).
-To play a recolored or edited sheet, see
-[Preview an animation](../2d-sheet/SKILL.md#preview-an-animation).
+Follow [2D art](../2d-art/SKILL.md) for artwork selection,
+player images and approval.
 
-Read TownNPCProfiles.cs, Main.cs and NPC.cs. Confirm the body, head and variant keys together.
-Match each [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads) to its variant. Check the dialogue portrait separately.
-For the Siamese cat, check for 28 cells of 44 by 40 pixels before editing the sheet. Check that the other five variants remain unchanged.
-The Guide's normal and shimmer bodies both measure 40 by 1456. Verify head IDs 1 and 72 separately.
-Check a new resident's own registration. ExamplePerson registers 25 frames despite borrowing Guide animation.
+Use [town NPCs](../town-npc/SKILL.md) for game integration.
 
-## Character poses
+## Find a reference
 
-For a new animated resident, follow
+Choose a vanilla resident with a similar body shape,
+clothing and movement.
+
+Check [NPCs](../../../docs/game-data/npcs.tsv) for the
+frame count and [asset links](../../../docs/game-data/asset-links.tsv)
+for related textures.
+
+Example: find the Guide.
+
+`find_game_asset`
+
+```json
+{"action":"search","type":"NPC","query":"Guide"}
+```
+
+Example: compare the Guide's body, map head and dialogue portrait.
+
+`find_game_asset`
+
+```json
+{
+  "action": "preview",
+  "keys": [
+    "Images/TownNPCs/Guide_Default",
+    "Images/NPC_Head_1",
+    "Images/TownNPCs/Portraits/Portrait_Guide"
+  ]
+}
+```
+
+Check which variant the game displays.
+A resident can have separate normal and Shimmer textures.
+Town pets can have several appearances.
+
+The Guide's body sheet measures 40 × 1456 pixels.
+It contains 26 frames of 40 × 56 pixels.
+
+| Frames | Use |
+|---|---|
+| 0 | Standing |
+| 1 | Airborne |
+| 2–15 | Walking |
+| 16–20 | Interaction poses |
+| 21–25 | Additional action poses |
+
+Check the frame selection code when using another resident
+or a custom layout.
+
+## Reuse or recolor
+
+Reuse a suitable vanilla resident or recolor the complete
+sprite sheet with `process_2d_asset`.
+
+Keep the original frame order, dimensions and margins.
+
+Example: recolor the complete Guide sheet in violet.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/TownNPCs/Guide_Default"}
+```
+
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "<Guide_Default_png>",
+  "mode": "hue",
+  "targetColor": "#9159CE",
+  "out": "your_mods/star/.preview/resident_v1.png"
+}
+```
+
+Use a mask when only the clothing should change.
+
+Match the [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads)
+to the selected appearance.
+Check the dialogue portrait separately when the mod uses one.
+
+## Generate with AI
+
+If the player explicitly requests AI generation, follow
 [character animation](../2d-animation/SKILL.md).
 
-Describe alternating steps and opposite arm swings. Keep one scale, facing and baseline across cells. Preserve natural foot lifts.
+For a walking resident, start with a standing pose and
+a walk cycle. Add other actions when the design needs them.
+
+When reusing the Guide's animation, match its [frame layout](../2d-sheet/SKILL.md).
+Place the walking poses in frames 2 through 15.
+
+Keep the head, clothing and equipment consistent
+across all actions.
+
+## Preview and deliver
+
+Use `preview_2d_asset` to check the finished animation.
+
+Example: preview a resident with the Guide's frame layout.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "animation",
+  "source": "your_mods/star/.preview/resident_v1.png",
+  "frames": 26,
+  "actions": {
+    "Stand": [0],
+    "Walk": [2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+  }
+}
+```
+
+Compare the original facing direction, visible size
+and foot position with the Guide.
 
 The Guide's original sprite faces left.
-When reusing the Guide's animation, match this direction
-across the complete sheet.
-For the Guide, keep standing 0 and airborne 1 separate. Walk uses 2 through 15.
-Check interactions at 16 through 20 and directional hands and accessories at 21 through 25 against actual reachable states.
+When reusing its animation, use a left-facing sheet.
 
-## Walk cycle
-
-Follow [character animation](../2d-animation/SKILL.md)
-to create the starting frame and generate motion.
-
-Check alternating footsteps, arm movement and facing.
-Keep the character's head and equipment consistent.
-
-Map the selected frames to the walking cells.
 Check the transition between standing and walking.
+Follow [town NPC animation](../town-npc/SKILL.md#use-custom-animations)
+for drawing offsets and frame selection.
+
+Share the Animation Art Card, the selected sprite sheet
+and the map head.

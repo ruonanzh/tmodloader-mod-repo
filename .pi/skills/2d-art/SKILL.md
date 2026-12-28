@@ -67,8 +67,8 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Items](../2d-item/SKILL.md) for new or changed items, including items that reuse game art.
 - [Tiles and furniture](../2d-tile/SKILL.md) for terrain blocks, grass, background walls and furniture. Generation also creates the inventory icon.
 - [Plants and trees](../2d-tile/SKILL.md#plants-and-trees) for existing plant sprites and tree textures.
-- [Enemies and critters](../2d-npc/SKILL.md) for poses shared across animation states.
-- [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, heads, variants and walk cycles.
+- [Enemies, critters and bosses](../2d-npc/SKILL.md) for sprite sheets, movement, body parts and boss phases.
+- [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, variants, walk cycles and map heads.
 - [Projectiles](../2d-projectile/SKILL.md) for following pets and rotating sprites drawn as projectiles.
 - [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default. Use the [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment) for supported slots.
 - [Hair](../2d-hair/SKILL.md) for normal and under-hat styles.

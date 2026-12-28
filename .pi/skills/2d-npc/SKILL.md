@@ -1,49 +1,174 @@
 ---
 name: 2d-npc
-description: Draw and repair enemy or critter poses across animation states.
+description: Create sprites for enemies, critters and bosses.
 ---
 
-# Draw and repair enemy or critter poses across animation states
+# Enemy, critter and boss artwork
 
-Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
-For a single pose, see [static images](../2d-static/SKILL.md).
-For cell mapping, see [sprite sheets](../2d-sheet/SKILL.md).
-To play a recolored or edited sheet, see
-[Preview an animation](../2d-sheet/SKILL.md#preview-an-animation).
+Follow [2D art](../2d-art/SKILL.md) for artwork selection,
+player images and approval.
 
-Check the vanilla NPC's `npcFrameCount` in
-[NPCs](../../../docs/game-data/npcs.tsv).
+Use [NPCs](../npc/SKILL.md) or [bosses](../boss/SKILL.md)
+for game integration.
 
-For a single-column sheet, divide the PNG height
-by the frame count to get the frame height.
+## Find a reference
 
-Examples:
+Choose a vanilla NPC with a similar body shape, movement
+and animation layout.
 
-| NPC | Texture | PNG size | Frames | Frame size |
-|---|---|---|---|---|
-| Blue Slime | `Images/NPC_1` | 32 × 52 | 2 | 32 × 26 |
-| Snail | `Images/NPC_359` | 30 × 120 | 6 | 30 × 20 |
+Check `npcFrameCount` in [NPCs](../../../docs/game-data/npcs.tsv).
 
-Check the drawing code for custom layouts
-and actions that share frames.
+Example: find a beetle.
 
-For a new animated character, follow
+`find_game_asset`
+
+```json
+{"action":"search","type":"NPC","query":"Beetle"}
+```
+
+Example: compare a slime, a zombie and a snail.
+
+`find_game_asset`
+
+```json
+{"action":"preview","keys":["Images/NPC_1","Images/NPC_3","Images/NPC_359"]}
+```
+
+Example: compare vanilla bosses.
+
+`find_game_asset`
+
+```json
+{"action":"preview","keys":["Images/NPC_4","Images/NPC_50"]}
+```
+
+For a [vertical sheet](../2d-sheet/SKILL.md), divide the PNG height by the frame
+count to get the frame height.
+
+| NPC | Texture | Frames |
+|---|---|---|
+| Blue Slime | `Images/NPC_1` | 2 |
+| Zombie | `Images/NPC_3` | 3 |
+| Snail | `Images/NPC_359` | 6 |
+| Eye of Cthulhu | `Images/NPC_4` | 6 |
+| King Slime | `Images/NPC_50` | 6 |
+
+For segmented enemies and bosses with multiple phases,
+check which textures and frames each part or phase uses.
+Check the [boss map heads](../2d-icon/SKILL.md#npc-and-boss-map-heads)
+for each phase.
+
+## Reuse or recolor
+
+Reuse a suitable vanilla sprite sheet or recolor the
+complete sheet with `process_2d_asset`.
+
+Keep the frame dimensions, order and transparent margins.
+
+Example: recolor a zombie with a frost palette.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/NPC_3"}
+```
+
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "<NPC_3_png>",
+  "mode": "gradient",
+  "gradient": ["#101B38", "#498BD6", "#D8F8FF"],
+  "out": "your_mods/frost/.preview/zombie_v1.png"
+}
+```
+
+Example: recolor the Eye of Cthulhu.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/NPC_4"}
+```
+
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "<NPC_4_png>",
+  "mode": "hue",
+  "targetColor": "#9B56DE",
+  "out": "your_mods/star/.preview/eye_v1.png"
+}
+```
+
+Some NPCs use a color tint in the game.
+Check the drawing code when the displayed colors differ
+from the texture.
+
+## Generate with AI
+
+If the player explicitly requests AI generation, follow
 [character animation](../2d-animation/SKILL.md).
 
-For default NPC drawing, use a left-facing sprite.
-If the original faces right, mirror a copy of the sheet
-or adjust the [drawing direction](../npc/SKILL.md#set-the-facing-direction).
+Choose the actions that match the requested behavior.
 
-For a replacement, match the facing direction
-and pose of the original vanilla sprite.
+| Character | Example actions |
+|---|---|
+| Ground enemy | Walk, attack |
+| Flying enemy | Fly, attack |
+| Critter | Walk or fly |
+| Ground boss | Walk, charge |
+| Flying boss | Fly, cast |
 
-Review the finished pose before assembly. For a page, use one scale and pitch, then crop each corrected cell.
+Use the same approved starting frame for all actions
+of the same character.
 
-Example: Blue Slime (`NPC_1`).
-Start with the resting shape and its most compressed pose. Review the silhouette and ground contact before drawing transitions.
-Check both 26-row cells in idle, moving and special states.
-Watch the original grayscale texture under game tint. Compare facing, landing and acceleration.
+## Preview and deliver
 
-Repair only the faulty cell. Review every action that uses the repaired cell. Preserve the first output for comparison.
-For segmented creatures or phase changes, trace separate parts, heads and custom drawing.
-For a boss, check whether a phase change also changes the [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads).
+Use `preview_2d_asset` to check the finished animation.
+
+Example: preview a recolored zombie.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "animation",
+  "source": "your_mods/frost/.preview/zombie_v1.png",
+  "frames": 3
+}
+```
+
+Example: preview a boss with walking and charging actions.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "animation",
+  "source": "your_mods/forest/.preview/boar_v1.png",
+  "frames": 16,
+  "actions": {
+    "Walk": [0,1,2,3,4,5,6,7],
+    "Charge": [8,9,10,11,12,13,14,15]
+  }
+}
+```
+
+Compare the original facing direction and visible size
+with the Guide.
+
+For default NPC drawing, use a left-facing sprite or
+adjust the [drawing direction](../npc/SKILL.md#set-the-facing-direction).
+
+For grounded characters, check the standing frame and
+[align the feet](../npc/SKILL.md#align-a-grounded-npc).
+
+Share the Animation Art Card, the selected sprite sheet
+and any custom map heads.
