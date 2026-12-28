@@ -86,26 +86,34 @@ foreach (var path in files)
     {
         var type = cls.BaseList?.Types.FirstOrDefault()?.Type.ToString().Split('.').Last();
         localization.Content(cls, type, At(cls));
-        if (type != "ModItem") continue;
+        if (type != "ModItem")
+        {
+            ArtChecks.Drawing(cls, type, At(cls), warnings);
+            continue;
+        }
         var props = cls.Members.OfType<PropertyDeclarationSyntax>();
         var texture = props.FirstOrDefault(p => p.Identifier.ValueText == "Texture");
-        var excluded = cls.AttributeLists.Count > 0 || cls.TypeParameterList != null ||
+        var custom = cls.TypeParameterList != null ||
             cls.Modifiers.Any(SyntaxKind.AbstractKeyword) || cls.Modifiers.Any(SyntaxKind.PartialKeyword) ||
             cls.Parent is ClassDeclarationSyntax || props.Any(p => p.Identifier.ValueText == "Name") ||
             cls.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "IsLoadingEnabled");
+        var excluded = custom || cls.AttributeLists.Count > 0;
         if (texture != null)
         {
             if (texture.ExpressionBody?.Expression is LiteralExpressionSyntax literal)
             {
                 Texture(literal.Token.ValueText, At(texture));
+                if (!custom) ArtChecks.Equipment(cls, literal.Token.ValueText, mod, textures, At(cls), warnings);
                 if (!excluded) ItemBinding(cls, literal.Token.ValueText);
             }
             continue;
         }
-        if (excluded) continue;
+        if (custom) continue;
         var ns = string.Join("/", cls.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
             .Reverse().Select(n => n.Name.ToString().Replace('.', '/')));
         var key = ns + "/" + cls.Identifier.ValueText;
+        ArtChecks.Equipment(cls, key, mod, textures, At(cls), warnings);
+        if (excluded) continue;
         Texture(key, At(cls));
         ItemBinding(cls, key);
     }

@@ -72,3 +72,47 @@ for (const [name, code] of Object.entries({
     if (code) assert.ok(all[0].includes(code), all[0]);
   });
 }
+
+test("art diagnostics report only clear omissions in default drawing and placement", { skip: !tml }, async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "DrawTest"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const name = basename(root);
+  const files = {
+    "build.txt": "version = 1.0",
+    "Crown_Head.png": "",
+    "Custom.png": "",
+    "Custom_Wings.png": "",
+    "Art.cs": `namespace ${name};
+class Bee : ModMount { void SetStaticDefaults() { MountData.totalFrames = 11; MountData.playerYOffsets = new int[11]; } }
+class Rabbit : ModMount { void SetStaticDefaults() {
+  if (!Main.dedServ) { MountData.textureWidth = back.Width(); MountData.textureHeight = back.Height(); }
+  MountData.totalFrames = 7; MountData.playerYOffsets = offsets;
+} }
+class Bat : ModMount { void SetStaticDefaults() { Configure(MountData); } }
+[AutoloadEquip(EquipType.Head, EquipType.Body)] class Crown : ModItem { }
+[AutoloadEquip(EquipType.Wings)] class Wings : ModItem { public override string Texture => "${name}/Custom"; }
+[AutoloadEquip(EquipType.Head)] class Dynamic : ModItem { public override string Texture => GetPath(); }
+class Fox : ModNPC { void FindFrame(int h) { NPC.frame.Y += h; } }
+class Idle : ModNPC { void FindFrame(int h) { NPC.frame.Y = 0; NPC.frameCounter++; } }
+class Walk : ModNPC { void SetStaticDefaults() { Main.npcFrameCount[Type] = Main.npcFrameCount[3]; } void FindFrame(int h) { NPC.frame.Y += h; } }
+class Spirit : ModProjectile { void AI() { Projectile.frame = (Projectile.frame + 1) % 6; } }
+class Ball : ModProjectile { void AI() { Projectile.frame++; } bool PreDraw() => false; }
+class Arrow : ModProjectile { void SetStaticDefaults() { Main.projFrames[Type] = 3; } void AI() { Projectile.frame++; } }
+class Spark : ModProjectile { void SetStaticDefaults() { Main.projFrames[ModContent.ProjectileType<Spark>()] = 3; } void AI() { Projectile.frame++; } }
+class Custom : ModNPC { void FindFrame(int h) { NPC.frame.Y += h; } bool PreDraw() => false; }
+class Hover : ModMount { void SetStaticDefaults() { var data = MountData; MountData.buff = 1; Configure(data); } }
+class Table : ModTile { void SetStaticDefaults() { TileObjectData.newTile.CopyFrom(TileObjectData.Style3x2); TileObjectData.addTile(Type); } }
+class Painting : ModTile { void SetStaticDefaults() { Main.tileFrameImportant[Type] = true; TileObjectData.newTile.Width = 4; TileObjectData.newTile.RandomStyleRange = 3; TileObjectData.addTile(Type); } }
+class Block : ModTile { void SetStaticDefaults() { TileObjectData.newTile.CopyFrom(TileObjectData.Style1x1); TileObjectData.addTile(Type); } }`,
+  };
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+  const { warnings, errors } = await diagnose(root, Object.keys(files), tml);
+  assert.deepEqual(errors, []);
+  const art = warnings.filter(w => !w.includes("missing display name"));
+  assert.equal(art.length, 5, art.join("\n"));
+  for (const pattern of [/Bee.*textureWidth.*textureHeight/, /Crown_Body.png/, /Fox.*npcFrameCount/, /Spirit.*projFrames/, /Table.*tileFrameImportant/]) {
+    assert.ok(art.some(w => /^Art.cs:\d+ /.test(w) && pattern.test(w)), art.join("\n"));
+  }
+});

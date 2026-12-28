@@ -1,0 +1,81 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Text.RegularExpressions;
+
+internal static class ArtChecks
+{
+    public static void Equipment(ClassDeclarationSyntax cls, string key, string mod,
+        HashSet<string> textures, string at, List<string> warnings)
+    {
+        if (!key.StartsWith(mod + "/", StringComparison.Ordinal) || cls.AttributeLists.Count == 0) return;
+        var attributes = cls.AttributeLists.SelectMany(list => list.Attributes).ToArray();
+        if (attributes.Any(a => a.Name.ToString().Split('.').Last() is not ("AutoloadEquip" or "AutoloadEquipAttribute"))) return;
+        var missing = attributes.Where(a => a.ArgumentList != null)
+            .SelectMany(a => a.ArgumentList.Arguments)
+            .Select(a => a.Expression).OfType<MemberAccessExpressionSyntax>()
+            .Where(m => m.Expression.ToString().Split('.').Last() == "EquipType")
+            .Select(m => key + "_" + m.Name.Identifier.ValueText)
+            .Where(path => !textures.Contains(path)).Distinct().Select(path => path + ".png").ToArray();
+        if (missing.Length > 0)
+            warnings.Add($"{at} {cls.Identifier} missing expected worn texture: {string.Join(", ", missing)}");
+    }
+
+    public static void Drawing(ClassDeclarationSyntax cls, string type, string at, List<string> warnings)
+    {
+        if (type is not ("ModMount" or "ModNPC" or "ModProjectile" or "ModTile") ||
+            cls.TypeParameterList != null || cls.Modifiers.Any(SyntaxKind.AbstractKeyword) ||
+            cls.Modifiers.Any(SyntaxKind.PartialKeyword)) return;
+        var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToArray();
+        if (methods.Any(m => m.Identifier.ValueText is "PreDraw" or "Draw" or "IsLoadingEnabled")) return;
+
+        var nodes = methods.SelectMany(m => m.DescendantNodes()).ToArray();
+        var writes = nodes.OfType<AssignmentExpressionSyntax>().ToArray();
+        var calls = nodes.OfType<InvocationExpressionSyntax>().ToArray();
+        var name = cls.Identifier.ValueText;
+        // An index can be Type, a content lookup or an alias. Do not guess its value.
+        bool Registered(string field) => writes.Any(w => w.Left is ElementAccessExpressionSyntax index &&
+            index.Expression.ToString().Split('.').Last() == field);
+
+        if (type == "ModMount")
+        {
+            var fields = writes.Select(w => w.Left.ToString()).ToHashSet();
+            if (!fields.Any(f => f.StartsWith("MountData.")) ||
+                nodes.OfType<ArgumentSyntax>().Any(a => a.Expression.ToString() == "MountData") ||
+                nodes.OfType<EqualsValueClauseSyntax>().Any(v => v.Value.ToString() == "MountData")) return;
+            var missing = new[] { "textureWidth", "textureHeight", "totalFrames", "playerYOffsets" }
+                .Select(f => "MountData." + f).Where(f => !fields.Contains(f) && !fields.Contains("this." + f)).ToArray();
+            if (missing.Length > 0)
+                warnings.Add($"{at} {name} may have incomplete drawing settings. Check {string.Join(", ", missing)}.");
+            return;
+        }
+
+        if (type == "ModTile")
+        {
+            if (Registered("tileFrameImportant") || !calls.Any(c => c.Expression.ToString() == "TileObjectData.addTile" &&
+                c.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString() == "Type")) return;
+            var sizes = writes.Where(w => w.Left.ToString() is "TileObjectData.newTile.Width" or "TileObjectData.newTile.Height").ToArray();
+            var multi = sizes.Any(w => w.Right is LiteralExpressionSyntax l && l.Token.Value is int n && n > 1);
+            if (sizes.Length == 0)
+                multi = calls.Any(c => c.Expression.ToString() == "TileObjectData.newTile.CopyFrom" &&
+                    Regex.IsMatch(c.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString() ?? "",
+                        @"^TileObjectData\.Style(?:[2-9]x[1-9]|1x[2-9])"));
+            if (multi)
+                warnings.Add($"{at} {name} registers multi-tile placement data. Check Main.tileFrameImportant[Type] to preserve its frames.");
+            return;
+        }
+
+        var npc = type == "ModNPC";
+        var field = npc ? "npcFrameCount" : "projFrames";
+        var frame = npc ? "NPC.frame.Y" : "Projectile.frame";
+        if (Registered(field)) return;
+        bool Advances(AssignmentExpressionSyntax w) => w.Left.ToString() == frame &&
+            (w.IsKind(SyntaxKind.AddAssignmentExpression) || w.IsKind(SyntaxKind.SubtractAssignmentExpression) ||
+             w.Right is LiteralExpressionSyntax l && l.Token.Value is int n && n > 0 ||
+             w.Right.IsKind(SyntaxKind.MultiplyExpression) || w.Right.IsKind(SyntaxKind.ModuloExpression));
+        if (writes.Any(Advances) ||
+            nodes.OfType<PostfixUnaryExpressionSyntax>().Any(p => p.Operand.ToString() == frame && p.IsKind(SyntaxKind.PostIncrementExpression)) ||
+            nodes.OfType<PrefixUnaryExpressionSyntax>().Any(p => p.Operand.ToString() == frame && p.IsKind(SyntaxKind.PreIncrementExpression)))
+            warnings.Add($"{at} {name} changes animation frames. Check Main.{field}[Type] for this {(npc ? "NPC" : "projectile")}.");
+    }
+}
