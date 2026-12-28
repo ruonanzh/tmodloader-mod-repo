@@ -59,7 +59,10 @@ test('Art overview uses examples to find and compare vanilla references', () => 
   const calls = examples(text)
   assert.ok(calls.some(p => p.action === 'search' && p.query))
   assert.ok(calls.some(p => p.action === 'preview' && p.keys?.length > 1))
-  assert.ok(calls.every(p => p.action === 'search' || (p.action === 'preview' && p.keys)))
+  const images = calls.filter(p => p.type === 'image' && !p.action)
+  assert.ok(images.some(p => p.source === '<player_attachment_path>' && !p.out))
+  assert.ok(images.some(p => p.source === '<player_attachment_path>' && p.out?.startsWith('your_mods/')))
+  assert.ok(calls.every(p => images.includes(p) || p.action === 'search' || (p.action === 'preview' && p.keys)))
   for (const name of [...pages.map(n => '2d-' + n), 'mod-creator', 'mod-page']) {
     assert.ok(text.includes('](../' + name + '/SKILL.md)'), name)
   }
@@ -194,7 +197,7 @@ test('All examples use public tool parameters',()=>{
     if(call.type==='video')assert.ok(call.firstFrame)
   }
   if (call.action === 'preview') assert.ok(call.keys?.length)
-  if (!call.action) assert.ok(call.type && call.source && !call.out)
+  if (!call.action) assert.ok(call.type && call.source && (!call.out || call.type === 'image'))
   if (['recolor', 'pixelate', 'outline', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)
  }

@@ -67,6 +67,7 @@ export async function previewArtwork(
       | "wearable"
       | "mount";
     source: string | WornTextures;
+    out?: string;
     tileSize?: number[];
     states?: string[];
     duration?: number;
@@ -74,7 +75,8 @@ export async function previewArtwork(
   ctx: ArtToolContext,
   signal?: AbortSignal,
 ): Promise<Result> {
-  const { type } = input;
+  const { type, out } = input;
+  if (out !== undefined && type !== "image") throw Error("INVALID_ACTION");
   // The workspace and extracted PNG can use different aliases of the same Mac directory.
   const source =
     (type === "image" || type === "animation") &&
@@ -86,14 +88,16 @@ export async function previewArtwork(
   if (type === "image") {
     if (typeof source !== "string" || !source) throw Error("INVALID_PATH");
     const root = realpathSync.native(ctx.cwd);
-    const bytes = readArtReference(
-      root,
-      () => findBoundMod(ctx, root, {}),
-      source,
-    );
+    const target = out === undefined
+      ? undefined
+      : modFile(root, findBoundMod(ctx, root, {}), out, ".png");
+    if (extname(source).toLowerCase() !== ".png") throw Error("INVALID_PATH");
+    const bytes = typeof input.source === "string" && isAbsolute(input.source)
+      ? readRequired(isAbsolute(source) ? dirname(source) : root, resolve(root, source))
+      : readArtReference(root, () => findBoundMod(ctx, root, {}), source);
     const image = decodePng(bytes);
     const { width, height } = image;
-    const path = portablePath(root, resolve(root, source));
+    const path = isAbsolute(source) ? source : portablePath(root, resolve(root, source));
     const notes = gridNotes(path, image);
     if (
       !notes.length &&
@@ -107,9 +111,11 @@ export async function previewArtwork(
       scale === 1
         ? bytes
         : encodePng(resizeNearest(image, previewWidth, previewHeight));
+    signal?.throwIfAborted();
     return {
       ok: true,
-      path,
+      path: target ? publishArtOutput(root, target, bytes) : path,
+      ...(target ? { source: path } : {}),
       width,
       height,
       scale,
@@ -713,12 +719,13 @@ export async function artReply(
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
     lines.push(
-      "Image: " + output,
+      "Image: " + (details.source ?? output),
       `Original size: ${details.width} × ${details.height} px`,
       `Preview: ${zoomLabel(scale)} nearest-neighbor (${size})`,
     );
     if (Array.isArray(details.notes) && !details.notes.length)
       lines.push("Pixel grid: Consistent 2 × 2");
+    if (out !== undefined) lines.push("Saved original PNG: " + output);
   } else if (
     details.ok &&
     typeof output === "string" &&

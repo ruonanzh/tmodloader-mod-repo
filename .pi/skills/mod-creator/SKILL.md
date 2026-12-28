@@ -52,9 +52,13 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
+   For player images, follow
+   [Use player images](../2d-art/SKILL.md#use-player-images).
+
    If a bug prevents the confirmed design from working, proceed directly to implementation in the bound project. Validate the fix. Repeat any relevant checks. Skip the maintainer directory `scripts/` during mod sessions.
 5. Show the proposal. End the turn.
-   Before confirmation, create only the proposal page.
+   Before confirmation, you can create the proposal page
+   and save copies of the player's original images.
 
    Describe the planned appearance in text.
    You can inspect and show existing artwork.

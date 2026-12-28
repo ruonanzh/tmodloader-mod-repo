@@ -26,6 +26,36 @@ when replacing an existing texture.
 
 For a specification question, give the resource key, pixel dimensions and a matching original sample. Stop without creating a project.
 
+## Use player images
+
+Use the original attachment file.
+The image shown in chat may have a different size or format.
+
+Example: inspect an attached PNG before a project is bound.
+
+```json
+{
+  "type": "image",
+  "source": "<player_attachment_path>"
+}
+```
+
+After binding the project, use `preview_2d_asset` to inspect
+and save the original PNG.
+
+Example: save a player-supplied sprite sheet.
+
+```json
+{
+  "type": "image",
+  "source": "<player_attachment_path>",
+  "out": "your_mods/star/.preview/player_fox.png"
+}
+```
+
+Use the returned PNG path for subsequent artwork and revisions.
+Keep the original PNG unchanged.
+
 ## Choose a route
 
 Choose by what the player sees. Check the drawing code if ownership is unclear.

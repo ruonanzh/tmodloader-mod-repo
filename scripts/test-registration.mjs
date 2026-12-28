@@ -175,7 +175,7 @@ test("setup checks paths before the selected runtime and rechecks after guidance
 test("creation separates questions, proposals, implementation and game evidence", () => {
   const text = skill("mod-creator");
   assert.match(text, /which cause remains unconfirmed/i);
-  assert.match(text, /Before confirmation, create only the proposal page/i);
+  assert.match(text, /Before confirmation,.*proposal page.*save copies of the player.s original images/is);
   assert.match(text, /confirmation before creating or modifying artwork/i);
   assert.match(skill("2d-art"), /Do not draw or generate reference images/i);
   assert.match(skill("mod-page"), /Do not create artwork or animations for the proposal/i);

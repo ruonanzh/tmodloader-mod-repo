@@ -7,11 +7,11 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview with a target short side of 256 pixels and saves no files. The longest side is at most 1600 pixels. The grid check uses the original PNG.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to try on equipment. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character with and without the equipment or mount.",
+      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview with a target short side of 256 pixels. The longest side is at most 1600 pixels. The grid check uses the original PNG. Use out to save an exact copy of the original PNG in the bound project.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to try on equipment. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character with and without the equipment or mount.",
     promptSnippet:
-      "Check PNGs, play sprite sheets, preview equipment and mounts, and create Art Cards offline.",
+      "Check and save original PNGs, play sprite sheets, preview equipment and mounts, and create Art Cards offline.",
     promptGuidelines: [
-      "Use preview_2d_asset with image to check any PNG or sprite sheet. Use the matching art type to create an Art Card.",
+      "Use preview_2d_asset with image to inspect a PNG or sprite sheet. Use out to keep a copy of a player attachment. Use the matching art type to create an Art Card.",
     ],
     parameters: Type.Object({
       type: Type.Union([
@@ -46,8 +46,14 @@ export default function register(pi: ExtensionAPI) {
         ],
         {
           description:
-            "A project PNG. For wearable equipment, supply one or more worn PNG paths by slot. For mounts, supply PNG paths by layer. Image, animation, wearable and mount previews also accept extracted game textures.",
+            "A project PNG. For image, you can also supply an absolute path to a local PNG or chat attachment. For wearable equipment, supply one or more worn PNG paths by slot. For mounts, supply PNG paths by layer. Image, animation, wearable and mount previews also accept extracted game textures.",
         },
+      ),
+      out: Type.Optional(
+        Type.String({
+          description:
+            "For image only. Workspace-relative path in the bound project. Save the original PNG without resizing or re-encoding it. Use the returned path.",
+        }),
       ),
       tileSize: Type.Optional(
         Type.Array(Type.Integer({ minimum: 1 }), {
@@ -98,7 +104,7 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      return artReply(undefined, () => previewArtwork(params, ctx, signal));
+      return artReply(params.out, () => previewArtwork(params, ctx, signal));
     },
   });
 }

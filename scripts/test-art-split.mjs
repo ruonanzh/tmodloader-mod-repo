@@ -2749,3 +2749,56 @@ test("furniture saves the exact inline PNG outside src and preserves previous ou
     "seat.png",
   ]);
 });
+
+test("image preview reads a local attachment before binding and saves original bytes after binding", async t => {
+  const { cwd, ctx, inspect, file, bytes, png } = await fixture(t, "preview");
+  const temp = mkdtempSync(join(tmpdir(), "player images "));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const source = join(temp, "my fox.png"), out = file("player_fox.png");
+  const data = png(72, 2548);
+  writeFileSync(source, data);
+  const entries = ctx.sessionManager.getEntries;
+  ctx.sessionManager.getEntries = () => [];
+  const before = readdirSync(cwd, { recursive: true });
+  const local = join(cwd, "player.png");
+  writeFileSync(local, data);
+  const view = await inspect({ type: "image", source });
+  assert.deepEqual((await inspect({ type: "image", source: local })).content[1], view.content[1]);
+  rmSync(local);
+  assert.equal(view.details.path, source);
+  assert.match(view.content[0].text, /72 × 2548.*63%.*45 × 1600/s);
+  assert.doesNotMatch(view.content[0].text, /Saved original|Art Card/);
+  assert.equal((await inspect({ type: "image", source, out })).details.code, "NO_BOUND_MOD");
+  assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
+  ctx.sessionManager.getEntries = entries;
+  const saved = await inspect({ type: "image", source, out });
+  assert.equal(saved.details.path, out);
+  assert.ok(saved.content[0].text.includes("Image: " + source));
+  assert.ok(saved.content[0].text.includes("Saved original PNG: " + out));
+  assert.deepEqual(saved.content[1], view.content[1]);
+  assert.deepEqual(bytes(out), data);
+  assert.deepEqual(readFileSync(source), data);
+  assert.equal(readdirSync(cwd, { recursive: true }).length, before.length + 1);
+  rmSync(source);
+  assert.deepEqual((await inspect({ type: "image", source: out })).content[1], view.content[1]);
+});
+
+test("image out preserves existing files and stays in the bound project", async t => {
+  const { cwd, inspect, file, bytes, reference, png } = await fixture(t, "preview");
+  const out = file("taken.png");
+  writeFileSync(join(cwd, out), "existing");
+  const r = await inspect({ type: "image", source: reference, out });
+  assert.match(r.details.path, /taken_[\da-f-]+\.png$/);
+  assert.ok(r.content[0].text.includes("Saved original PNG: " + r.details.path));
+  assert.ok(r.content[0].text.includes("NOTE: OUTPUT_CONFLICT. Renamed to " + r.details.path));
+  assert.equal(bytes(out).toString(), "existing");
+  assert.deepEqual(bytes(r.details.path), bytes(reference));
+  for (const bad of [join(cwd, "other.png"), "your_mods/Other/test.png", file("../bad.png"), file("bad.jpg")])
+    await assert.rejects(inspect({ type: "image", source: reference, out: bad }), /INVALID_PATH/);
+  await assert.rejects(inspect({ type: "item", source: reference, out }), /INVALID/);
+  const bad = file("broken.png");
+  writeFileSync(join(cwd, bad), "broken");
+  await assert.rejects(inspect({ type: "image", source: bad, out: file("unused.png") }), /PNG/);
+  assert.ok(!readdirSync(join(cwd, file(""))).includes("unused.png"));
+  assert.deepEqual(bytes(reference), png(16, 16));
+});
