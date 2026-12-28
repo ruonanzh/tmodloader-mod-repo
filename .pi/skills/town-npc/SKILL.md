@@ -130,8 +130,19 @@ When reusing the Guide's animation, match its frame layout and the actions used 
 For example, replace the Guide's walking cells 2 through 15 with fourteen aligned walking poses.
 Keep the other required poses and the head texture.
 
-Check the bottom transparent margin of your own standing
-frame. Follow [Align a grounded NPC](../npc/SKILL.md#align-a-grounded-npc).
+Check the bottom transparent margin of the standing frame
+in the animation preview.
+
+Example: the standing frame has 34 transparent pixels
+below the feet. The default NPC draw code adds 4 pixels
+at scale 1. Set the remaining offset in `SetDefaults()`.
+
+```csharp
+DrawOffsetY = 30f;
+```
+
+Keep the same offset throughout the walk cycle.
+See [Align a grounded NPC](../npc/SKILL.md#align-a-grounded-npc).
 
 For a custom layout, register the corresponding frame counts and implement the frame selection.
 See [town NPC art](../2d-town-npc/SKILL.md) for variants, interaction poses and walking cells.
