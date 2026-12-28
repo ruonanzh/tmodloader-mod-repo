@@ -118,6 +118,7 @@ Example: check a resident that walks on the ground.
 {"type":"on_ground","source":"your_mods/star/.preview/resident_v1.png","frames":26}
 ```
 
+Keep the game draw scale at 1.
 For default NPC drawing at scale 1, set `DrawOffsetY` to the
 standing frame's bottom margin minus 4 pixels.
 

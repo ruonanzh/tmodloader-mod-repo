@@ -237,7 +237,7 @@ export async function previewArtwork(
     );
     const first = cells[0];
     const scene = stage?.guide && first.rgba.some((a, i) => i % 4 === 3 && a)
-      ? guideScene(stage, cropPixels(first, subjectBounds([first])))
+      ? guideScene(stage, cropPixels(first, subjectBounds([first], 0)))
       : undefined;
     const caption = [
       "Offline animation preview.",

@@ -2832,6 +2832,8 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
   sheet.rgba.fill(0, 0, 20 * 40 * 4);
   sheet.rgba.writeUInt32BE(0xff0000ff, (20 * 27 + 5) * 4);
   sheet.rgba.writeUInt32BE(0x00ff00ff, (20 * 27 + 6) * 4);
+  // The semi-transparent left edge must be included by both ground previews.
+  sheet.rgba.writeUInt32BE(0xffff0080, (20 * 27 + 4) * 4);
   const original = encodePng(sheet);
   writeFileSync(join(cwd, source), original);
   const request = { type: "animation", source, frames: 2, actions: { Run: [1, 0] } };
@@ -2839,6 +2841,8 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
   assert.deepEqual(r.content.map(c => c.type), ["text", "image", "text", "image", "text"]);
   assert.match(r.content[0].text, /Frame 0: 12 px.*Image 1: All frames/s);
   assert.match(r.content[2].text, /Image 2: Ground comparison at 3× zoom.*frame 0 without mirroring/s);
+  const ground = await inspect({ type: "on_ground", source, frames: 2 });
+  assert.ok(ground.content[1].data === r.content[3].data, "Ground previews differ");
   const im = decodePng(Buffer.from(r.content[3].data, "base64"));
   const red = im.rgba.indexOf(Buffer.from([255,0,0,255]));
   assert.ok(red >= 0);

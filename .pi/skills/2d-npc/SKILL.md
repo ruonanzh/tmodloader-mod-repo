@@ -147,6 +147,7 @@ Example: check a large boss that walks on the ground.
 {"type":"on_ground","source":"your_mods/forest/.preview/boar_v1.png","frames":16}
 ```
 
+Keep the game draw scale at 1.
 For default NPC drawing at scale 1, set `DrawOffsetY` to the
 standing frame's bottom margin minus 4 pixels.
 
