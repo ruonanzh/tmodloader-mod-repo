@@ -56,3 +56,22 @@ test("mount example preserves frames, adds two transparent rows per cell and kee
     assert.equal(existsSync(out), false);
   }
 });
+
+test("Bunny example selects the full sheet and a rider offset per frame", () => {
+  const text = readFileSync(
+    new URL("../.pi/skills/mount/SKILL.md", import.meta.url),
+    "utf8",
+  );
+  const code = [...text.matchAll(/```csharp\s+([\s\S]*?)```/g)]
+    .map((match) => match[1])
+    .find((block) => block.includes("MountData.totalFrames"));
+  const value = (field) =>
+    Number(
+      code.match(new RegExp("MountData\\." + field + "\\s*=\\s*(\\d+)"))?.[1],
+    );
+  assert.equal(value("textureWidth"), 62);
+  assert.equal(value("textureHeight"), 434);
+  assert.equal(value("textureHeight") / value("totalFrames") - 2, 60);
+  const offsets = code.match(/playerYOffsets\s*=[^{]*\{([^}]+)\}/)[1];
+  assert.equal(offsets.split(",").length, value("totalFrames"));
+});

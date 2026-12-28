@@ -58,6 +58,8 @@ See [sprite sheets](../2d-sheet/SKILL.md#combine-character-animations) to combin
 The default draw code skips the last two rows of each frame cell.
 The Bunny sheet is 62 × 434 pixels. Its seven cells are 62 pixels high.
 Each cell displays 60 rows.
+Set `textureWidth` and `textureHeight` to the full sheet size.
+Check that each layer you use is visible while riding.
 
 Example: add two transparent rows to each frame of a tightly packed sheet.
 Run this example from the workspace root. Use the actual frame count.

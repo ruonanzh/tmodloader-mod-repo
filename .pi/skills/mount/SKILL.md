@@ -48,8 +48,11 @@ Standing uses frame 0. Running uses frames 0 through 6.
 The airborne pose uses frame 5.
 
 Add the relevant settings to `SetStaticDefaults()`.
+Use the full sheet dimensions, including frame gaps.
 
 ```csharp
+MountData.textureWidth = 62;
+MountData.textureHeight = 434;
 MountData.totalFrames = 7;
 
 MountData.standingFrameStart = 0;
