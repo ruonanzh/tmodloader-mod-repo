@@ -115,11 +115,11 @@ test("image preview keeps complete extracted sheets, including gaps and the last
     [112, 100, 336, 300, "3"],
     [256, 512, 256, 512, "1"],
     [32, 640, 64, 1280, "2"],
-    [200, 3200, 100, 1600, "0.5"],
+    [200, 3200, 100, 1600, "50%"],
     [400, 60, 1600, 240, "4"],
     [402, 60, 1206, 180, "3"],
     [1600, 80, 1600, 80, "1"],
-    [2000, 100, 1600, 80, "0.8"],
+    [2000, 100, 1600, 80, "80%"],
   ]) {
     const source = join(dir, "Sheet_01234567.png");
     const sheet = decodePng(png(w, h));
@@ -132,7 +132,9 @@ test("image preview keeps complete extracted sheets, including gaps and the last
     const view = decodePng(Buffer.from(r.content[1].data, "base64"));
     assert.deepEqual([view.width, view.height], [pw, ph]);
     assert.equal(r.details.scale, Math.max(pw, ph) / Math.max(w, h));
-    assert.ok(r.content[0].text.includes(zoom + "×"));
+    assert.ok(
+      r.content[0].text.includes(zoom.endsWith("%") ? zoom : zoom + "×"),
+    );
     assert.ok(r.content[0].text.includes(pw + " × " + ph + " px"));
     assert.equal(view.rgba[0], 32);
     assert.equal(view.rgba[pw * 4 * Math.ceil((20 * ph) / h) + 3], 0);
@@ -147,7 +149,7 @@ test("a source grid defect stays visible in the report even when scaling hides i
   original.rgba[4] = 99;
   writeFileSync(join(cwd, reference), encodePng(original));
   const r = await inspect({ type: "image", source: reference });
-  assert.match(r.content[0].text, /0\.5×.*WARN:.*pixelate/s);
+  assert.match(r.content[0].text, /50%.*WARN:.*pixelate/s);
   const image = decodePng(Buffer.from(r.content[1].data, "base64"));
   assert.equal(image.width, 1600);
   assert.equal(image.rgba.includes(99), false);
@@ -2490,7 +2492,7 @@ test("a long animated item wraps all frames in order and excludes gap rows", asy
     ["text", "image", "text"],
   );
   const im = decodePng(Buffer.from(r.content[1].data, "base64"));
-  assert.ok(im.width <= 768 && im.height <= 512);
+  assert.ok(im.width <= 1600 && im.height <= 1600);
   assert.match(r.content[0].text, /left to right.*top to bottom/i);
   const colors = new Set();
   for (let i = 0; i < im.rgba.length; i += 4)
@@ -2527,13 +2529,14 @@ test("missing game textures show finished item and food sprites without simulate
 test("large frame previews reduce all frames and report their actual pixel size", async () => {
   const { animationPreview } = await import("../.pi/lib/art-context.ts");
   const frames = Array.from({ length: 12 }, (_, i) => ({
-    width: 400,
-    height: 300,
-    rgba: Buffer.alloc(400 * 300 * 4, Buffer.from([i, 0, 0, 255])),
+    width: 640,
+    height: 480,
+    rgba: Buffer.alloc(640 * 480 * 4, Buffer.from([i, 0, 0, 255])),
   }));
   const [{ caption, image }] = animationPreview(frames, true);
   const im = decodePng(image);
-  assert.ok(im.width <= 768 && im.height <= 512);
+  assert.ok(im.width <= 1600 && im.height <= 1600);
+  assert.match(caption, /83%/);
   const [, w, h] = caption.match(
     /Reduced preview. Each frame is (\d+) × (\d+) px in this preview/,
   );
@@ -2548,12 +2551,13 @@ test("large frame previews reduce all frames and report their actual pixel size"
   );
 });
 
-test("large static previews label a reduction as a size, not a zoom factor", async (t) => {
+test("a 1024 px item preview keeps its original pixels", async (t) => {
   const { cwd, inspect, reference, png } = await fixture(t, "preview");
   writeFileSync(join(cwd, reference), png(1024, 512));
   const result = await inspect({ type: "item", source: reference });
   const im = decodePng(Buffer.from(result.content[1].data, "base64"));
-  assert.deepEqual([im.width, im.height], [768, 384]);
+  assert.deepEqual([im.width, im.height], [1024, 512]);
+  assert.match(result.content[0].text, /1×/);
   assert.doesNotMatch(result.content[0].text, /px zoom/);
 });
 
@@ -2582,7 +2586,7 @@ test("Guide and character share a ground line and scale on a large stage", async
   assert.equal(count(ground - 133, 3), 0);
 });
 
-test("preview zoom uses the complete layout and keeps separate frame and image limits", async () => {
+test("preview zoom uses the complete layout with a shared 1600 px edge limit", async () => {
   const { previewScale, previewGrid, previewStrip } =
     await import("../.pi/lib/art-context.ts");
   for (const [w, h, expected] of [
@@ -2610,9 +2614,16 @@ test("preview zoom uses the complete layout and keeps separate frame and image l
   assert.deepEqual([book.width, book.height], [264, 264]);
   assert.match(sheet.order, /left to right/);
   const big = previewGrid(Array(12).fill(frame(320, 240)));
-  assert.equal(big.zoom, "0.6×");
+  assert.equal(big.zoom, "1×");
+  const dragon = previewGrid(Array(16).fill(frame(224, 152)));
+  assert.equal(dragon.zoom, "1×");
+  assert.deepEqual([dragon.w, dragon.h], [224, 152]);
+  assert.equal(dragon.reduction, "");
+  const edge = previewGrid(Array(4).fill(frame(800, 800)));
+  assert.equal(edge.zoom, "1×");
+  assert.equal(decodePng(edge.image).width, 1600);
   const wide = previewStrip([frame(1100, 80), frame(900, 80)]);
-  assert.equal(wide.zoom, "0.8×");
+  assert.equal(wide.zoom, "80%");
   const image = decodePng(wide.image);
   assert.deepEqual([image.width, image.height], [1600, 64]);
 });

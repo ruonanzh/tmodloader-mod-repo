@@ -4,11 +4,13 @@ import type { ItemScenes } from "./item-scenes.ts";
 
 export type ArtView = { caption: string; image: Buffer };
 
+const previewEdge = 1600;
+
 // Scale the complete layout, never the individual sprites in it.
 export function previewScale(
   width: number,
   height: number,
-  maxWidth = 1600,
+  maxWidth = previewEdge,
   maxHeight = maxWidth,
 ) {
   const fit = Math.min(maxWidth / width, maxHeight / height);
@@ -18,36 +20,34 @@ export function previewScale(
 }
 
 export function zoomLabel(scale: number) {
-  const value = Number(scale.toPrecision(6));
-  return (scale === value ? "" : "~") + value + "×";
+  if (scale >= 1) return scale + "×";
+  const percent = Math.round(scale * 100);
+  return percent === 100 ? "<100%" : percent === 0 ? "<1%" : percent + "%";
 }
 
-// Prefer the first layout that reaches the target. If none fits, use the
-// largest available integer zoom. Reduce only when necessary. Keep all frames.
+// Minimize the longest edge before scaling. Drop spacing before shrinking pixels.
 export function previewGrid(frames: PngImage[]) {
   const { width, height } = frames[0];
   const count = frames.length;
-  let columns = 1,
-    scale = 0;
+  let columns = 1;
+  let shortest = Infinity;
   for (let c = count; c >= 1; c--) {
     const rows = Math.ceil(count / c);
-    if (Math.ceil(count / rows) < c) continue; // Same row count with fewer empty cells.
-    const zoom = previewScale(width * c, height * rows, 768, 512);
-    const enough =
-      zoom >= 1 && zoom * Math.min(width * c, height * rows) >= 256;
-    if (enough || zoom > scale) {
+    if (Math.ceil(count / rows) < c) continue;
+    const edge = Math.max(width * c, height * rows);
+    if (edge < shortest) {
       columns = c;
-      scale = zoom;
+      shortest = edge;
     }
-    if (enough) break;
   }
   const rows = Math.ceil(count / columns);
+  const scale = previewScale(width * columns, height * rows);
   const w = Math.max(1, Math.floor(width * scale)),
     h = Math.max(1, Math.floor(height * scale));
   const gap = (span: number, n: number) =>
     n === 1 ? 0 : Math.max(0, Math.min(8, Math.floor(span / (n - 1))));
-  const dx = w + gap(768 - columns * w, columns),
-    dy = h + gap(512 - rows * h, rows);
+  const dx = w + gap(previewEdge - columns * w, columns),
+    dy = h + gap(previewEdge - rows * h, rows);
   const canvas = newImage(dx * (columns - 1) + w, dy * (rows - 1) + h);
   frames.forEach((frame, i) => {
     const src = scale < 1 ? resizeNearest(frame, w, h) : frame;
@@ -142,7 +142,12 @@ export function previewStrip(parts: PngImage[], gap = 0) {
   const width = parts.reduce((n, p) => n + p.width, 0);
   const height = Math.max(...parts.map((p) => p.height));
   const spacing = gap * (parts.length - 1);
-  const scale = previewScale(width, height, 1600 - spacing, 1600);
+  const scale = previewScale(
+    width,
+    height,
+    previewEdge - spacing,
+    previewEdge,
+  );
   const z = Math.max(1, scale);
   const canvas = newImage(width * z + spacing, height * z);
   let x = 0;
