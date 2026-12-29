@@ -63,6 +63,7 @@ public sealed class Export : ModSystem
                     i.useAnimation, i.mana, i.shoot, i.ammo, i.useAmmo, i.pick, i.axe, i.hammer,
                     i.createTile, i.createWall, i.accessory, i.vanity, i.headSlot, i.bodySlot,
                     i.legSlot, i.wingSlot, i.mountType, i.dye, i.hairDye, i.placeStyle, deprecated = ItemID.Sets.Deprecated[id],
+                    animationFrameCount = Main.itemAnimations[id]?.FrameCount ?? 1,
                     accessorySlots = new {
                         i.handOnSlot, i.handOffSlot, i.backSlot, i.frontSlot, i.shoeSlot, i.waistSlot,
                         i.shieldSlot, i.neckSlot, i.faceSlot, i.balloonSlot, i.beardSlot
@@ -82,7 +83,7 @@ public sealed class Export : ModSystem
                 // Some projectiles randomize their dimensions during SetDefaults.
                 var p = ContentSamples.ProjectilesByType[id];
                 return new { id, key = ProjectileID.Search.GetName(id), p.friendly, p.hostile,
-                    p.aiStyle, p.penetrate, p.timeLeft, p.tileCollide };
+                    p.aiStyle, p.penetrate, p.timeLeft, p.tileCollide, projFrames = Main.projFrames[id] };
             }).ToArray();
             var recipes = Main.recipe.Take(Recipe.numRecipes).Where(r => r.Mod == null).Select(r => new {
                 id = r.RecipeIndex, output = r.createItem.type, quantity = r.createItem.stack,
@@ -105,7 +106,7 @@ public sealed class Export : ModSystem
             var walls = Enumerable.Range(1, WallID.Count - 1).Select(id => new {
                 id, key = WallID.Search.GetName(id), housing = Main.wallHouse[id]
             }).ToArray();
-            var data = new { game = Main.versionNumber, items, npcs, recipes, groups, projectiles, buffs, tiles, walls,
+            var data = new { game = Main.versionNumber, hairCount = HairID.Count, items, npcs, recipes, groups, projectiles, buffs, tiles, walls,
                 tileObjects = TileObjects.Export(items.Select(i => ((int)i.createTile, (int)i.placeStyle))),
                 en = Names("en-US"), zh = Names("zh-Hans") };
             File.WriteAllText(Path.Combine(root, "tables.json"), JsonSerializer.Serialize(data));

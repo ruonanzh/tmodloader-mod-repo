@@ -8,8 +8,7 @@ import { straightAlpha } from "../asset-image.ts";
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 
 // The helper emits a response for each path in the order it was sent.
-export function openTextureReader() {
-  const dotnet = desktopDotnet();
+export function openTextureReader(dotnet = desktopDotnet()) {
   const child = spawn(dotnet, [bundledReader(repo)], {
     env: desktopEnv(dotnet),
     stdio: ["pipe", "pipe", "ignore"],

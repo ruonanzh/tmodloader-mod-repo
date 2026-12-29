@@ -35,6 +35,7 @@ test("published tables match the manifest and have unique IDs", () => {
     "tiles",
     "walls",
     "projectiles",
+    "asset-frames",
   ])
     assert.ok(manifest.tables[name], name);
   for (const [name, meta] of Object.entries(manifest.tables)) {
@@ -42,7 +43,7 @@ test("published tables match the manifest and have unique IDs", () => {
     const entries = rows(name);
     assert.ok(entries.length > 0);
     assert.equal(entries.length, meta.rows);
-    assert.equal(new Set(entries.map((r) => r.id)).size, entries.length);
+    assert.equal(new Set(entries.map((r) => name === "asset-frames" ? r.key : r.id)).size, entries.length);
     assert.equal(
       createHash("sha256")
         .update(read(name + ".tsv"))

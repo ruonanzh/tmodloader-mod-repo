@@ -271,6 +271,19 @@ test(
     writeFileSync(join(gameDir, images, "Item_264.xnb"), data);
     const crown = await call({ action: "search", query: "Test Crown" });
     assert.deepEqual(crown.items[0].names, ["GoldCrown", "Test Crown", "\u91d1\u51a0"]);
+    // Workshop sheets can use a different layout from the vanilla texture.
+    const hair = "Images/Player_Hair_87";
+    const hairPath = join(workshopDir, "1", "Content", hair + ".png");
+    const frame = () => call({ action: "preview", source: "1", keys: [hair], singleFrame: true });
+    writeFileSync(join(tables, "asset-frames.tsv"), "key\tx\ty\twidth\theight\r\n" + hair + "\t0\t0\t40\t56\r\n");
+    for (const height of [784, 1568]) {
+      writeFileSync(hairPath, encodePng({width:40,height,rgba:Buffer.alloc(40*height*4,255)}));
+      const result = await frame();
+      assert.equal(result.status,"PASS");
+      assert.deepEqual(result.items[0].previewRect, height === 784 ? [0,0,40,56] : undefined);
+    }
+    unlinkSync(join(tables, "asset-frames.tsv"));
+    assert.equal((await frame()).items[0].previewRect,undefined);
     console.log({ initial, updated, cwd });
   },
 );

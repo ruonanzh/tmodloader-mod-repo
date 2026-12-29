@@ -1,18 +1,19 @@
 {
   "game": "v1.4.4.9",
   "loader": "2026.10.3.1",
+  "hairCount": 165,
   "tables": {
     "items": {
       "rows": 5455,
-      "sha256": "daee456feb56c24d6ff1f9575c400297ca12ca3c4eb0bbc397ee42206e936ed6"
+      "sha256": "1b024214049c95d2ac192d7aff422aca5c544ed8055d7c83d87770d274db2b1c"
     },
     "equipment": {
       "rows": 1104,
-      "sha256": "fa24db912027bd3a640022bef23f287de5318e9d4ae1fcb9a83a3839f8d2bea2"
+      "sha256": "d73c6d27e177d45f563883043ac23fb9eb6dcfd7fb6414150aa366c5ca3b63a0"
     },
     "foods": {
       "rows": 84,
-      "sha256": "59f0d56dd0b9ab80ec38cee88b73e13b85be68986fd2cc3f17c667517d8db1bc"
+      "sha256": "257def8dd6effcab9b164b96338c60d72a25b8219a1a7e176d27d3616301d150"
     },
     "npcs": {
       "rows": 752,
@@ -28,7 +29,11 @@
     },
     "projectiles": {
       "rows": 1021,
-      "sha256": "9fc8a337ebc50e4285b4056821adddbe2959f1b8565edbbba835f32c228ba528"
+      "sha256": "5f8e6fe4084a1cef44f7e4d5a06589e93e7b4553e0698aa081fa7d6f147228d3"
+    },
+    "asset-frames": {
+      "rows": 2128,
+      "sha256": "af1ff248f2884cba17d31f7f85df15afd666edfba97ef70df0563fa67e039965"
     },
     "buffs": {
       "rows": 354,

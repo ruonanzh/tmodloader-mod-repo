@@ -1,5 +1,11 @@
 import { basename } from "node:path";
 
+export function matchesAssetType(key: string, type: string) {
+  const file = basename(key).toLowerCase();
+  const prefix = type.trim().toLowerCase();
+  return file === prefix || file.startsWith(prefix + "_");
+}
+
 // Adapted from victoria3-mod-repo 852ecb8, distanceWithin.
 function distanceWithin(a: string, b: string, max: number) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -60,7 +66,7 @@ export function searchAssets<T extends { key: string }>(
   for (const row of rows) {
     const key = row.key.toLowerCase();
     const file = basename(key);
-    if (type && file.split("_")[0] !== type.toLowerCase()) continue;
+    if (type && !matchesAssetType(key, type)) continue;
     let score = 0;
     let matched: string | undefined;
     if (numeric) {

@@ -28,6 +28,7 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
 | [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
 | [Walls](walls.tsv) | WallID and housing flag |
+| [Asset frames](asset-frames.tsv) | Representative preview rectangles in PNG pixels by texture key |
 | [Asset links](asset-links.tsv) | Shared names for mount layers, NPC variants, boss icons and additional equipment parts |
 | [Asset groups](asset-groups.tsv) | English and Simplified Chinese search labels for texture families and individual assets |
 
@@ -38,7 +39,8 @@ Power Glove uses both `handOnSlot` and `handOffSlot`.
 
 Asset search uses the tables above to match item names to worn textures, placed tiles and walls, and related projectiles.
 Several names can refer to one sheet. The resource key identifies the file. A category and number can identify an unnamed texture.
-The two asset lookup tables are maintained separately from the runtime export.
+Asset groups and asset links are maintained separately. The exporter builds asset frames from the installed Terraria and tModLoader textures.
+`animationFrameCount` and `projFrames` record the item and projectile frame counts. The manifest records `hairCount` for the loader. The installed textures can include more styles.
 When upgrading tModLoader, check the links against Mount, TownNPCProfiles, NPC.GetBossHeadTextureIndex and ArmorIDs.
 
 Item width and height are gameplay dimensions. They can differ from PNG dimensions.
@@ -133,7 +135,8 @@ rg -w 'Wood' docs/game-data/recipe-groups.tsv
 
 Players can use the tables included in the workspace without running the exporter.
 Maintainers refresh the tables with Node.js 24 or later and the .NET runtime included with tModLoader.
-It builds a temporary observer, starts a dedicated server in an isolated copy and records the tables after recipe registration.
+Use the configured Terraria installation or a Terraria directory next to tModLoader.
+The exporter builds a temporary observer, starts a dedicated server in an isolated copy and records the tables after recipe registration.
 Review `scripts/map-legend.tsv` against the new build's map legend when upgrading. The dedicated server skips map atlas construction, so this file maps tile keys to language resources.
 Use `scripts/name-overrides.tsv` for ambiguous tiles, placement tools and exceptions. The exporter reports unresolved names before writing tables.
 After a change, rebuild the viewer with `node scripts/build-world-viewer.mjs <build-tools-prefix>` using esbuild 0.25.12.

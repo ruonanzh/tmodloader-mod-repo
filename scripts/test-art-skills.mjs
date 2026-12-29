@@ -189,14 +189,14 @@ test('All examples use public tool parameters',()=>{
  const tools={}
  for(const load of [register,processArt,previewArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
  for(const call of ['art', ...pages].flatMap(name=>examples(read('2d-'+name)))){
-  const fields=tools[!call.action?'preview_2d_asset':['search','extract','batch'].includes(call.action)||call.keys?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
+  const fields=tools[!call.action?'preview_2d_asset':['search','extract','batch','preview'].includes(call.action)?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)
     if(call.type==='food')assert.ok(!call.reference)
     if(call.type==='video')assert.ok(call.firstFrame)
   }
-  if (call.action === 'preview') assert.ok(call.keys?.length)
+  if (call.action === 'preview') assert.ok(call.keys?.length || call.type)
   if (!call.action) assert.ok(call.type && call.source && (!call.out || call.type === 'image'))
   if (['recolor', 'pixelate', 'outline', 'animate'].includes(call.action)) assert.ok(call.source && call.out)
   assert.doesNotMatch(call.prompt??'',/Match the framing|Maintain the character design|Keep the baseline/)

@@ -38,6 +38,38 @@ For vanilla NPCs, check `npcFrameCount` in
 [enemies](../../../docs/game-data/enemies.tsv)
 or [bosses](../../../docs/game-data/bosses.tsv).
 
+## Compare single frames
+
+Example: browse vanilla helmets.
+
+`find_game_asset`
+
+```json
+{"action":"preview","type":"Armor_Head","singleFrame":true}
+```
+
+Example: compare selected helmets.
+
+`find_game_asset`
+
+```json
+{
+  "action": "preview",
+  "keys": ["Images/Armor_Head_1", "Images/Armor_Head_13", "Images/Armor_Head_16"],
+  "singleFrame": true
+}
+```
+
+Example: extract a group of shield textures for a script.
+
+`find_game_asset`
+
+```json
+{"action":"batch","type":"Acc_Shield"}
+```
+
+Use the returned manifest to locate the original PNGs.
+
 ## Assemble locally
 
 Use a local script from the workspace root. Import `decodePng` and `encodePng` from `.pi/lib/art-png.ts`.

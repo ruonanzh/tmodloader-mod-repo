@@ -215,11 +215,6 @@ test("asset selection uses keys without an ID lookup", async () => {
       /INVALID_SELECTION: .*key/i,
     );
   }
-  await assert.rejects(
-    tool.execute("", {
-      action: "preview",
-      keys: Array(13).fill("Images/Item_1"),
-    }),
-    /INVALID_SELECTION/,
-  );
+  assert.equal((fields.keys.inner ?? fields.keys).maxItems, 200);
+  assert.ok(fields.singleFrame && fields.offset);
 });

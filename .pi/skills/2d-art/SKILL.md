@@ -174,6 +174,8 @@ Check the furniture style and frame layout in
 ## Choose a tool
 
 Use `find_game_asset` to find, compare and extract game textures.
+When the shape is important, browse the original textures by type.
+For sprite sheets, see [compare single frames](../2d-sheet/SKILL.md#compare-single-frames).
 In recolor examples, replace placeholders such as `<Projectile_1_png>` with the extracted `item.png` path.
 Use `generate_2d_asset` for requested AI artwork, offline finishing and video recovery.
 Use `process_2d_asset` for recoloring, pixel grid repair, optional outlines, item animation and video frame selection.

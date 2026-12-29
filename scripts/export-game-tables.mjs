@@ -1,3 +1,4 @@
+import { assetFrames } from "./asset-frames.mjs";
 import { terrainNames } from "./terrain-names.mjs";
 import { collect, renderObjects } from "../tools/world/export-objects.ts";
 import assert from "node:assert/strict";
@@ -23,7 +24,7 @@ function tsv(rows) {
   assert.ok(rows.length, "Empty table");
   const keys = Object.keys(rows[0]);
   assert.equal(
-    new Set(rows.map((row) => row.id)).size,
+    new Set(rows.map((row) => row.id ?? row.key)).size,
     rows.length,
     "Duplicate ID",
   );
@@ -90,6 +91,7 @@ export function renderTables(data) {
     enemies: npcs.filter((n) => !n.friendly && !n.critter),
     bosses: npcs.filter((n) => n.boss || n.countsAsBoss),
     projectiles: localized("projectiles"),
+    "asset-frames": data.assetFrames,
     buffs: localized("buffs"),
     ...terrainNames(data, items),
     "recipe-groups": groups.map((g) => ({
@@ -126,7 +128,7 @@ export function renderTables(data) {
     }),
   };
   const files = new Map();
-  const manifest = { game, loader, tables: {} };
+  const manifest = { game, loader, hairCount: data.hairCount, tables: {} };
   for (const [name, rows] of Object.entries(tables)) {
     const text = tsv(rows);
     files.set(name + ".tsv", text);
@@ -156,6 +158,7 @@ if (import.meta.main) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "game-tables-")));
   try {
     const data = await collect(tmlDir, root);
+    data.assetFrames = await assetFrames(data, tmlDir);
     const files = renderTables(data);
     const changes = [...files].filter(([file, text]) => {
       const target = join(destination, file);

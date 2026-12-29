@@ -8,7 +8,40 @@ description: Design and check normal and under-hat hairstyles.
 Follow [Terraria pixel art](../2d-art/SKILL.md) for approval, review and integration.
 For cell mapping and previews, see [sprite sheets](../2d-sheet/SKILL.md).
 
-Choose a vanilla style with the requested shape. Recolor its normal and under-hat sheets together.
+## Find a reference
+
+Choose a vanilla hairstyle with the requested shape.
+
+Example: browse normal hairstyles.
+
+`find_game_asset`
+
+```json
+{"action":"preview","type":"Player_Hair","singleFrame":true}
+```
+
+Example: compare normal and under-hat hair for two candidates.
+
+`find_game_asset`
+
+```json
+{
+  "action": "preview",
+  "keys": [
+    "Images/Player_Hair_65",
+    "Images/Player_HairAlt_65",
+    "Images/Player_Hair_87",
+    "Images/Player_HairAlt_87"
+  ],
+  "singleFrame": true
+}
+```
+
+Use `wearable` to check promising candidates with the requested headgear.
+
+## Recolor the hairstyle
+
+Recolor the normal and under-hat sheets together.
 Use the same palette. Keep each silhouette and check the back hair and collar order in `PlayerDrawLayers`.
 
 Example: give style 65 violet shading.
