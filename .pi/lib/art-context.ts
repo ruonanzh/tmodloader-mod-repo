@@ -84,13 +84,14 @@ export function bottomMargin({ width, height, rgba }: PngImage) {
 export function animationMargins(frames: PngImage[]) {
   const margins = frames.map(bottomMargin);
   const visible = margins.filter((value) => value !== undefined);
-  if (!visible.length) return { caption: "", range: "" };
+  if (!visible.length) return { caption: "", range: "", baseline: 0 };
   const min = Math.min(...visible);
   const max = Math.max(...visible);
   const range = min === max ? String(min) : `${min}–${max}`;
   const first = margins[0];
   return {
     range,
+    baseline: first ?? visible[0],
     caption: `Bottom transparent margin: ${range} px.` +
       (first === undefined ? "" : `\nFrame 0: ${first} px below the visible sprite.`),
   };

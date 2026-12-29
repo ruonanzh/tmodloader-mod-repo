@@ -232,6 +232,8 @@ export async function previewArtwork(
         height,
         frameCount: frames,
         bottomMargin: margins.range,
+        baseline: margins.baseline,
+        stage,
         duration,
         sequences,
         guide: stage?.guide && encodePng(stage.guide),

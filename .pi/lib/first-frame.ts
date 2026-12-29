@@ -90,15 +90,7 @@ function stableColors(input: PngImage, reduced: PngImage, scale: number) {
     }
 }
 
-export async function playerPreview(
-  root: string,
-  mod: string,
-  signal?: AbortSignal,
-) {
-  return playerSprite(await loadItemStage(root, mod, signal));
-}
-
-function playerSprite(stage?: ItemStage) {
+export function playerSprite(stage?: ItemStage) {
   let player: Buffer | undefined;
   if (stage) {
     const sprite = stage.player;

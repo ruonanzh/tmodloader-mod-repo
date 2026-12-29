@@ -166,7 +166,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Number({
           exclusiveMinimum: 0,
           description:
-            "Seconds per loop. Required for uncached animated items. For animation, the default is 0.1 seconds per frame.",
+            "Total duration of one complete animation loop in seconds. Animations default to 10 FPS. Required for uncached animated items.",
         }),
       ),
     }),

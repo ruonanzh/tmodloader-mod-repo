@@ -2926,3 +2926,27 @@ test("video keeps working canvases on request and reports only the final cropped
   assert.match(bytes(done.details.card).toString(),/Bottom margin 0 px/);
   assert.deepEqual(bytes((await run({...req,trim:true})).details.path),bytes(done.details.path));
 });
+
+test("animation card keeps one ground reference and reports loop FPS for each action", async t => {
+  const { cwd, file, inspect, bytes } = await fixture(t, "preview");
+  const source = file("stride.png");
+  const rgba = Buffer.alloc(12 * 16 * 16 * 4);
+  for (let i = 0; i < 16; i++)
+    rgba[((16 * i + (i ? 13 : 10)) * 12 + 6) * 4 + 3] = 255;
+  writeFileSync(join(cwd, source), encodePng({width:12, height:256, rgba}));
+  const card = async params => {
+    const r = await inspect({type:"animation",source,frames:16,...params});
+    assert.match(r.content[0].text, /Bottom transparent margin: 2–5 px/);
+    return bytes(r.details.card).toString();
+  };
+  const normal = await card({});
+  assert.match(normal, /1\.6 s · 10 FPS/);
+  assert.match(normal, /--baseline:5px/);
+  assert.match(normal, /--baseline:40px/);
+  const fast = await card({duration:0.1});
+  assert.match(fast, /0\.1 s · 160 FPS/);
+  assert.match(fast, /calc\(0\.1s \* var\(--rate\)\)/);
+  const multi = await card({duration:0.8, actions:{Walk:[0,1,2,3],Hit:[4,4,5,6,7,8]}});
+  assert.match(multi, /0\.8 s · 5 FPS/);
+  assert.match(multi, /0\.8 s · 7\.5 FPS/);
+});

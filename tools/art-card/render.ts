@@ -1,5 +1,6 @@
 import type { ItemScenes, ScenePair } from "../../.pi/lib/item-scenes.ts";
-import { readPngSize } from "../../.pi/lib/art-png.ts";
+import type { ItemStage } from "../../.pi/lib/item-stage.ts";
+import { encodePng, readPngSize } from "../../.pi/lib/art-png.ts";
 const escape = (text: string) =>
   text
     .replaceAll("&", "&amp;")
@@ -200,9 +201,14 @@ ${pose.player ? figure(pose.player, "Player") : ""}${character(1, "Character")}$
 </div>`;
 }
 
-type Motion = {
-  untrimmed?: boolean;
+type MotionStage = {
+  baseline?: number;
+  stage?: Pick<ItemStage, "world" | "groundY">;
   bottomMargin?: string;
+};
+
+type Motion = MotionStage & {
+  untrimmed?: boolean;
   source: string;
   width: number;
   height: number;
@@ -213,8 +219,7 @@ type Motion = {
   sourcePreview: Buffer;
 };
 
-type SheetMotion = {
-  bottomMargin?: string;
+type SheetMotion = MotionStage & {
   width: number;
   height: number;
   frameCount: number;
@@ -243,6 +248,23 @@ function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
   const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(470 / w, 250 / h))));
   const sprite = (scale: number) =>
     `<div class="motion-sprite" style="width:${w * scale}px;height:${h * scale}px"></div>`;
+  // Keep the frame-zero baseline fixed, including when actions change.
+  const { stage, baseline = 0 } = m;
+  const scenery = stage
+    ? `--world:url(data:image/png;base64,${encodePng(stage.world).toString("base64")});--sky:#${stage.world.rgba.toString("hex", 0, 3)};`
+    : "";
+  const scene = (scale: number, companion?: Buffer) => {
+    const size = companion && readPngSize(companion);
+    const offset = baseline * scale;
+    const floor = Math.max(offset, Math.min(34, 12 * scale));
+    const world = stage
+      ? `--world-height:${stage.world.height * scale}px;--world-bottom:${floor - (stage.world.height - stage.groundY) * scale}px;`
+      : "";
+    return `<div class="ground" style="--baseline:${offset}px;--floor:${floor}px;${world}">${companion && size ? img(companion, size.width, size.height, "guide" in m ? "Guide" : "Player") : ""}${sprite(scale)}</div>`;
+  };
+  const speeds = [0.5, 1, 2];
+  const timing = (count: number, seconds: number) =>
+    speeds.map(rate => `<span data-rate="${rate}">${Number((seconds / rate).toFixed(3))} s · ${Number((count * rate / seconds).toFixed(2))} FPS</span>`).join("");
   const radio = (
     name: string,
     value: string,
@@ -263,7 +285,7 @@ function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
   const style = `<style>
 .art-card:has(.motion){max-width:1130px;padding:20px;overflow-wrap:anywhere}
 .art-card:has(.motion) :is(h1,h2){font-family:inherit;margin:0 0 12px;line-height:1.2}
-.motion{--speed:${duration}s;--scene:#394d67;--strip:url("${data + sheet.toString("base64")}");display:grid;gap:14px}
+.motion{${scenery}--speed:${duration}s;--scene:#394d67;--strip:url("${data + sheet.toString("base64")}");display:grid;gap:14px}
 .motion h2{font-size:17px}.motion small,.motion .stats{color:#becde0}
 .motion .stats,.motion .controls,.motion .line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .motion .stats{font-size:14px}.motion .stats b{color:var(--text)}
@@ -272,11 +294,18 @@ function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
 .motion video{display:block;width:100%;height:270px;background:#111827}
 .motion .source-sample,#page .motion .file-only{display:none}
 #page .motion .source-sample{display:grid}
-.motion .native-view{background:var(--scene);display:flex;align-items:flex-end;justify-content:safe center;gap:40px;min-height:90px;border-radius:8px;padding:12px;overflow:auto}
+.motion .native-view{display:flex;min-height:90px;border-radius:8px;overflow:auto}
 .motion .native-view img,.motion-sprite{flex-shrink:0;max-width:none}
 .motion-sprite,.motion .thumb{background-image:var(--strip);background-size:100% ${n * 100}%;background-repeat:no-repeat;image-rendering:pixelated}
 .motion-sprite{animation:play-strip var(--speed) steps(${n},end) infinite}
 @keyframes play-strip{to{background-position:0 ${(100 * n) / Math.max(1, n - 1)}%}}
+.motion .ground{display:flex;align-items:end;justify-content:center;gap:28px;min-width:max-content;align-self:stretch;justify-self:stretch;flex:1;padding:10px 0 var(--floor);image-rendering:pixelated;background:var(--world,none) center bottom var(--world-bottom,0px)/auto var(--world-height,auto) repeat-x,linear-gradient(to top,#694b37 var(--floor),var(--sky,var(--scene)) var(--floor));position:relative}
+.motion .ground .motion-sprite{margin-bottom:calc(-1 * var(--baseline))}
+.motion .ground::before{content:"";position:absolute;inset:0 0 var(--floor);border-bottom:2px solid #809786;pointer-events:none}
+.motion .ground>*{position:relative}
+.motion:has([name=light]:checked) .ground{background:var(--scene)}
+.motion [data-rate]{display:none}
+${speeds.map(rate=>`.motion:has([name=speed][value="${rate}"]:checked) [data-rate="${rate}"]{display:inline}`).join("\n")}
 .motion .controls{justify-content:center;margin-top:12px}
 .art-card .motion label{display:block;position:relative;cursor:pointer;background:#142034;border:1px solid var(--frame);border-radius:7px;margin:0;padding:6px 12px;color:var(--text)}
 .motion label:has(:checked){border-color:var(--accent);color:#94ffe3;background:#174148}
@@ -293,7 +322,7 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
 .motion .thumb{display:block;width:min(100%,${Math.min(128, (84 * w) / h)}px);margin:0 auto 8px}
 @container(max-width:780px){.motion .pair{grid-template-columns:1fr}.motion .screen,.motion video{min-height:190px;height:auto;max-height:270px}}
 </style>`;
-  const controls = `<div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${[0.5, 1, 2].map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div>`;
+  const controls = `<div class="controls">${radio("pose", "play", "Play", true)}${radio("pose", "pause", "Pause")}${speeds.map((s) => radio("speed", String(s), s + "×", s === 1)).join("")}<label><input type="checkbox" name="light">Light</label></div>`;
   if ("frameCount" in m) {
     const actions = m.sequences.length
       ? m.sequences
@@ -302,11 +331,14 @@ ${indices.map((_, i) => `.motion:has([name=pose][value="${i}"]:checked) .motion-
     const rules = actions
       .map(({ frames }, i) => {
         const steps = actionSteps(frames, (frame) => `--cell:${frame}`);
-        return `@keyframes sheet-${i}{${steps}100%{--cell:${frames[0]}}}
+        return `.sheet-motion:not(:has([name=action][value="${i}"]:checked)) [data-action="${i}"]{display:none}
+@keyframes sheet-${i}{${steps}100%{--cell:${frames[0]}}}
 .sheet-motion:has([name=action][value="${i}"]:checked){animation:sheet-${i} calc(${m.duration ?? frames.length / 10}s * var(--rate)) steps(1,end) infinite}`;
       })
       .join("\n");
-    const guide = m.guide && readPngSize(m.guide);
+    const playback = actions.map(({ frames }, i) =>
+      `<span data-action="${i}">${timing(frames.length, m.duration ?? frames.length / 10)}</span>`,
+    ).join("");
     return `${style}<style>
 .sheet-motion{--rate:1;--cell:0}
 ${rules}
@@ -317,8 +349,6 @@ ${rules}
 ${indices.map((i) => `.motion.sheet-motion:has([name=pose][value="${i}"]:checked){animation:none;--cell:${i}}`).join("\n")}
 .sheet-motion .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sheet-motion .pair section:last-child .motion-sprite{transform:scaleX(-1)}
-.sheet-motion .native-view{align-items:end}
-.sheet-motion .ground{display:flex;gap:28px;align-items:end;border-bottom:2px solid #809786}
 .sheet-motion details{overflow:auto}
 .sheet-motion summary{cursor:pointer;color:var(--accent)}
 .sheet-motion .original{width:${w}px;height:${h * n}px;background:var(--scene) var(--strip) no-repeat;image-rendering:pixelated;margin:12px auto}
@@ -327,11 +357,11 @@ ${indices.map((i) => `.motion.sheet-motion:has([name=pose][value="${i}"]:checked
 @container(max-width:580px){.sheet-motion .pair{grid-template-columns:1fr}}
 </style>
 <div class="motion sheet-motion" data-preview-only>
-<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}<span>Animation · ${zoom}×</span></div>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}${playback}<span>Animation · ${zoom}×</span></div>
 <div class="controls">${actions.map((a, i) => radio("action", String(i), escape(a.label), i === 0)).join("")}</div>
-<div class="pair">${["Original", "Mirrored"].map((label) => `<section><h2>${label}</h2><div class="screen">${sprite(zoom)}</div></section>`).join("")}</div>
+<div class="pair">${["Original", "Mirrored"].map((label) => `<section><h2>${label}</h2><div class="screen">${scene(zoom)}</div></section>`).join("")}</div>
 ${controls}
-<section><h2>Game size · 1×</h2><div class="native-view"><div class="ground">${m.guide && guide ? img(m.guide, guide.width, guide.height, "Guide") : ""}${sprite(1)}</div></div></section>
+<section><h2>Game size · 1×</h2><div class="native-view">${scene(1, m.guide)}</div></section>
 <section><h2>Frame</h2><div class="timeline">${cells}</div></section>
 <details><summary>Original sprite sheet</summary><div class="original"></div></details>
 </div>`;
@@ -339,12 +369,12 @@ ${controls}
   const ticks = m.ticksPerFrame;
   return `${style}
 <div class="motion" data-preview-only>
-<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}<span>${Number(duration.toFixed(3))} s · ${Number((60 / ticks).toFixed(2))} FPS · ${ticks} ticks/frame</span></div>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}<span>${timing(n, duration)}<span> · ${ticks} ticks/frame</span></span></div>
 <div class="pair"><section><div class="file-only"><h2>Source video</h2><video controls muted loop playsinline preload="metadata" src="${escape(m.source)}"></video></div>
 <div class="source-sample"><h2>Selected source poses</h2><div class="screen"><div class="motion-sprite" style="width:240px;height:240px;--strip:url(data:image/png;base64,${m.sourcePreview.toString("base64")})"></div></div><small>Source video · ${escape(decodeURIComponent(m.source))}</small></div></section>
-<section><h2>Animation · ${zoom}×</h2><div class="screen">${sprite(zoom)}</div>
+<section><h2>Animation · ${zoom}×</h2><div class="screen">${scene(zoom)}</div>
 ${controls}</section></div>
-<section><h2>Game size · 1×</h2><div class="native-view">${m.player ? img(m.player, readPngSize(m.player).width, readPngSize(m.player).height, "Player") : ""}${sprite(1)}</div></section>
+<section><h2>Game size · 1×</h2><div class="native-view">${scene(1, m.player)}</div></section>
 <section><div class="line"><h2>Selected frames</h2><small>Game frame · #Source frame</small></div><div class="timeline">${cells}</div></section>
 </div>`;
 }

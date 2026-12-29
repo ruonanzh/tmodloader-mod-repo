@@ -207,8 +207,11 @@ function cardLabel(text, locale = language) {
   if (count) return `${count[1]} ${frame} \u00b7 ${count[2]}`;
   const sheet = /^Sheet (\d+ \u00d7 \d+ px)$/.exec(text);
   if (sheet) return (tw ? "\u5716\u96c6 " : "\u56fe\u96c6 ") + sheet[1];
-  const speed = /^([\d.]+) s \u00b7 ([\d.]+) FPS \u00b7 (\d+) ticks\/frame$/.exec(text);
-  if (speed) return `${speed[1]} \u79d2 \u00b7 \u6bcf\u79d2 ${speed[2]} ${frame} \u00b7 \u6bcf${frame} ${speed[3]} \u523b`;
+  const speed = /^([\d.]+) s \u00b7 ([\d.]+) FPS(?: \u00b7 (\d+) ticks\/frame)?$/.exec(text);
+  if (speed) return `${speed[1]} \u79d2 \u00b7 \u6bcf\u79d2 ${speed[2]} ${frame}` +
+    (speed[3] ? ` \u00b7 \u6bcf${frame} ${speed[3]} \u523b` : "");
+  const ticks = /^\u00b7 (\d+) ticks\/frame$/.exec(text);
+  if (ticks) return `\u00b7 \u6bcf${frame} ${ticks[1]} \u523b`;
   const label = /^(Game PNG|Game size|Video first frame|Animation|Source video|Original PNG)( \u00b7 .+)$/.exec(text);
   if (label) return t(label[1]) + label[2];
   if (text.endsWith(" \u2193")) return t(text.slice(0, -2)) + " \u2193";

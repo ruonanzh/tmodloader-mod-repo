@@ -15,7 +15,8 @@ import {
 } from "./art-tool-files.ts";
 import { CHARACTER_COLORS, styleFrames } from "./art-unfake.ts";
 import { decodeBattleVideo, findVideoDecoder } from "./battle-video-decode.ts";
-import { pixelateCanvas, playerPreview } from "./first-frame.ts";
+import { pixelateCanvas, playerSprite } from "./first-frame.ts";
+import { loadItemStage } from "./item-stage.ts";
 import {
   blitNearest,
   fitImage,
@@ -140,7 +141,7 @@ export async function processVideo(
   }
   const finished = frames.map(f => scaled.get(f)!);
   const { width, height } = finished[0];
-  const margins = trim ? animationMargins(finished) : undefined;
+  const margins = animationMargins(finished);
   const sheet = newImage(width, height * finished.length);
   finished.forEach((image, i) => blitNearest(sheet, image, 0, i * height, 1));
   const png = encodePng(sheet);
@@ -150,6 +151,7 @@ export async function processVideo(
     .split(sep)
     .map(encodeURIComponent)
     .join("/");
+  const stage = await loadItemStage(root, mod, signal);
   const html = renderArtCard(
     basename(out, extname(out)),
     undefined,
@@ -163,10 +165,12 @@ export async function processVideo(
       height,
       indices: sampledFrames,
       untrimmed: !trim,
-      bottomMargin: margins?.range,
+      bottomMargin: trim ? margins.range : undefined,
+      baseline: margins.baseline,
+      stage,
       ticksPerFrame,
       duration,
-      player: await playerPreview(root, mod, signal),
+      player: playerSprite(stage),
       sourcePreview: encodePng(sourcePreview),
     },
   );
@@ -174,7 +178,7 @@ export async function processVideo(
   return {
     ok: true,
     trim,
-    artPreview: animationPreview(finished, true, margins?.caption ?? ""),
+    artPreview: animationPreview(finished, true, trim ? margins.caption : ""),
     ...publishArtwork(root, mod, out, png, html),
     width,
     height,
