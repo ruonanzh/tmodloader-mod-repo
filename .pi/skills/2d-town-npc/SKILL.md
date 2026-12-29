@@ -120,7 +120,7 @@ Example: check a resident that walks on the ground.
 
 Keep the game draw scale at 1.
 For default NPC drawing at scale 1, set `DrawOffsetY` to the
-standing frame's bottom margin minus 4 pixels.
+standing frame's bottom margin in the final PNG minus 4 pixels.
 
 Use `preview_2d_asset` to check the finished animation.
 

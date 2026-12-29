@@ -648,6 +648,19 @@ export function subjectBounds(frames: PngImage[], alphaThreshold = 128): ArtCrop
   return right < 0 ? [0, 0, width, height] : [left, top, right - left + 1, bottom - top + 1];
 }
 
+// Crop all actions together. Equal side cuts preserve the horizontal flip axis.
+export function trimAnimation(frames: PngImage[], block = 2): PngImage[] {
+  const { width, height } = frames[0];
+  const [x, y, w, h] = subjectBounds(frames, 0);
+  const snap = (space: number) => Math.floor(space / block) * block;
+  const side = snap(Math.min(x, width - x - w));
+  const top = snap(y);
+  const bottom = snap(height - y - h);
+  if (!side && !top && !bottom) return frames;
+  const rect: ArtCrop = [side, top, width - 2 * side, height - top - bottom];
+  return frames.map(frame => cropPixels(frame, rect));
+}
+
 // Fit the visible subject to whole logical cells without resampling it first.
 export function fitSubject(raw: PngImage, cols: number, rows: number, crop: ArtCrop) {
   const [left, top, width, height] = crop;

@@ -60,6 +60,8 @@ Example: recolor the Bunny mount.
 If the player requests AI animation, follow [character animation](../2d-animation/SKILL.md).
 Prepare the mount without a rider. Keep the same canvas for all actions.
 See [sprite sheets](../2d-sheet/SKILL.md#combine-character-animations) to combine actions before adding gaps.
+Keep the same canvas for all mount layers.
+Trim the layers together or keep their original dimensions.
 
 The default draw code skips the last two rows of each frame cell.
 The Bunny sheet is 62 × 434 pixels. Its seven cells are 62 pixels high.

@@ -140,7 +140,7 @@ for (const item of [null, ...["shown", "pending", "hidden"].map(held => ({ ...sc
 const placed = (view) => renderArtCard("Walk", png, png, 2, undefined, undefined, view);
 const terrain = { surface: png, shapes: png, dirt: png, icon: png, reference: png };
 const examples = [
-  placed({width:1,height:1,frameCount:1,guide:png,sequences:[{label:"Attack",frames:[0]}]}),
+  placed({width:1,height:1,frameCount:1,bottomMargin:"0–2",guide:png,sequences:[{label:"Attack",frames:[0]}]}),
   renderArtCard("Walk", undefined, png, 2, {
     views: ["Inventory and world", "Held", "Plated"].map(name => ({ name, strip: png })),
   }, { ...scenes, plate: pair, held: "shown" }),
@@ -148,7 +148,7 @@ const examples = [
   placed(terrain), placed({ ...terrain, wall: true }),
   placed({ firstFrame: png, character: png, key: "#ff00ff", block: 2, raw: png, transparent: png, player: png }),
   placed({ source: "a%20b.mp4", width: 8, height: 12, duration: 0.4, ticksPerFrame: 6,
-    indices: [5, 7, 9, 11], player: png, sourcePreview: png }),
+    indices: [5, 7, 9, 11], untrimmed: true, player: png, sourcePreview: png }),
   placed({ strip: png, worn: ["Back", "BackExtra", "Front", "FrontExtra"].map(slot => ({ slot, name: "Ride.png", png })),
     cells: [{ Back:[0], BackExtra:[0], Front:[0], FrontExtra:[0] }],
     sequences: ["Run", "Flight", "Idle", "Animation"].map(label => ({label,frames:[0]})) }),

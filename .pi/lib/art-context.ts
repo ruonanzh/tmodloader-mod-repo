@@ -84,17 +84,23 @@ export function bottomMargin({ width, height, rgba }: PngImage) {
 export function animationMargins(frames: PngImage[]) {
   const margins = frames.map(bottomMargin);
   const visible = margins.filter((value) => value !== undefined);
-  if (!visible.length) return "";
+  if (!visible.length) return { caption: "", range: "" };
   const min = Math.min(...visible);
   const max = Math.max(...visible);
-  const range = min === max ? min : `${min}–${max}`;
+  const range = min === max ? String(min) : `${min}–${max}`;
   const first = margins[0];
-  return `Bottom transparent margin: ${range} px.` +
-    (first === undefined ? "" : `\nFrame 0: ${first} px below the visible sprite.`);
+  return {
+    range,
+    caption: `Bottom transparent margin: ${range} px.` +
+      (first === undefined ? "" : `\nFrame 0: ${first} px below the visible sprite.`),
+  };
 }
 
-export function animationPreview(frames: PngImage[], video = false): ArtView[] {
-  const margins = video ? animationMargins(frames) : "";
+export function animationPreview(
+  frames: PngImage[],
+  video = false,
+  margins = video ? animationMargins(frames).caption : "",
+): ArtView[] {
   const { image, zoom, order, reduction } = previewGrid(frames);
   const label = video ? "game frames" : "frames";
   const check = video

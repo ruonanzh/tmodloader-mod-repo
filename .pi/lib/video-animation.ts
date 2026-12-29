@@ -1,4 +1,4 @@
-import { animationPreview } from "./art-context.ts";
+import { animationMargins, animationPreview } from "./art-context.ts";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import {
@@ -21,6 +21,7 @@ import {
   fitImage,
   isMagentaBackground,
   newImage,
+  trimAnimation,
   validateChromaKey,
 } from "./static-art.ts";
 
@@ -29,6 +30,7 @@ type Options = {
   out: string;
   frames?: number | number[];
   size?: number[];
+  trim?: boolean;
   duration?: number;
   block?: number;
   palette?: string | string[];
@@ -79,17 +81,17 @@ export async function processVideo(
   const source = modFile(root, mod, p.source, ".mp4"),
     out = modFile(root, mod, p.out, ".png");
   if (!checkedPath(root, source, "file")) throw Error("INPUT_NOT_FOUND");
-  const [width, height] = p.size ?? [64, 64],
+  const [canvasWidth, canvasHeight] = p.size ?? [64, 64],
     block = p.block ?? 2;
   if (
     !Number.isSafeInteger(block) ||
     block < 1 ||
-    block > Math.min(width, height)
+    block > Math.min(canvasWidth, canvasHeight)
   )
     throw Error("INVALID_BLOCK");
   const count = Array.isArray(p.frames) ? p.frames.length : (p.frames ?? 8);
   if (!Number.isSafeInteger(count) || count < 1) throw Error("INVALID_FRAMES");
-  checkDimensions(width, height * count);
+  checkDimensions(canvasWidth, canvasHeight * count);
   const { frames, sampledFrames, first } = await decodeBattleVideo(
     await findVideoDecoder(signal),
     source,
@@ -102,7 +104,6 @@ export async function processVideo(
     Math.round(((p.duration ?? 0.8) * 60) / frames.length),
   );
   const duration = (ticksPerFrame * frames.length) / 60;
-  const sheet = newImage(width, height * frames.length);
   const key = p.chromaKey ?? background(first);
   const unique = [...new Set(frames)];
   const thumbSize = Math.min(
@@ -122,7 +123,7 @@ export async function processVideo(
   for (const f of unique) keyFrame(f, key);
   const scaled = new Map<PngImage, PngImage>();
   for (const frame of unique) {
-    const game = newImage(width, height);
+    const game = newImage(canvasWidth, canvasHeight);
     await pixelateCanvas(frame, game, block, signal);
     scaled.set(frame, game);
   }
@@ -132,10 +133,16 @@ export async function processVideo(
     signal,
     getPalette(root, mod, p.palette) ?? CHARACTER_COLORS,
   );
-  frames.forEach((f, i) => {
-    const image = scaled.get(f)!;
-    blitNearest(sheet, image, 0, i * height, 1);
-  });
+  const trim = p.trim ?? true;
+  if (trim) {
+    const cropped = trimAnimation([...scaled.values()], block);
+    unique.forEach((frame, i) => scaled.set(frame, cropped[i]));
+  }
+  const finished = frames.map(f => scaled.get(f)!);
+  const { width, height } = finished[0];
+  const margins = trim ? animationMargins(finished) : undefined;
+  const sheet = newImage(width, height * finished.length);
+  finished.forEach((image, i) => blitNearest(sheet, image, 0, i * height, 1));
   const png = encodePng(sheet);
   const preview = join(mod, ".preview");
   const cardDir = out.startsWith(preview + sep) ? dirname(out) : preview;
@@ -155,6 +162,8 @@ export async function processVideo(
       width,
       height,
       indices: sampledFrames,
+      untrimmed: !trim,
+      bottomMargin: margins?.range,
       ticksPerFrame,
       duration,
       player: await playerPreview(root, mod, signal),
@@ -164,10 +173,8 @@ export async function processVideo(
   signal?.throwIfAborted();
   return {
     ok: true,
-    artPreview: animationPreview(
-      frames.map((f) => scaled.get(f)!),
-      true,
-    ),
+    trim,
+    artPreview: animationPreview(finished, true, margins?.caption ?? ""),
     ...publishArtwork(root, mod, out, png, html),
     width,
     height,

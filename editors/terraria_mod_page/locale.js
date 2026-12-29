@@ -191,6 +191,12 @@ function cardLabel(text, locale = language) {
   if (placed) return `${tw ? "\u5bb6\u5177\u64fa\u653e" : "\u5bb6\u5177\u6446\u653e"} \u00b7 ${placed[1]} \u683c`;
   const state = /^State (\d+)$/.exec(text);
   if (state) return (tw ? "\u72c0\u614b " : "\u72b6\u6001 ") + state[1];
+  const canvas = /^Character (\d+ \u00d7 \d+) px\s*\u00b7\s*Animation canvas (\d+ \u00d7 \d+) px$/.exec(text);
+  if (canvas) return `\u89d2\u8272 ${canvas[1]} px \u00b7 ${tw ? "\u52d5\u756b\u756b\u5e03" : "\u52a8\u753b\u753b\u5e03"} ${canvas[2]} px`;
+  if (text === "Animation canvas \u00b7 Untrimmed")
+    return tw ? "\u52d5\u756b\u756b\u5e03 \u00b7 \u672a\u88c1\u5207" : "\u52a8\u753b\u753b\u5e03 \u00b7 \u672a\u88c1\u5207";
+  const bottom = /^Bottom margin (\d+(?:\u2013\d+)? px)$/.exec(text);
+  if (bottom) return "\u5e95\u90e8\u7559\u767d " + bottom[1];
   const size = /^Character (\d+ \u00d7 \d+) px\s*\u00b7\s*Game frame (\d+ \u00d7 \d+) px$/.exec(text);
   if (size) return `\u89d2\u8272 ${size[1]} px \u00b7 ${tw ? "\u904a\u6232\u5e40" : "\u6e38\u620f\u5e27"} ${size[2]} px`;
   const blocks = /^Offline comparison \u00b7 (\d+ \u00d7 \d+) px blocks$/.exec(text);

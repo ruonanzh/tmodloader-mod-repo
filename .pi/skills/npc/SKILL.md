@@ -128,10 +128,10 @@ Example: 28 transparent pixels below the feet.
 DrawOffsetY = 28f - 4f;
 ```
 
-Example: 20 transparent pixels below the feet.
+Example: 2 transparent pixels below the feet after trimming.
 
 ```csharp
-DrawOffsetY = 20f - 4f;
+DrawOffsetY = 2f - 4f;
 ```
 
 Keep the same offset throughout the walk cycle.

@@ -181,8 +181,8 @@ Share the card and starting frame with the player.
 Ask the player to approve the starting frame before
 generating motion.
 
-Use the same approved First Frame PNG and game frame
-size for all actions of the character.
+Use the same approved First Frame PNG and animation
+canvas size for all actions of the character.
 
 ## Generate motion
 
@@ -288,8 +288,12 @@ videos. Select frames from the current video.
 
 ## Finish the animation
 
-Use the `Game frame` dimensions returned by
+Use the `Animation canvas` dimensions returned by
 `first_frame` for every action of the character.
+
+For one action, use automatic trimming.
+For multiple actions, keep the same canvas until
+you combine the actions.
 
 ### Uniform sampling
 
@@ -315,6 +319,7 @@ Use the `Game frame` dimensions returned by
   "type": "video",
   "source": "your_mods/assassin/.preview/walk_v1.mp4",
   "size": [144, 116],
+  "trim": false,
   "frames": [24, 27, 30, 33, 36, 39, 42, 45],
   "duration": 0.8,
   "out": "your_mods/assassin/.preview/walk_v1.png"
@@ -331,6 +336,7 @@ Use the `Game frame` dimensions returned by
   "type": "video",
   "source": "your_mods/assassin/.preview/attack_v1.mp4",
   "size": [144, 116],
+  "trim": false,
   "frames": [0, 20, 46, 48, 55, 74],
   "duration": 0.8,
   "out": "your_mods/assassin/.preview/attack_v1.png"
@@ -365,6 +371,7 @@ Repeat the charging pose to extend the preparation.
   "type": "video",
   "source": "your_mods/frost/.preview/cast_v1.mp4",
   "size": [366, 294],
+  "trim": false,
   "frames": [0, 18, 43, 43, 43, 54, 86, 96],
   "duration": 1.2,
   "out": "your_mods/frost/.preview/cast_v1.png"
@@ -385,6 +392,7 @@ Example: play a four-frame wingbeat in 0.4 seconds.
   "type": "video",
   "source": "your_mods/frost/.preview/fly_v1.mp4",
   "size": [366, 294],
+  "trim": false,
   "frames": [4, 12, 21, 29],
   "duration": 0.4,
   "out": "your_mods/frost/.preview/fly_v2.png"
@@ -393,18 +401,17 @@ Example: play a four-frame wingbeat in 0.4 seconds.
 
 ## Integrate the animation
 
-Use the returned frame count and timing when writing
-the animation code.
-
-Use the finished PNGs directly.
+Use the frame size, frame count and timing of the
+finished sprite sheet.
 
 Keep the game draw scale at 1.
 
 Keep the same facing direction across actions.
 Check the original facing direction of player-supplied artwork.
 
-For a grounded character, check the foot position and
-bottom transparent margin of a standing frame.
+For a grounded character, check the feet and bottom
+transparent margin of a standing frame in the final PNG.
+Recalculate the drawing offset after trimming.
 
 If the character changes position when switching
 actions, adjust the draw origin or position.
@@ -433,7 +440,7 @@ If you edit or combine the finished sheets,
 Share the card and finished sprite sheet with the player.
 
 ```md
-[Animation Art Card](your_mods/assassin/.preview/attack_v1.modpage.html)
+[Animation Art Card](your_mods/assassin/.preview/assassin_actions_v1.modpage.html)
 
-[Sprite Sheet PNG](your_mods/assassin/.preview/attack_v1.png)
+[Sprite Sheet PNG](your_mods/assassin/.preview/assassin_actions_v1.png)
 ```

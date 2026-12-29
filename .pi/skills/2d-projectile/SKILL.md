@@ -318,8 +318,8 @@ Example: check a ground minion.
 }
 ```
 
-Subtract `Bottom transparent margin` from the frame height
-to locate the bottom edge of the visible sprite.
+Use the final PNG. Subtract `Bottom transparent margin` from
+the frame height to locate the bottom edge of the visible sprite.
 Check that this edge is at the feet.
 
 Follow [projectile drawing](../projectile/SKILL.md#align-a-grounded-projectile)

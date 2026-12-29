@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet.\n\nPixelate and outline keep the original canvas dimensions. Recolor preserves the original sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
+      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet. For video animation, trim transparent margins across all selected frames. The horizontal center and pixel scale stay the same.\n\nPixelate and outline keep the original canvas dimensions. Recolor preserves the original sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
     promptSnippet:
       "Recolor, pixelate or outline PNGs, animate item icons and convert videos to sprite sheets offline.",
     promptGuidelines: [
@@ -61,7 +61,13 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Width and height of one complete game frame in pixels. For character animations, use the Game frame dimensions returned by first_frame. Defaults to 64 × 64.",
+            "Width and height of the animation canvas in pixels. Use the Animation canvas dimensions returned by first_frame. Defaults to 64 × 64.",
+        }),
+      ),
+      trim: Type.Optional(
+        Type.Boolean({
+          description:
+            "Optional. For video animation only. Defaults to true. Remove shared transparent margins after processing. Set to false to keep the complete animation canvas.",
         }),
       ),
       block: Type.Optional(

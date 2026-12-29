@@ -56,6 +56,8 @@ test("the animation examples share each character's approved frame and canvas", 
     ],
   );
   const sheet = skill("2d-sheet").match(/combine-actions\.mjs([\s\S]*?)```/)[1];
+  assert.ok(assassin.every(p => p.trim === false));
+  assert.ok(sheet.includes("--frame-height " + assassin[0].size[1]));
   const [walk, attack, combined] = sheet.match(/your_mods\/[^\s]+\.png/g);
   assert.deepEqual(
     [walk, attack],
@@ -88,7 +90,38 @@ test("NPC drawing examples distinguish source direction and the default ground o
   const npc = skill("npc");
   assert.match(npc, /NPC\.spriteDirection = NPC\.direction;/);
   assert.match(npc, /NPC\.spriteDirection = -NPC\.direction;/);
-  assert.match(npc, /DrawOffsetY = 20f - 4f;/);
+  assert.match(npc, /DrawOffsetY = 2f - 4f;/);
   assert.match(skill("town-npc"), /DrawOffsetY = 34f - 4f;/);
   for (const name of ["2d-npc", "boss"]) assert.match(skill(name), /npc\/SKILL.md#set-the-facing-direction/);
+});
+
+test("combine-actions trims once across actions and keeps the horizontal center", t => {
+  const dir = mkdtempSync(join(tmpdir(), "trim-actions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = ["walk.png", "attack.png", "combined.png"].map(n => join(dir, n));
+  const walk = newImage(20, 24), attack = newImage(20, 12);
+  walk.rgba.writeUInt32BE(0xff0022ff, 4 * (4 * 20 + 9));
+  // Frame 1 is empty. A faint blade on the right sets the shared boundary.
+  attack.rgba.writeUInt32BE(0x11335501, 4 * (9 * 20 + 17));
+  for (const [i, image] of [walk, attack].entries()) writeFileSync(files[i], encodePng(image));
+  execFileSync(process.execPath, ["tools/art-card/examples/combine-actions.mjs", ...files, "--frame-height", "12"]);
+  const {width, height, rgba} = decodePng(readFileSync(files[2]));
+  assert.deepEqual([width, height], [16, 6 * 3]);
+  assert.equal(rgba.readUInt32BE(4 * 7), 0xff0022ff);
+  assert.equal(rgba.readUInt32BE(4 * (17 * 16 + 15)), 0x11335501);
+  assert.ok(!rgba.subarray(4 * 6 * 16, 4 * 12 * 16).some(Boolean));
+});
+
+test("trimming respects the pixel block and preserves blank or edge-touching canvases", async () => {
+  const { trimAnimation } = await import("../.pi/lib/static-art.ts");
+  const blank = newImage(24, 24);
+  assert.deepEqual(trimAnimation([blank]), [blank]);
+  const sprite = newImage(24, 24);
+  sprite.rgba.writeUInt32BE(0xaabbccff, (7 * 24 + 9) * 4);
+  const [frame] = trimAnimation([sprite], 4);
+  assert.deepEqual([frame.width, frame.height], [8, 4]);
+  assert.equal(frame.rgba.readUInt32BE((3 * 8 + 1) * 4), 0xaabbccff);
+  sprite.rgba[3] = 255;
+  sprite.rgba[sprite.rgba.length - 1] = 255;
+  assert.deepEqual(trimAnimation([sprite]), [sprite]);
 });

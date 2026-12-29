@@ -231,6 +231,7 @@ export async function previewArtwork(
         width,
         height,
         frameCount: frames,
+        bottomMargin: margins.range,
         duration,
         sequences,
         guide: stage?.guide && encodePng(stage.guide),
@@ -245,7 +246,7 @@ export async function previewArtwork(
       `Frame size: ${width} × ${height} px`,
       "Frames: " + frames,
       `Sheet size: ${width} × ${sheet.height} px`,
-      margins,
+      margins.caption,
       ...(sequences.length
         ? [
             "Actions:",
@@ -374,6 +375,7 @@ export async function processArtwork(
     animation?: ArtParams["animation"];
     frames?: number | number[];
     size?: number[];
+    trim?: boolean;
     block?: number;
     palette?: string | string[];
     chromaKey?: string;
@@ -853,13 +855,17 @@ export async function artReply(
     ) {
       if (Array.isArray(details.frames))
         info.push(
-          "Frame size: " + details.width + " × " + details.height,
+          (details.trim === false ? "Animation canvas: " : "Frame size: ") +
+            details.width + " × " + details.height + " px",
           "Frames: " + details.frames.length,
           "Source frames: " + details.frames.join(", "),
           "Sheet size: " +
             details.width +
             " × " +
-            Number(details.height) * details.frames.length,
+            Number(details.height) * details.frames.length + " px",
+          ...(details.trim === false
+            ? ["Transparent margins are preserved. Check the final frame size and bottom margin after combining the actions."]
+            : []),
           "Duration: " + details.duration + " s",
           "Ticks per frame: " + details.ticksPerFrame,
         );
@@ -873,12 +879,9 @@ export async function artReply(
         "Character size: " +
           details.characterWidth +
           " × " +
-          details.characterHeight,
-        "Game frame: " + details.width + " × " + details.height,
-        ...(typeof details.bottomMargin === "number"
-          ? [`Bottom transparent margin: ${details.bottomMargin} px.`]
-          : []),
-        "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight,
+          details.characterHeight + " px",
+        "Animation canvas: " + details.width + " × " + details.height + " px",
+        "Video canvas: " + details.canvasWidth + " × " + details.canvasHeight + " px",
       );
       lines.push(
         "[First Frame Card](" + markdownPath(String(details.card)) + ")",

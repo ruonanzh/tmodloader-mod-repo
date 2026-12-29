@@ -189,7 +189,7 @@ function firstFrameViews(
 @container(max-width:540px){.pictures{flex-direction:column}.pictures figure{width:100%}}
 </style>
 <div class="poses" style="--character:url(data:image/png;base64,${pose.character.toString("base64")})">
-<header><strong>First Frame</strong><span>Character ${w} × ${h} px　·　Game frame ${width} × ${height} px</span></header>
+<header><strong>First Frame</strong><span>Character ${w} × ${h} px　·　Animation canvas ${width} × ${height} px</span></header>
 <section class="pictures">${figure(pose.raw, "Source")}${character(zoom, "Game PNG · " + zoom + "×")}</section>
 <section><h2>Game size · 1×</h2><div class="pose-native">
 ${pose.player ? figure(pose.player, "Player") : ""}${character(1, "Character")}${original ? figure(original, "Reference") : ""}</div>
@@ -201,6 +201,8 @@ ${pose.player ? figure(pose.player, "Player") : ""}${character(1, "Character")}$
 }
 
 type Motion = {
+  untrimmed?: boolean;
+  bottomMargin?: string;
   source: string;
   width: number;
   height: number;
@@ -212,6 +214,7 @@ type Motion = {
 };
 
 type SheetMotion = {
+  bottomMargin?: string;
   width: number;
   height: number;
   frameCount: number;
@@ -233,6 +236,9 @@ function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
       ? m.indices
       : Array.from({ length: m.frameCount }, (_, i) => i);
   const n = indices.length;
+  const margin = "untrimmed" in m && m.untrimmed
+    ? "<span>Animation canvas · Untrimmed</span>"
+    : m.bottomMargin ? `<span>Bottom margin ${escape(m.bottomMargin)} px</span>` : "";
   const duration = m.duration ?? n / 10;
   const zoom = Math.max(1, Math.min(8, Math.floor(Math.min(470 / w, 250 / h))));
   const sprite = (scale: number) =>
@@ -321,7 +327,7 @@ ${indices.map((i) => `.motion.sheet-motion:has([name=pose][value="${i}"]:checked
 @container(max-width:580px){.sheet-motion .pair{grid-template-columns:1fr}}
 </style>
 <div class="motion sheet-motion" data-preview-only>
-<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span><span>Animation · ${zoom}×</span></div>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}<span>Animation · ${zoom}×</span></div>
 <div class="controls">${actions.map((a, i) => radio("action", String(i), escape(a.label), i === 0)).join("")}</div>
 <div class="pair">${["Original", "Mirrored"].map((label) => `<section><h2>${label}</h2><div class="screen">${sprite(zoom)}</div></section>`).join("")}</div>
 ${controls}
@@ -333,7 +339,7 @@ ${controls}
   const ticks = m.ticksPerFrame;
   return `${style}
 <div class="motion" data-preview-only>
-<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span><span>${Number(duration.toFixed(3))} s · ${Number((60 / ticks).toFixed(2))} FPS · ${ticks} ticks/frame</span></div>
+<div class="stats"><b>${n} frames · ${w} × ${h} px</b><span>Sheet ${w} × ${h * n} px</span>${margin}<span>${Number(duration.toFixed(3))} s · ${Number((60 / ticks).toFixed(2))} FPS · ${ticks} ticks/frame</span></div>
 <div class="pair"><section><div class="file-only"><h2>Source video</h2><video controls muted loop playsinline preload="metadata" src="${escape(m.source)}"></video></div>
 <div class="source-sample"><h2>Selected source poses</h2><div class="screen"><div class="motion-sprite" style="width:240px;height:240px;--strip:url(data:image/png;base64,${m.sourcePreview.toString("base64")})"></div></div><small>Source video · ${escape(decodeURIComponent(m.source))}</small></div></section>
 <section><h2>Animation · ${zoom}×</h2><div class="screen">${sprite(zoom)}</div>

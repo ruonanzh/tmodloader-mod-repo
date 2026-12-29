@@ -1868,9 +1868,9 @@ test("first_frame: offline character sizing adds motion space and groups paths o
     assert.equal(pixel(x + side), 0xff00ffff);
     const p = decodePng(bytes(d.path));
     assert.deepEqual([p.width, p.height], [width, width]);
-    const lastPixel = p.rgba.findLastIndex((alpha, i) => i % 4 === 3 && alpha);
-    const margin = p.height - 1 - Math.floor(lastPixel / (4 * p.width));
-    assert.ok(reply.content[0].text.includes(`Bottom transparent margin: ${margin} px.`));
+    assert.match(reply.content[0].text, /Animation canvas:/);
+    assert.doesNotMatch(reply.content[0].text, /Bottom transparent margin/);
+    assert.match(html, /Animation canvas/);
     const row = p.rgba.subarray(
       2 * width * width,
       2 * width * width + 4 * width,
@@ -2328,7 +2328,7 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
     join(cwd, source),
     readFileSync(join(import.meta.dirname, "fixtures/battle-video.mp4")),
   );
-  const req = { type: "video", action: "animate", source, out };
+  const req = { type: "video", action: "animate", source, out, trim: false };
   const first = await run(req);
   assert.ok(first.details.ok, first.content[0].text);
   assert.equal(first.details.ticksPerFrame, 6);
@@ -2340,7 +2340,7 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   const mapped = await run({ ...req, palette: ["#204080"] });
   assert.deepEqual(visibleColors(decodePng(bytes(mapped.details.path))), new Set([0x204080ff]));
   const frames = [95, 12, 12, 0];
-  const p = await run({ ...req, frames, size: [48, 32], duration: 0.8 });
+  const p = await run({ ...req, trim: true, frames, size: [48, 32], duration: 0.8 });
   assert.notEqual(p.details.path, out);
   assert.equal(p.details.ticksPerFrame, 12);
   assert.deepEqual(p.details.frames, frames);
@@ -2353,13 +2353,13 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   assert.ok(html.includes('name="feedback"'));
   assert.doesNotMatch(html, /<script|data:video|download=/);
   const a = decodePng(bytes(p.details.path));
-  assert.deepEqual([a.width, a.height], [48, 128]);
-  const stride = 48 * 32 * 4;
+  assert.deepEqual([a.width, a.height], [p.details.width, p.details.height * 4]);
+  const stride = a.width * p.details.height * 4;
   assert.deepEqual(
     a.rgba.subarray(stride, 2 * stride),
     a.rgba.subarray(2 * stride, 3 * stride),
   );
-  const faster = await run({ ...req, frames, size: [48, 32], duration: 0.4 });
+  const faster = await run({ ...req, trim: true, frames, size: [48, 32], duration: 0.4 });
   assert.equal(faster.details.ticksPerFrame, 6);
   assert.deepEqual(bytes(faster.details.path), bytes(p.details.path));
   await assert.rejects(run({ ...req, frames: [96] }), /INVALID_FRAMES/);
@@ -2417,7 +2417,7 @@ test("video: selecting a different motion range preserves the same source frame"
   const source=file("clip.mp4");
   writeFileSync(join(cwd,source),readFileSync(join(import.meta.dirname,"fixtures/battle-video.mp4")));
   const run=async frames=>{
-    const d=await call({action:"animate",type:"video",source,frames,size:[96,64],out:file("compare.png")});
+    const d=await call({action:"animate",type:"video",source,frames,trim:false,size:[96,64],out:file("compare.png")});
     const {rgba}=decodePng(bytes(d.path));
     return rgba.subarray(0,96*64*4)
   }
@@ -2639,7 +2639,10 @@ test("animation margins use original pixels and skip empty frames", async (t) =>
   const rgba = Buffer.alloc(8 * 12 * 3 * 4);
   const preview = async () => {
     writeFileSync(join(cwd, source), encodePng({ width: 8, height: 36, rgba }));
-    return (await inspect({ type: "animation", source, frames: 3 })).content[0].text;
+    const result = await inspect({ type: "animation", source, frames: 3 });
+    const card = readFileSync(join(cwd, result.details.card), "utf8");
+    if (rgba[(6 * 8 + 1) * 4 + 3]) assert.match(card, /Bottom margin 2–5 px/);
+    return result.content[0].text;
   };
   rgba[(6 * 8 + 1) * 4 + 3] = 255;
   rgba[((24 + 9) * 8 + 3) * 4 + 3] = 1;
@@ -2900,4 +2903,26 @@ test("on_ground works on a single PNG without game assets and rejects invalid se
   for (const bad of [{frame:1},{frame:-1},{frame:0.5},{frames:0},{frames:3},{frames:2.5},{out:file("copy.png")}])
     await assert.rejects(inspect({...req,...bad}), /INVALID/);
   assert.deepEqual(readdirSync(cwd, {recursive:true}), before);
+});
+
+test("video keeps working canvases on request and reports only the final cropped geometry", async t => {
+  const {cwd, file, bytes, run} = await fixture(t, "process");
+  const source = file("motion.mp4");
+  writeFileSync(join(cwd, source),readFileSync(join(import.meta.dirname,"fixtures/battle-video.mp4")));
+  const req = {action:"animate", type:"video", source, size:[96,64], frames:[0,0], out:file("motion.png")};
+  const full = await run({...req, trim:false});
+  const done = await run(req);
+  const sheet = decodePng(bytes(done.details.path));
+  assert.equal(sheet.width,20);
+  assert.ok(sheet.height < 128);
+  assert.deepEqual([done.details.width,done.details.height],[sheet.width,sheet.height/2]);
+  assert.equal(full.details.width,96);
+  assert.equal(full.details.height,64);
+  assert.match(full.content[0].text,/Animation canvas: 96 × 64 px/);
+  assert.doesNotMatch(full.content[0].text,/Bottom transparent margin/);
+  assert.match(bytes(full.details.card).toString(),/Animation canvas · Untrimmed/);
+  assert.match(done.content[0].text,new RegExp("Frame size: 20 × "+sheet.height/2+" px"));
+  assert.match(done.content[0].text,/Bottom transparent margin: 0 px/);
+  assert.match(bytes(done.details.card).toString(),/Bottom margin 0 px/);
+  assert.deepEqual(bytes((await run({...req,trim:true})).details.path),bytes(done.details.path));
 });

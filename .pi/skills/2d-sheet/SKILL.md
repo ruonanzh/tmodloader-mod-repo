@@ -144,15 +144,16 @@ Use the Art Card to check movement and playback speed.
 
 ## Combine character animations
 
-Use the same approved starting frame, returned
-game frame size and pixel block size for all
-actions of a character.
+Use the same approved starting frame, animation canvas
+and pixel block size for all actions.
 
-If the game uses separate textures, use the finished
-PNGs directly.
+Keep the original canvas when processing each action.
 
-If the game uses one vertical sprite sheet,
-combine the actions in playback order.
+If the game uses separate textures, keep the matching
+canvas dimensions.
+
+For one vertical sprite sheet, combine the actions
+in playback order and trim them together.
 
 Example: combine eight walking frames and six
 attack frames.
@@ -161,7 +162,8 @@ attack frames.
 node tools/art-card/examples/combine-actions.mjs \
   your_mods/assassin/.preview/walk_v1.png \
   your_mods/assassin/.preview/attack_v1.png \
-  your_mods/assassin/.preview/assassin_actions_v1.png
+  your_mods/assassin/.preview/assassin_actions_v1.png \
+  --frame-height 116
 ```
 
 - Walk: frames 0 through 7.
@@ -183,6 +185,8 @@ Example: preview both actions from the combined sheet.
 }
 ```
 
+Use the returned frame size and bottom margin
+for game integration.
 Keep the original pixel grid.
 Check the transition between actions in the game.
 

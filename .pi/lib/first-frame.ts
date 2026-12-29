@@ -1,4 +1,4 @@
-import { bottomMargin, previewGrid } from "./art-context.ts";
+import { previewGrid } from "./art-context.ts";
 import { basename, extname } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, readPngSize, type PngImage } from "./art-png.ts";
@@ -209,7 +209,7 @@ export async function generateFirstFrame(
   const caption = scene
     ? "Image 2: Offline game preview at " +
       scale +
-      ".\nLeft: The vanilla Guide NPC.\nRight: Your character.\nBoth use the same pixel scale.\nBoth sprites are aligned to the ground for this comparison.\nThe game frame keeps its transparent margins."
+      ".\nLeft: The vanilla Guide NPC.\nRight: Your character.\nBoth use the same pixel scale.\nBoth sprites are aligned to the ground for this comparison.\nThe animation canvas includes space for movement."
     : "Image 2: Finished character at " +
       scale +
       ". The Guide comparison is unavailable.";
@@ -247,7 +247,6 @@ export async function generateFirstFrame(
     canvasHeight,
     characterWidth: character.width,
     characterHeight: character.height,
-    bottomMargin: bottomMargin(game),
     chromaKey: key,
   };
 }
