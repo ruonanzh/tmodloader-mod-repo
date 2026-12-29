@@ -1,3 +1,4 @@
+import { frameSheetIndices } from "./battle-video-decode.ts";
 import { animationMargins, previewGrid, itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
@@ -819,7 +820,13 @@ export async function artReply(
         "Video: " + info.width + " × " + info.height,
         "Frame rate: " + info.fps + " FPS",
         "Duration: " + Number(info.duration.toFixed(2)) + " s",
-        "Frames: " + info.frameCount,
+        `Source frames: ${info.frameCount} (0–${info.frameCount - 1})`,
+      );
+    if (info && typeof details.frameSheet === "string")
+      lines.push(
+        `Frame Sheet: ${frameSheetIndices(info.frameCount).length} evenly sampled frames.`,
+        "Labels show the original frame numbers.",
+        "You can select any source frame, including frames not shown.",
       );
     lines.push("", "[Source Video](" + markdownPath(output) + ")");
     if (typeof details.frameSheet === "string")

@@ -275,7 +275,11 @@ Keep the source MP4 for offline frame selection.
 
 ## Select frames
 
-Read the numbered Frame Sheet.
+Use the numbered Frame Sheet to choose the poses.
+
+The sheet shows up to 24 evenly sampled frames.
+Each label is an original video frame number.
+You can also select frames between the samples.
 
 For a repeating action, look for one complete cycle.
 Check the transition from the last selected pose
@@ -340,6 +344,27 @@ you combine the actions.
   "frames": [0, 20, 46, 48, 55, 74],
   "duration": 0.8,
   "out": "your_mods/assassin/.preview/attack_v1.png"
+}
+```
+
+### Example: Select a fast attack
+
+The Frame Sheet shows the raised claws at frame 54
+and the impact at frame 58.
+Include frame 57 to show the downward movement.
+
+`process_2d_asset`
+
+```json
+{
+  "action": "animate",
+  "type": "video",
+  "source": "your_mods/tide_crab/.preview/slam_v1.mp4",
+  "size": [160, 94],
+  "trim": false,
+  "frames": [0, 8, 16, 24, 52, 57, 58, 60, 72, 84, 92, 96],
+  "duration": 1.05,
+  "out": "your_mods/tide_crab/.preview/slam_v1.png"
 }
 ```
 

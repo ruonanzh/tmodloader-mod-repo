@@ -2306,7 +2306,9 @@ test("video download includes a reusable numbered PNG and one inline image", asy
   const { frameSheet, taskId } = result.details;
   assert.equal(frameSheet, args.out.replace(".mp4", ".frames.png"));
   const sheet = decodePng(bytes(frameSheet));
-  assert.ok(sheet.width >= 960 && sheet.height >= 960);
+  assert.deepEqual([sheet.width, sheet.height], [1200, 880]);
+  assert.match(result.content[0].text, /Source frames: 96 \(0–95\)/);
+  assert.match(result.content[0].text, /Frame Sheet: 24 evenly sampled frames/);
   assert.match(
     result.content[0].text,
     /\[Frame Sheet\].*flight%20one.frames.png/,
@@ -2316,6 +2318,7 @@ test("video download includes a reusable numbered PNG and one inline image", asy
   assert.equal(result.content[1].data, bytes(frameSheet).toString("base64"));
   const cached = await run({ action: "resume", type: "video", taskId });
   assert.equal(cached.details.frameSheet, frameSheet);
+  assert.match(cached.content[0].text, /Source frames: 96 \(0–95\)/);
   assert.equal(network.mock.callCount(), 3);
 });
 
