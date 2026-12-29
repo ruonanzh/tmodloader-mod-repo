@@ -11,13 +11,13 @@ Use `ModPlayer.CatchFish` for a catch. Read the fishing conditions from `Fishing
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check CatchFish and how the bobber uses the result.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModPlayer"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"PlayerLoader.CatchFish(","context":1,"limit":3}

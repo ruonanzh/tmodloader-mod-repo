@@ -33,6 +33,22 @@ Time update hooks can also run on clients.
 If the event affects spawning, gate the spawn changes by the active phase and the supplied spawn context.
 Check start, active and end conditions in the same world, including repeated updates when the conditions remain true.
 
+## Weather and invasions
+
+Trace the vanilla start, end and synchronization calls. Trigger the event once.
+Example: start rain from a world event.
+
+```csharp
+if (Main.netMode != NetmodeID.MultiplayerClient && !Main.raining)
+{
+    Main.StartRain();
+    Main.SyncRain();
+}
+```
+
+For an invasion, inspect `Main.StartInvasion` and the code that updates `Main.invasionSize`.
+For a local scene change, see [biomes](../biome/SKILL.md).
+
 ## Run a temporary event
 
 This example raises the enemy limit on rainy nights. The server or single-player game controls natural spawns. Recompute the event from current conditions.

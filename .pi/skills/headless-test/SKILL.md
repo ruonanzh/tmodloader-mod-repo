@@ -404,6 +404,11 @@ For a percentage readout, check the localized text for 25 out of 100 mana.
 if (current != "Mana: 25%") throw new Exception("Expected 25 percent.");
 ```
 
+### Loot and audio
+
+For a [crate](../../../reference/effect-tests/loot.cs), adapt the reward and chance.
+For an [item sound](../../../reference/effect-tests/audio.cs), check the assigned sound. Playback needs a client.
+
 ### Visual effects
 
 See the [example](../../../reference/effect-tests/visual-effects.cs). Change the frame duration and check the last frame. The script checks timing. Visible effects need a client check.

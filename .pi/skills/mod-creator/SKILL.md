@@ -93,6 +93,8 @@ Read the guide for the behavior you need. Use existing game assets for visuals.
 | Item prefixes | [prefix](../prefix/SKILL.md) |
 | Fishing | [fishing](../fishing/SKILL.md) |
 | Visual effects | [visual-effects](../visual-effects/SKILL.md) |
+| Drop rules, treasure bags and crates | [Loot](../loot/SKILL.md) |
+| Sounds and music | [Audio](../audio/SKILL.md) |
 | Mod settings | [config](../config/SKILL.md) |
 
 ## Look up an open question

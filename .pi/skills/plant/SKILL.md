@@ -14,13 +14,17 @@ Check [tiles.tsv](../../../docs/game-data/tiles.tsv) for the plant and its suppo
 Use [existing artwork](../2d-tile/SKILL.md#plants-and-trees) or recolor it.
 Check which frames are different plants and which are growth stages.
 
-Example: inspect the random update hook with `inspect_game_api`.
+Example: inspect the random update hook.
+
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModBlockType"}
 ```
 
-Example: find the vanilla growth code with `inspect_game_code`.
+Example: find the vanilla growth code.
+
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"UpdateWorld_GrassGrowth(","context":1,"limit":3}

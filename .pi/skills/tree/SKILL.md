@@ -13,13 +13,17 @@ For small mushrooms and vines, see [plants](../plant/SKILL.md).
 Find the soil and sapling in [tiles.tsv](../../../docs/game-data/tiles.tsv).
 See [plants and trees](../2d-tile/SKILL.md#plants-and-trees) for artwork.
 
-Example: inspect the tree hooks with `inspect_game_api`.
+Example: inspect the tree hooks.
+
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModTree"}
 ```
 
-Example: check how the game selects the canopy with `inspect_game_code`.
+Example: check how the game selects the canopy.
+
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"GetCommonTreeFoliageData(","context":1,"limit":3}

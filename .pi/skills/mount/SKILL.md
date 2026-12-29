@@ -14,13 +14,13 @@ Check the rider offset for each frame.
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check movement hooks and find a mount item.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModMount"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"DefaultToMount(","context":1,"limit":3}

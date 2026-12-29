@@ -142,6 +142,19 @@ separately.
 
 For a projectile that can hit the same NPC again, check penetration and the chosen NPC immunity fields. Use `usesLocalNPCImmunity` with `localNPCHitCooldown` for a cooldown per projectile and NPC. Use `usesIDStaticNPCImmunity` with `idStaticNPCHitCooldown` for a cooldown shared by projectiles of the same type.
 
+## Special projectiles
+
+Find the vanilla projectile in `Projectile.SetDefaults`. Follow its AI and drawing code.
+For spears and flails, check the player's held projectile and the return motion.
+For a charged attack, check `player.channel` and release the attack once.
+For whips, start with `Projectile.DefaultToWhip`. For yoyos, check `ProjectileID.Sets.YoyosMaximumRange`.
+
+Example: in a grappling hook's `ModProjectile`, set the range to 30 tiles.
+
+```csharp
+public override float GrappleRange() => 30f * 16f;
+```
+
 ## Guide a projectile
 
 In GuideBolt, steer toward the nearest eligible enemy within 320 pixels. Use a custom AI style. This example permits targets behind walls.

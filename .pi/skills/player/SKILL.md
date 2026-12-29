@@ -94,6 +94,20 @@ public override void PostUpdateEquips()
 }
 ```
 
+## Movement and combat
+
+Example: in `ModPlayer.PostUpdateEquips`, give a wet player the Cloud in a Bottle jump.
+
+```csharp
+if (Player.wet)
+    Player.GetJumpState(ExtraJump.CloudInABottle).Enable();
+```
+
+For a dash or active skill, trace the input in `ProcessTriggers` and keep the cooldown on the player.
+For shields and dodges, compare `ModifyHurt`, `FreeDodge` and `ConsumableDodge`.
+For life steal or retaliation, check `OnHitNPC` or `OnHurt`. Avoid triggering the same effect again from its own damage.
+Use a [buff](../buff/SKILL.md) for a visible duration.
+
 ## Save and synchronize custom values
 
 Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that should persist on a character. Use stable keys and a deliberate default for missing keys. Handle missing values in characters saved before the feature existed. Keep temporary equipment flags out of character data. If a value belongs to the world, use `ModSystem` world data hooks.

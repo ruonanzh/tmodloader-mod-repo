@@ -15,6 +15,8 @@ Use `view_world` to inspect the working world without starting the game.
 
 View the whole world to find terrain and plan the layout.
 
+`view_world`
+
 ```json
 {
   "world": "your_mods/star/worlds/<id>/project.world.json"
@@ -22,6 +24,8 @@ View the whole world to find terrain and plan the layout.
 ```
 
 Inspect a region around a selected location.
+
+`view_world`
 
 ```json
 {
@@ -41,6 +45,8 @@ with game textures.
 
 View the spawn area.
 
+`view_world`
+
 ```json
 {
   "world": "your_mods/star/worlds/<id>/project.world.json",
@@ -49,6 +55,8 @@ View the spawn area.
 ```
 
 Check the appearance of a castle.
+
+`view_world`
 
 ```json
 {
@@ -280,6 +288,8 @@ If the World Editor is already open, tell the player to refresh it.
 
 Review the lighting in the finished preview.
 Adjust the light sources if important areas are too dark.
+
+`view_world`
 
 ```json
 {

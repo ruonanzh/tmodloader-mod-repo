@@ -11,13 +11,13 @@ Select a category that matches the [item](../item/SKILL.md). Use `CanRoll` to na
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check prefix hooks and the reforge path.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModPrefix"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"PrefixLoader.Roll","context":1,"limit":3}

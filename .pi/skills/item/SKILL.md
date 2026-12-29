@@ -328,6 +328,16 @@ For custom movement, collision or attack behavior, follow [projectiles](../proje
 
 For artwork, follow [projectile art](../2d-projectile/SKILL.md).
 
+### Special weapons
+
+Start with a similar vanilla item and follow `Item.shoot` to its [projectile](../projectile/SKILL.md#special-projectiles).
+Check `Item.channel` for held attacks and `UseStyle` for hand position.
+Example: in `ModItem.SetDefaults`, use a vanilla whip projectile.
+
+```csharp
+Item.DefaultToWhip(ProjectileID.BlandWhip, 20, 2f, 4f);
+```
+
 ## Armor
 
 Search [equipment.tsv](../../../docs/game-data/equipment.tsv) for similar armor.
@@ -517,6 +527,19 @@ Choose the hook that matches when the effect should occur.
 | `AltFunctionUse()` | Handle alternate use |
 
 Use `ModPlayer` when the effect needs player-specific state, such as a cooldown or a combo counter.
+
+## Item conversions
+
+Example: in `ModItem.SetStaticDefaults`, turn this item into a sapphire in Shimmer.
+
+```csharp
+ItemID.Sets.ShimmerTransformToItem[Type] = ItemID.Sapphire;
+```
+
+For Shimmer dismantling, see [recipes](../recipe/SKILL.md#shimmer-decrafting).
+For the Extractinator, check `ItemID.Sets.ExtractinatorMode` and `ExtractinatorUse`.
+For Journey Mode research or a custom rarity, look up `Item.ResearchUnlockCount` or `ModRarity`.
+For a container, see [loot](../loot/SKILL.md).
 
 ## Names and tooltips
 

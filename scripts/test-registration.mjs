@@ -61,6 +61,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "2d-static",
     "2d-tile",
     "2d-town-npc",
+    "audio",
     "biome",
     "boss",
     "buff",
@@ -71,6 +72,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "how-to-speak",
     "item",
     "localization",
+    "loot",
     "mod-creator",
     "mod-installer",
     "mod-page",
@@ -276,11 +278,23 @@ test("gameplay guides keep runtime checks conditional on player approval", () =>
   assert.match(readFileSync("tools/headless-test/README.md", "utf8"), /player explicitly requests or approves/i);
 });
 
+test("coding examples identify the tool directly above its arguments", () => {
+  for (const name of readdirSync(".pi/skills")) {
+    if (name.startsWith("2d-")) continue;
+    const text = skill(name);
+    for (const match of text.matchAll(/^```json\r?\n([\s\S]*?)\r?\n```/gm)) {
+      const label = text.slice(0, match.index).trimEnd().split(/\r?\n/).at(-1);
+      assert.match(label, /^`[a-z_0-9]+`$/, name);
+      JSON.parse(match[1]);
+    }
+  }
+});
+
 test("headless tests require separate approval and centralize the gameplay examples", () => {
   const creator = skill("mod-creator");
   const scripts = new Set();
   for (const name of [
-    "boss", "npc", "plant", "player", "projectile", "tile", "town-npc", "tree", "ui",
+    "audio", "loot", "boss", "npc", "plant", "player", "projectile", "tile", "town-npc", "tree", "ui",
     "world", "world-generation", "buff", "item", "localization", "recipe",
     "summon", "mount", "biome", "prefix", "fishing", "visual-effects", "config",
   ]) {

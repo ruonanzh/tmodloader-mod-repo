@@ -50,13 +50,13 @@ Example: recolor a flame and keep its transparent edges.
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check ModDust hooks and how the loader sets the initial frame.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModDust"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"dust.frame.Y %= 30","context":1,"limit":3}

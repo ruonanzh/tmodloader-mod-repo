@@ -203,3 +203,14 @@ CreateRecipe()
     .AddCondition(Condition.Hardmode)
     .Register();
 ```
+
+## Shimmer decrafting
+
+Check `Recipe.DisableDecraft` to prevent dismantling and `AddDecraftCondition` to limit it.
+Example: before registration, allow this recipe to be reversed only in Hardmode.
+
+```csharp
+recipe.AddDecraftCondition(Condition.Hardmode);
+```
+
+For a direct item conversion, see [items](../item/SKILL.md#item-conversions).

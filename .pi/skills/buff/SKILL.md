@@ -315,6 +315,19 @@ bool active = player.HasBuff(BuffID.Ironskin);
 player.ClearBuff(BuffID.Ironskin);
 ```
 
+## Auras and immunity
+
+For an aura, refresh a short buff while the target stays in range.
+Example: give a nearby player two seconds of Swiftness.
+
+```csharp
+if (target.active && !target.dead && target.Distance(Player.Center) <= 160f)
+    target.AddBuff(BuffID.Swiftness, 120);
+```
+
+Here `target` is a `Player` in a `ModPlayer` method.
+Check `buffImmune` on the target and [multiplayer](../multiplayer/SKILL.md) for who applies the effect.
+
 ## Buff properties
 
 Set shared buff properties in `SetStaticDefaults()`.

@@ -11,13 +11,13 @@ Use `ClientSide` for local display preferences. Use `ServerSide` for [shared rul
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check configuration hooks and when the game reads settings.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.Config.ModConfig"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"ConfigManager.Load(","context":1,"limit":3}

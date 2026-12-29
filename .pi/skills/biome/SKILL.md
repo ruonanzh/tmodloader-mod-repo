@@ -58,16 +58,28 @@ Use `ModWaterfallStyle` for the waterfall. Keep the frame order and transparency
 
 Follow [game inspection](../game-inspector/SKILL.md) for open questions. Check the biome hooks and where the game evaluates them.
 
-Example for `inspect_game_api`.
+`inspect_game_api`
 
 ```json
 {"action":"members","target":"Terraria.ModLoader.ModBiome"}
 ```
 
-Example for `inspect_game_code`.
+`inspect_game_code`
 
 ```json
 {"action":"search","target":"IsBiomeActive(","context":1,"limit":3}
+```
+
+## Conversion and spread
+
+Use `ModBiome.IsBiomeActive` for detection. For changes to terrain, trace `WorldGen.Convert`.
+For a custom conversion, check `ModBiomeConversion`, `TileLoader.RegisterConversion` and `WallLoader.RegisterConversion`.
+For gradual spread, look up `RandomUpdate` on the tile.
+
+Example: in `ModBiomeConversion.PostSetupContent`, convert stone to marble.
+
+```csharp
+TileLoader.RegisterConversion(TileID.Stone, Type, TileID.Marble);
 ```
 
 ## Use existing zones

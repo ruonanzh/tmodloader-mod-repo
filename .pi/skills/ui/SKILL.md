@@ -147,6 +147,23 @@ Open and close the panel with `UserInterface.SetState(state)` and `SetState(null
 
 While the pointer is over an interactive panel, set `Main.LocalPlayer.mouseInterface = true` during the UI update so the gameplay input path can suppress click-through. Scope this to the interactive area. Clear the current UI state on world unload and release references on mod unload. Handle every supported way to close the UI.
 
+## Game displays and maps
+
+For hearts and mana, check `ModResourceOverlay`. For a boss health bar, check `ModBossBar`.
+For an information accessory, a building switch or a main menu theme, look up `InfoDisplay`, `BuilderToggle` or `ModMenu`.
+
+Example: draw a bed icon at a camp in `ModMapLayer.Draw`.
+Use `Microsoft.Xna.Framework`, `Terraria.GameContent`, `Terraria.Map` and `Terraria.UI`.
+Replace the example tile coordinates with the camp location.
+
+```csharp
+public override void Draw(ref MapOverlayDrawContext context, ref string text)
+{
+    var camp = new Vector2(1200, 350);
+    context.Draw(TextureAssets.SpawnBed.Value, camp, Alignment.Bottom);
+}
+```
+
 ## Change an existing interface
 
 Find the target layer by its verified name in `ModifyInterfaceLayers()`. To add an element near vanilla UI, insert a separate layer relative to the target. Use `InterfaceScaleType.UI` for HUD positions that should follow the UI scale.
