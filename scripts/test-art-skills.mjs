@@ -7,10 +7,11 @@ test('Static art separates paid jobs and offline operations', () => {
   const text=read('2d-static')
   for(const word of ['process_2d_asset','generate_2d_asset','map','hue','gradient','mask','cached PNG offline','Confirm each paid request'])assert.ok(text.includes(word),word)
 })
-test('Static recolors demonstrate each mode once on the same image', () => {
+test('Static recolors compare modes on one source and support masked examples', () => {
   const calls = examples(read('2d-static')).filter(p => p.action === 'recolor')
-  assert.deepEqual(calls.map(p => p.mode).sort(), ['gradient', 'hue', 'map'])
-  assert.equal(new Set(calls.map(p => p.source)).size, 1)
+  const whole = calls.filter(p => !p.mask)
+  assert.deepEqual(whole.map(p => p.mode).sort(), ['gradient', 'hue', 'map'])
+  assert.equal(new Set(whole.map(p => p.source)).size, 1)
   assert.equal(new Set(calls.map(p => p.out)).size, calls.length)
   for (const p of calls) {
     assert.match(p.out, /_v\d+\.png$/)
@@ -18,6 +19,14 @@ test('Static recolors demonstrate each mode once on the same image', () => {
     if (p.mode === 'hue') assert.ok(p.targetColor)
     if (p.mode === 'gradient') assert.ok(p.gradient.length >= 2)
   }
+})
+test('Partial recolors use a color map or a mask for shared colors', () => {
+  const town = examples(read('2d-town-npc'))
+  assert.ok(town.some(p => p.action === 'recolor' && p.mode === 'map' && !p.mask && Object.keys(p.map).length))
+  const text = read('2d-static')
+  const masked = examples(text).find(p => p.action === 'recolor' && p.mode === 'gradient' && p.mask)
+  assert.ok(masked && masked.source !== masked.mask)
+  assert.ok(text.includes('mask.save("' + masked.mask + '")'))
 })
 test('Versioned item recolors use a common source and different destinations', () => {
   const colors = examples(read('2d-item')).filter(p => p.action === 'recolor' && p.type === 'item')

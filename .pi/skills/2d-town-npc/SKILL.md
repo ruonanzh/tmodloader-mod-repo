@@ -42,9 +42,11 @@ Example: compare the Guide's body, map head and dialogue portrait.
 }
 ```
 
-Check which variant the game displays.
+Check which textures the game uses for the requested change.
 A resident can have separate normal and Shimmer textures.
 Town pets can have several appearances.
+
+Edit only the textures that affect the requested appearance.
 
 The Guide's body sheet measures 40 × 1456 pixels.
 It contains 26 frames of 40 × 56 pixels.
@@ -88,11 +90,32 @@ Example: recolor the complete Guide sheet in violet.
 }
 ```
 
-Use a mask when only the clothing should change.
+Example: change three shirt colors on the Guide's normal
+sprite sheet to dark green. Keep the hair and skin unchanged.
 
-Match the [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads)
-to the selected appearance.
-Check the dialogue portrait separately when the mod uses one.
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "<Guide_Default_png>",
+  "mode": "map",
+  "map": {
+    "#A7A67D": "#336F5A",
+    "#C6C4AA": "#4D977D",
+    "#686854": "#1F4A3A"
+  },
+  "out": "your_mods/star/.preview/guide_green_v1.png"
+}
+```
+
+If clothing shares colors with other parts, see
+[recolor a selected area](../2d-static/SKILL.md#recolor-a-selected-area).
+
+Update the [map head](../2d-icon/SKILL.md#npc-and-boss-map-heads)
+or dialogue portrait only if the game uses it
+and the requested change affects it.
 
 ## Generate with AI
 

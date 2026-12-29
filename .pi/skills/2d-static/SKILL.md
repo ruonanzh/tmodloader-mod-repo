@@ -42,7 +42,13 @@ Consider recoloring a similar vanilla image.
 ## Recolor an image
 
 Use `process_2d_asset` for offline recoloring.
-Use a mask for selected pixels.
+
+- Use `hue` to change the overall color.
+- Use `map` to replace specific colors.
+- Use `gradient` to apply a new color range based on brightness.
+
+If other parts share the colors you want to change,
+use a mask to limit the change to the selected area.
 
 ### Map
 
@@ -102,6 +108,43 @@ Example: give the flame sword an icy blue palette.
   "mode": "gradient",
   "gradient": ["#07182C", "#127BC5", "#9CEFFF", "#FFFFFF"],
   "out": "your_mods/flame/.preview/sword_v3.png"
+}
+```
+
+### Recolor a selected area
+
+Example: change the Shimmer Guide's clothing to dark green.
+Some clothing and shoe pixels share the same gray.
+Use a mask that selects the clothing and excludes the shoes.
+
+Example: make the clothing mask with Pillow. These colors and rows apply to this sheet only.
+
+```python
+from PIL import Image
+
+src = Image.open("<Guide_Shimmered_png>").convert("RGBA")
+mask = Image.new("RGBA", src.size)
+colors = set("393939 686868 2C2C2C 242424 303030 464646 1D1D1D 4F5242 568256 435E43 90B290 738399 676C70".split())
+for y in range(src.height):
+    for x in range(src.width):
+        r, g, b, a = src.getpixel((x, y))
+        color = f"{r:02X}{g:02X}{b:02X}"
+        if a and color in colors and not (color == "686868" and y % 56 >= 44):
+            mask.putpixel((x, y), (255, 255, 255, 255))
+mask.save("<clothing_mask_png>")
+```
+
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "image",
+  "source": "<Guide_Shimmered_png>",
+  "mask": "<clothing_mask_png>",
+  "mode": "gradient",
+  "gradient": ["#142F25", "#285C49", "#4F997F"],
+  "out": "your_mods/star/.preview/guide_shimmer_v1.png"
 }
 ```
 

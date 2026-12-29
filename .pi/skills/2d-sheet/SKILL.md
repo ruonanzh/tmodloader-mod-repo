@@ -28,10 +28,15 @@ Example: compare three ore tile sheets.
 }
 ```
 
-Measure and sample colors from the original-size PNG.
-Use `inspect_game_api` and `inspect_game_code` to verify the loading key, registration and draw calls.
-Record the canvas, sampled rectangles, grid origin, pixel block size, anchor, flips, layers and related files.
-For sheets, map each state to its frame, stride and visible area. Never infer frame count from aspect ratio.
+For a recolor, use the original sprite sheet.
+Keep its dimensions, frame layout and transparency.
+
+When creating or changing a layout, check the frame size,
+spacing, layers and draw position.
+Use `inspect_game_api` and `inspect_game_code`
+when the layout or drawing behavior is unclear.
+
+Do not infer the frame count from the aspect ratio alone.
 
 For vanilla NPCs, check `npcFrameCount` in
 [NPCs](../../../docs/game-data/npcs.tsv),

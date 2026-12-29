@@ -81,10 +81,12 @@ Use `preview_2d_asset` with `wearable` to check these layers together on a chara
 - [Mounts](../2d-mount/SKILL.md) for mount layers, riding previews and matching icons.
 - [UI](../ui/SKILL.md#ui-and-mod-artwork) for panels, HUD elements and presentation artwork.
 
-Use [static images](../2d-static/SKILL.md) to recolor, generate or check an individual image.
+Use [static images](../2d-static/SKILL.md) to recolor
+an image or a complete sprite sheet, or to generate
+or check a static image.
 
-Before you draw or modify pixels with a script,
-read [scripted drawing](../2d-drawing/SKILL.md).
+Read [scripted drawing](../2d-drawing/SKILL.md)
+when you need to draw new artwork or redraw part of a sprite.
 
 Use [character animation](../2d-animation/SKILL.md)
 to create and approve a starting frame for an NPC,
@@ -230,8 +232,12 @@ If generation is unavailable, use an approved local image or report the missing 
 
 ## Review the artwork
 
-Review the result at native size. Compare it with the original when available.
-Check silhouette, shading, pixel scale and transparency.
+Review the result at native size.
+For a recolor, check the changed area and the parts
+that the player wants to keep.
+
+For new artwork, check silhouette, shading,
+pixel scale and transparency.
 
 Check the revised PNG with `preview_2d_asset`. Use `image` for a sheet with a custom layout.
 
@@ -252,6 +258,7 @@ For a new or changed item that uses a vanilla texture directly, follow [item art
 Use only the files returned for the selected design.
 
 Run `validate_mod` and follow [mod-creator](../mod-creator/SKILL.md) for testing and delivery.
-Check loading, the affected view, an unchanged case and restoration after disabling the change.
+For approved game client tests, check loading, the affected view,
+an unchanged case and restoration after disabling the change.
 If the client differs from the preview, verify the packaged path and drawing code. Restore the previous result if the revision fails.
 Report build and server evidence separately from client observations. Include log or screenshot paths and list pending visual checks.
