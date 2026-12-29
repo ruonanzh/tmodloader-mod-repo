@@ -627,7 +627,7 @@ function assertNameConflict(result, suggestedName) {
     "FAIL: " + result.details.detail,
     `Suggested internal name: ${suggestedName}.`,
     "The existing mod was left unchanged.",
-    "NEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod, repeat the relevant tests and retry install_mod. For an existing mod or uncertain ownership, stop and report the conflict.",
+    "NEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod and retry install_mod after validation passes. For an existing mod or uncertain ownership, stop and report the conflict.",
   ]);
 }
 

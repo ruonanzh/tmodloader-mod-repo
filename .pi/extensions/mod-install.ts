@@ -26,7 +26,7 @@ export default function register(pi: ExtensionAPI) {
     promptGuidelines: [
       "Use install_mod with action=install only when the player explicitly requests installation or an update to the game copy. First ensure validate_mod passed for this version.",
       "Design approval alone does not authorize install_mod. Keep the validated project in the workspace unless the player requested installation.",
-      "When install_mod suggests an available internal name for a new mod, follow mod-installer to rename, rebuild, test and retry automatically. Preserve existing mods and their identities.",
+      "When install_mod suggests an available internal name for a new mod, follow mod-installer to rename, validate and retry automatically. Preserve existing mods and their identities.",
       "After install_mod reports a verified installation, use the display name when you tell the player how to find the mod in Manage Mods. Follow the reported next step. Installation and enablement do not confirm successful loading.",
       "Use install_mod with action=uninstall when the player requests removal.",
     ],
@@ -53,7 +53,7 @@ export default function register(pi: ExtensionAPI) {
       } catch (e) {
         toolFailure(e);
         if (e instanceof NameConflict) {
-          const text = `FAIL: ${e.message}\nSuggested internal name: ${e.suggestedName}.\nThe existing mod was left unchanged.\nNEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod, repeat the relevant tests and retry install_mod. For an existing mod or uncertain ownership, stop and report the conflict.`;
+          const text = `FAIL: ${e.message}\nSuggested internal name: ${e.suggestedName}.\nThe existing mod was left unchanged.\nNEXT: For a new mod, follow mod-installer to rename the internal identity. Run validate_mod and retry install_mod after validation passes. For an existing mod or uncertain ownership, stop and report the conflict.`;
           return {
             content: [{ type: "text" as const, text }],
             details: {

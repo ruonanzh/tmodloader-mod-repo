@@ -131,11 +131,11 @@ if (!Main.dedServ)
 
 Check the loading side before you look up a registered type.
 For example, tModLoader registers `ModDust` only on clients.
-Test independent logic separately. Check drawing, input and visible effects on a client.
+Drawing, input and visible effects require a game client.
 
 ## Test multiplayer behavior
 
-Choose checks that match the requested behavior.
+For approved multiplayer tests, choose checks that match the requested behavior.
 
 - Player effects. Check the affected player and an unaffected player.
 - Shared actions. Check that the action occurs once and other players receive the result.

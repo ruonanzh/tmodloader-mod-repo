@@ -188,6 +188,6 @@ Example: preview both actions from the combined sheet.
 Use the returned frame size and bottom margin
 for game integration.
 Keep the original pixel grid.
-Check the transition between actions in the game.
+For approved game client tests, check the transition between actions.
 
 Share the Animation Art Card and the finished sprite sheet.

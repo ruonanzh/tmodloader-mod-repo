@@ -217,5 +217,6 @@ See [multiplayer](../multiplayer/SKILL.md).
 
 Use NPC `SaveData()` and `LoadData()` for custom resident state.
 Use a `ModSystem` for progression that belongs to the world rather than one resident.
-Test first move-in, death and return, and save and reload if the requested feature depends on those transitions.
+For approved tests, check first move-in, death and return,
+and save and reload when relevant.
 Use NPC synchronization for custom state that clients need immediately.

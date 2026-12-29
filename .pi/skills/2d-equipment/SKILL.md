@@ -20,8 +20,8 @@ Check for a glow layer before treating a 448-row texture as one coat.
 Preserve empty cells. Check the torso, shoulders and arms together.
 If a sleeve crosses the wrong shoulder, check the layer and cell mapping before redrawing.
 
-Check movement, dyes, vanity overrides and removal in the game
-when they affect the requested design.
+For approved game client tests, check movement, dyes,
+vanity overrides and removal when relevant.
 
 ## Find the worn texture
 
@@ -258,7 +258,7 @@ Preview the revised PNG with the other selected equipment.
 ```
 
 The preview is an offline simulation.
-Check custom drawing and animation in the game when needed.
+For approved game client tests, check custom drawing and animation.
 
 ### Deliver the design card
 

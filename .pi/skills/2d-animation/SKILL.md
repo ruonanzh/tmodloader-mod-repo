@@ -452,7 +452,7 @@ Follow the relevant coding examples:
 - [Pets and minions](../summon/SKILL.md#animate-a-companion)
 - [Mounts](../mount/SKILL.md#animate-a-mount)
 
-Check action transitions and both facing directions in the game.
+For approved game client tests, check action transitions and both facing directions.
 
 ## Deliver the animation card
 

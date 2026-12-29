@@ -375,5 +375,6 @@ Show the current version and explain any suggested changes. Wait for approval be
 Use [Mod Page](../mod-page/SKILL.md) feedback to identify the view and frame to revise.
 Keep the previous version. Use a new output path and repeat the checks and delivery for each revision.
 
-Run in-game checks for loading, each affected view, an unchanged item and restoration after disabling the change.
+For approved game client tests, check loading, each affected view,
+an unchanged item and restoration after disabling the change.
 Report client observations separately from simulations and compilation results. If a view differs, check the binding and sampled rectangle.

@@ -1,5 +1,7 @@
 # Test tModLoader mods without a window
 
+Run headless tests only when the player explicitly requests or approves them.
+
 Run `validate_mod` first. Use the same tModLoader installation and run the commands from the workspace root with Node.js from Pi Desktop. Run only trusted code. The runner uses disposable directories, but mod code can still access local files.
 
 Each example uses the [muted game settings](../../reference/effect-tests/config.json).

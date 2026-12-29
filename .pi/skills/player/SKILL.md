@@ -96,6 +96,6 @@ public override void PostUpdateEquips()
 
 ## Save and synchronize custom values
 
-Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that should persist on a character. Use stable keys and a deliberate default for missing keys. Test loading characters saved before the feature existed. Keep temporary equipment flags out of character data. If a value belongs to the world, use `ModSystem` world data hooks.
+Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that should persist on a character. Use stable keys and a deliberate default for missing keys. Handle missing values in characters saved before the feature existed. Keep temporary equipment flags out of character data. If a value belongs to the world, use `ModSystem` world data hooks.
 
 Follow [multiplayer](../multiplayer/SKILL.md). A bonus derived from equipment can be computed where that equipment update runs. If another player or the server needs custom state, use `SyncPlayer()` for joining players and `CopyClientState()` with `SendClientChanges()` to detect relevant local changes. Send the required data with a `ModPacket` and apply it in `HandlePacket()`. For shared effects, validate requests and apply the accepted change on the server. Save hooks deal with disk state. Network hooks deal with joined players.

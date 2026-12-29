@@ -24,5 +24,5 @@ These tables cover base content loaded by tModLoader without player mods.
 ## Examples and tests
 
 - [Gameplay mod](../reference/example_mod/clay_recipe/src/EarthToClay/) for a recipe with DirtBlock and ClayBlock.
-- [Server tests](../tools/headless-test/README.md) for recipe registration and world state.
+- [Headless tests](../.pi/skills/headless-test/SKILL.md) for player-approved gameplay tests.
 - [World generation](../tools/world/README.md) for candidate saves, terrain surveys and selection.

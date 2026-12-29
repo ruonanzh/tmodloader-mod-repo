@@ -132,6 +132,7 @@ The two preview images show the first pose of the first action.
 {"type":"mount","source":{"back":"your_mods/star/.preview/bee_v1.png","backExtra":"your_mods/star/.preview/wings_v1.png"},"frames":11,"heightBoost":16,"playerYOffsets":16,"actions":{"Flight":[5,6,7,8,9,10],"Idle":[0]}}
 ```
 
-Check the rider and layer order in the game.
+Check the rider and layer order in the Mount Art Card.
+For approved game client tests, compare the result with the riding preview.
 Share the Mount Art Card, the selected sheet and the icons. Include the Animation Art Card when available.
 Use the mounted character PNG in chat and on the Mod Page.

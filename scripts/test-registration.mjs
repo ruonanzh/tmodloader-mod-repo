@@ -169,7 +169,7 @@ test("setup checks paths before the selected runtime and rechecks after guidance
   assert.match(text, /105600/);
   assert.match(text, /1281930/);
   assert.match(text, /Terraria Content/);
-  assert.match(skill("mod-page"), /required tModLoader version, isolated test saves and how to disable/);
+  assert.match(skill("mod-page"), /required tModLoader version and how to disable/);
   assert.doesNotMatch(text, /`pack`/);
 });
 
@@ -188,8 +188,8 @@ test("creation separates questions, proposals, implementation and game evidence"
   assert.match(text, /save and load paths/i);
   assert.doesNotMatch(text, /recipe 7|recipes\.json|run\.ts \S+ world/);
   assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
-  assert.match(text, /explicitly requests or approves headless testing[\s\S]*\.\.\/headless-test\/SKILL\.md/i);
-  assert.match(text, /do not ask for test approval or read that skill/i);
+  assert.match(text, /approved headless tests[\s\S]*\.\.\/headless-test\/SKILL\.md/i);
+  assert.match(text, /do not ask for test approval[\s\S]*do not read that skill/i);
   assert.doesNotMatch(text, /reference\/effect-tests|tools\/headless-test/);
   assert.doesNotMatch(text, /for gameplay code, test in tModLoader/i);
   assert.doesNotMatch(text, /resource_pack|pack\/pack\.json/);
@@ -213,7 +213,7 @@ test("installation distinguishes loader counts, project identity and behavior af
   const text = skill("mod-installer");
   assert.match(text, /current launch log/i);
   assert.match(text, /receipt/i);
-  assert.match(text, /fresh run/i);
+  assert.match(text, /after removal, ask the player to restart.*original behavior/i);
   assert.match(
     text,
     /without a writable bound mod directory|otherwise, summarize in text/i,
@@ -265,6 +265,17 @@ test("asset replies distinguish evidence, source paths and preview targets", () 
   assert.match(skill("mod-creator"), /tableKey/);
 });
 
+test("gameplay guides keep runtime checks conditional on player approval", () => {
+  for (const name of ["2d-item", "2d-animation", "2d-sheet", "2d-mount", "2d-equipment"]) {
+    assert.match(skill(name), /approved game client tests/i, name);
+  }
+  assert.match(skill("multiplayer"), /approved multiplayer tests/i);
+  assert.match(skill("town-npc"), /approved tests/i);
+  assert.doesNotMatch(skill("mod-installer"), /repeat any checks affected by the name change/i);
+  assert.match(readFileSync("docs/INDEX.md", "utf8"), /skills\/headless-test\/SKILL\.md/);
+  assert.match(readFileSync("tools/headless-test/README.md", "utf8"), /player explicitly requests or approves/i);
+});
+
 test("headless tests require separate approval and centralize the gameplay examples", () => {
   const creator = skill("mod-creator");
   const scripts = new Set();
@@ -277,9 +288,9 @@ test("headless tests require separate approval and centralize the gameplay examp
     assert.doesNotMatch(skill(name), /reference\/effect-tests|tools\/headless-test|I(Effect|World)Test/, name);
   }
   const guide = skill("headless-test");
-  for (const text of [creator, guide]) {
-    assert.match(text, /approval of the mod design does not authorize headless tests/i);
-  }
+  assert.match(creator, /headless, game client or multiplayer tests only when the player\s+explicitly requests or approves/i);
+  assert.match(creator, /approval of the mod design does not authorize these tests/i);
+  assert.match(guide, /approval of the mod design does not authorize headless tests/i);
   assert.match(guide, /only write or run headless tests if the player explicitly requests or approves/i);
   assert.match(guide, /repeat the affected tests/i);
   assert.match(guide, /Never copy player saves/i);

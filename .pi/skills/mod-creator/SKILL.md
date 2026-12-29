@@ -154,10 +154,13 @@ to keep single-player and multiplayer behavior compatible.
 Review the changes against the player's request.
 Run `validate_mod` before delivery.
 
-Only if the player explicitly requests or approves headless testing,
-follow [headless tests](../headless-test/SKILL.md).
-Approval of the mod design does not authorize headless tests.
-Otherwise, skip headless testing. Do not ask for test approval or read that skill.
+Run headless, game client or multiplayer tests only when the player
+explicitly requests or approves them.
+Approval of the mod design does not authorize these tests.
+Do not ask for test approval.
+
+For approved headless tests, follow [headless tests](../headless-test/SKILL.md).
+Otherwise, do not read that skill.
 
 For presets, inspect the actual saved character or selected world.
 For mixed projects, check each applicable part.

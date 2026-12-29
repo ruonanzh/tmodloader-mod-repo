@@ -145,7 +145,7 @@ Create the `UserInterface` and `UIState` on the client. Put the panel and button
 
 Open and close the panel with `UserInterface.SetState(state)` and `SetState(null)`. Call `UserInterface.Update(gameTime)` from `ModSystem.UpdateUI()` while the panel is open. Draw the interface with `UserInterface.Draw()` inside its layer. Supply the UI game time and `Main.spriteBatch`.
 
-While the pointer is over an interactive panel, set `Main.LocalPlayer.mouseInterface = true` during the UI update so the gameplay input path can suppress click-through. Scope this to the interactive area. Clear the current UI state on world unload and release references on mod unload. Test closing through every supported path.
+While the pointer is over an interactive panel, set `Main.LocalPlayer.mouseInterface = true` during the UI update so the gameplay input path can suppress click-through. Scope this to the interactive area. Clear the current UI state on world unload and release references on mod unload. Handle every supported way to close the UI.
 
 ## Change an existing interface
 
