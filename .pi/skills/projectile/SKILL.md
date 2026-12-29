@@ -77,6 +77,55 @@ public sealed class ArcStaff : ModItem
 
 When reusing vanilla behavior, call `Projectile.CloneDefaults(ProjectileID.SomeType)` before your overrides. Set `AIType` to that ID when the vanilla AI checks the projectile type. Check type-specific sets, frames and side effects separately. Cloning defaults leaves the new projectile's ID in place.
 
+## Set the facing direction
+
+The default projectile drawing code flips the texture
+horizontally when `Projectile.spriteDirection` is -1.
+
+Example: the original sprite faces right.
+
+```csharp
+Projectile.spriteDirection = Projectile.direction;
+```
+
+Example: the original sprite faces left.
+
+```csharp
+Projectile.spriteDirection = -Projectile.direction;
+```
+
+For a rotating projectile, check the original orientation
+and the rotation applied by the AI.
+
+For custom drawing, select the flip and rotation origin
+for the actual sprite.
+
+## Align a grounded projectile
+
+For a pet or minion that walks on the ground,
+check a standing frame with `on_ground`.
+
+Use the visible foot position to calculate the offset.
+For default drawing at scale 1 without rotation:
+
+```text
+footY = frameHeight - bottomMargin
+DrawOriginOffsetY = Projectile.height - footY
+```
+
+Example: a 40-pixel frame has 2 transparent pixels
+below the feet. The projectile hitbox is 28 pixels high.
+
+```csharp
+DrawOriginOffsetY = Projectile.height - (40 - 2);
+```
+
+Keep the same ground anchor throughout the walk cycle.
+
+For custom drawing, align the sprite's feet with
+`Projectile.Bottom` and choose the rotation origin
+separately.
+
 ## Choose a hook
 
 | Hook | Use |

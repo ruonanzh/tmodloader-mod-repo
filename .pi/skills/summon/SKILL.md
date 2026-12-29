@@ -12,7 +12,9 @@ Use an [item](../item/SKILL.md) to summon a [projectile](../projectile/SKILL.md)
 - Minion. Set the slot cost and targeting behavior. Keep the minion alive while its owner has the buff.
 - Sentry. Set `Projectile.sentry`, use the sentry lifetime and update the owner's turret count.
 
-Check the owner before spawning a companion in [multiplayer](../multiplayer/SKILL.md). See [pet poses](../2d-projectile/SKILL.md) for animation.
+Check the owner before spawning a companion in [multiplayer](../multiplayer/SKILL.md).
+Follow [pet, minion and sentry artwork](../2d-projectile/SKILL.md)
+for textures, animation and previews.
 
 ## Inspection examples
 
@@ -46,10 +48,17 @@ public override void SetDefaults()
 
 ## Animate a companion
 
-Use [character animation](../2d-animation/SKILL.md) for new artwork.
-Check the [item and buff icons](../2d-icon/SKILL.md) that accompany the summon.
+Use [projectile artwork](../2d-projectile/SKILL.md)
+for references, recoloring and animation.
+
 Set the frame count in `ModProjectile.SetStaticDefaults()`.
-Select a frame in the projectile's existing AI.
+Select a frame in the projectile's AI.
+
+For a companion that walks on the ground, follow
+[projectile drawing](../projectile/SKILL.md#align-a-grounded-projectile).
+
+Check the [item and buff icons](../2d-icon/SKILL.md)
+that accompany the summon.
 
 ### Flying pet
 
