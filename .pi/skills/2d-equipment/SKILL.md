@@ -29,18 +29,18 @@ Match the item key in [equipment.tsv](../../../docs/game-data/equipment.tsv) to 
 The item ID selects the inventory icon. Use the slot value for the worn texture.
 Check each populated slot. A pair of gloves can use both hands.
 
-| Equipment column | EquipType | Texture prefix in Images |
-|---|---|---|
-| handOnSlot | HandsOn | `Acc_HandsOn` |
-| handOffSlot | HandsOff | `Acc_HandsOff` |
-| frontSlot | Front | `Acc_Front` |
-| shoeSlot | Shoes | `Acc_Shoes` |
-| waistSlot | Waist | `Acc_Waist` |
-| shieldSlot | Shield | `Acc_Shield` |
-| neckSlot | Neck | `Acc_Neck` |
-| faceSlot | Face | `Acc_Face` |
-| balloonSlot | Balloon | `Acc_Balloon` |
-| beardSlot | Beard | `Acc_Beard` |
+| Equipment column | EquipType | Texture prefix in Images | Preview key |
+|---|---|---|---|
+| handOnSlot | HandsOn | `Acc_HandsOn` | `handsOn` |
+| handOffSlot | HandsOff | `Acc_HandsOff` | `handsOff` |
+| frontSlot | Front | `Acc_Front` | `front` |
+| shoeSlot | Shoes | `Acc_Shoes` | `shoes` |
+| waistSlot | Waist | `Acc_Waist` | `waist` |
+| shieldSlot | Shield | `Acc_Shield` | `shield` |
+| neckSlot | Neck | `Acc_Neck` | `neck` |
+| faceSlot | Face | `Acc_Face` | `face` |
+| balloonSlot | Balloon | `Acc_Balloon` | `balloon` |
+| beardSlot | Beard | `Acc_Beard` | `beard` |
 
 For new hand accessories, use the composite sheets under `Images/Accessories/`.
 Check the arm cells in `PlayerDrawLayers`. For balloons, check the attachment point and animation.
@@ -70,19 +70,19 @@ Example: recolor the worn Cobalt Shield. Item 156 uses shield slot 1.
 `preview_2d_asset`
 
 ```json
-{"type":"image","source":"your_mods/star/.preview/shield_v1.png"}
+{"type":"wearable","source":{"shield":"your_mods/star/.preview/shield_v1.png"}}
 ```
 
-For the slots in this table, check the complete sheet with `image`.
-Check the worn position and overlap in the game.
+Use `image` to inspect the complete sheet.
+Use `wearable` to check its position and overlap on the character.
 
 ## Try on the equipment
 
 Use `preview_2d_asset` to preview vanilla references
 and new or modified worn textures.
 
-Use the worn sprite sheets for `head`, `body`, `legs`,
-`back` and `wings`.
+Use the worn sprite sheets for the selected equipment slots.
+Preview related layers together.
 See [inventory icons](../2d-icon/SKILL.md#inventory-icons) for the matching icon
 and [item artwork](../2d-item/SKILL.md) for its in-game views.
 
@@ -145,6 +145,80 @@ cells in the original sprite sheets.
   }
 }
 ```
+
+Example: Both hands of a pair of gloves.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "handsOn": "<Acc_HandsOn_10_png>",
+    "handsOff": "<Acc_HandsOff_5_png>"
+  }
+}
+```
+
+Example: A mask, beard and scarf.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "face": "your_mods/star/.preview/mask_v1.png",
+    "beard": "your_mods/star/.preview/beard_v1.png",
+    "neck": "your_mods/star/.preview/scarf_v1.png"
+  }
+}
+```
+
+Example: A belt and boots with armor.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "body": "your_mods/star/.preview/armor_v1.png",
+    "legs": "your_mods/star/.preview/legs_v1.png",
+    "waist": "your_mods/star/.preview/belt_v1.png",
+    "shoes": "your_mods/star/.preview/boots_v1.png"
+  }
+}
+```
+
+Example: Front and back accessories.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "front": "your_mods/star/.preview/front_v1.png",
+    "back": "your_mods/star/.preview/backpack_v1.png"
+  }
+}
+```
+
+Example: A balloon.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "balloon": "your_mods/star/.preview/balloon_v1.png"
+  }
+}
+```
+
+Check the attachment point and movement in the Art Card.
 
 ### Check the worn appearance
 

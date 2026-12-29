@@ -73,7 +73,7 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.ok(!local.properties.tileSize && !local.properties.states);
     const preview = definitions.find(t => t.name === "preview_2d_asset").parameters;
     assert.deepEqual(preview.required, ["type", "source"]);
-    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "bodyFrame", "duration", "frame", "frames", "heightBoost", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
+    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "appearance", "bodyFrame", "duration", "frame", "frames", "heightBoost", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
     assert.deepEqual(preview.properties.type.anyOf.map(v=>v.const), ["image","on_ground","item","animated_item","animation","food","furniture","block","grass","wall","wearable","mount"]);
     for (const props of [referenceParams,preview.properties]) {
       assert.ok(props.tileSize && props.states);
@@ -83,8 +83,14 @@ test("the trusted workspace exposes direct art tools without loading project art
     const [file, outfit, mount] = preview.properties.source.anyOf;
     assert.deepEqual(Object.keys(mount.properties).sort(), ["back","backExtra","front","frontExtra"]);
     assert.equal(file.type, "string");
-    assert.deepEqual(Object.keys(outfit.properties).sort(), ["back", "body", "head", "legs", "wings"]);
-    assert.ok(Object.values(outfit.properties).every(slot => slot.type === "string"));
+    const { player, ...slots } = outfit.properties;
+    assert.deepEqual(Object.keys(slots).sort(), [
+      "back", "balloon", "beard", "body", "face", "front", "hair", "hairAlt",
+      "handsOff", "handsOn", "head", "legs", "neck", "shield", "shoes", "waist", "wings",
+    ]);
+    assert.ok(Object.values(slots).every(slot => slot.type === "string"));
+    assert.equal(player.additionalProperties.type, "string");
+    assert.deepEqual(preview.properties.appearance.properties.hairMode.anyOf.map(v => v.const), ["full", "hat", "hide"]);
     const registered = definitions.map((tool) => tool.name);
     assert.equal(registered.includes("subagent"), false);
     assert.deepEqual(

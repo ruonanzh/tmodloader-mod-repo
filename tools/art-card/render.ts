@@ -366,10 +366,14 @@ function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable
     { label: "Use item", frames: [1, 2, 3, 4] },
     { label: "Jump", frames: [5] },
   ];
-  if (!mount && cells.length > 20)
+  if (!mount && worn.some(p => p.slot === "Wings"))
     actions.push({ label: "Wings", frames: [20, 21, 22, 23] });
+  const hasBalloon = !mount && worn.some(p => p.slot === "Balloon" && readPngSize(p.png).height === 224);
+  if (hasBalloon)
+    actions.push({ label: "Balloon", frames: [0,1,2,3].map(i => cells.length - 4 + i) });
+  const composite = new Set(worn.filter(p => !mount && p.slot !== "Wings" && readPngSize(p.png).width === 360).map(p => p.slot));
   const grid = (slot: string) =>
-    mount ? Math.min(cells.length, 6) : slot === "Body" ? 9 : slot === "Wings" ? 4 : 5;
+    mount ? Math.min(cells.length, 6) : composite.has(slot) ? 9 : slot === "Wings" || slot === "Balloon" ? 4 : 5;
   // One CSS timeline drives all three characters and the source sheet markers.
   function pose(i: number) {
     const vars = [`--pose:${i}`];
@@ -395,7 +399,7 @@ function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable
       if (frames.length === 1) return `${selector(label)}{${pose(frames[0])}}`;
       const steps = actionSteps(frames, pose);
       return `@keyframes ${name}{${steps}100%{${pose(frames[0])}}}
-${selector(label)}{animation:${name} ${frames.length * 140}ms steps(1,end) infinite}`;
+${selector(label)}{animation:${name} ${frames.length * (!mount && title === "Balloon" ? 200 : 140)}ms steps(1,end) infinite}`;
     })
     .join("\n");
   return `<style>
@@ -442,7 +446,7 @@ ${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:ch
 <div class="bar">${mount ? "Mount" : "Equipment"} · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
 <div class="choice">${actions.map((a,i) => choice(actionId(a.label,i), escape(a.label), mount ? i === 0 : a.label === "Walk")).join("")}<label><input type="checkbox" name="pause"><span>Pause</span></label></div>
 <div class="lineup">${(mount ? ["Unmounted", "Mount", "Right", "Left"] : ["Unequipped", "Right", "Left"]).map((label) => `<figure><figcaption>${label}</figcaption><div><i class="sprite"></i></div></figure>`).join("")}</div>
-<div class="choice steps">Frame ${cells.map((_, i) => choice(i, mount ? String(i) : i < 20 ? String(i + 1) : "W" + (i - 19))).join("")}</div>
+<div class="choice steps">Frame ${cells.map((_, i) => choice(i, mount ? String(i) : i < 20 ? String(i + 1) : hasBalloon && i >= cells.length - 4 ? "B" + (i - cells.length + 5) : "W" + (i - 19))).join("")}</div>
 <h2>${mount ? "Mount layers" : "Equipment"}</h2>
 ${
   worn.length > 1
@@ -458,15 +462,15 @@ ${worn
     const { width: w, height: h } = readPngSize(png);
     const wing = slot === "Wings",
       cols = grid(slot);
-    const cw = mount || wing ? w : 40,
+    const cw = composite.has(slot) ? 40 : w,
       ch = mount ? h / cells.length : wing ? Math.floor(h / 4) : 56;
-    const scale = slot === "Body" || wing ? 1 : 2;
+    const scale = composite.has(slot) || wing ? 1 : 2;
     const size = `width:${cw * scale}px;height:${ch * scale}px`;
     const url = "data:image/png;base64," + png.toString("base64");
-    const count = mount ? cells.length : slot === "Body" ? 36 : wing ? 4 : 20;
+    const count = mount ? cells.length : wing ? 4 : Math.ceil(h / ch) * (composite.has(slot) ? cols : 1);
     const gridCells = Array.from({ length: count }, (_, i) => {
-      const x = slot === "Body" ? i % cols : 0,
-        y = slot === "Body" ? Math.floor(i / cols) : i;
+      const x = composite.has(slot) ? i % cols : 0,
+        y = composite.has(slot) ? Math.floor(i / cols) : i;
       return `<i style="${size};background-repeat:no-repeat;background-size:${w * scale}px ${h * scale}px;background-position:${-x * cw * scale}px ${-y * ch * scale}px"></i>`;
     }).join("");
     const markers = cells[0][slot]

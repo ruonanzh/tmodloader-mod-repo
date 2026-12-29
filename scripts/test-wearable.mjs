@@ -188,11 +188,8 @@ test(
       writeFileSync(join(cwd, source[slot]), encodePng(image));
     }
     const first = await render(cwd, { head: source.head });
-    assert.match(first.content[0].text, /PASS\nOffline equipment preview\./);
-    assert.match(
-      first.content[0].text,
-      /Image 1.*7×.*head v1.png.*40 × 56/s,
-    );
+    assert.match(first.content[0].text, /PASS\nOffline character preview\./);
+    assert.match(first.content[0].text, /Image 1.*7×.*head v1.png.*40 × 56/s);
     assert.deepEqual(
       first.content.map((c) => c.type),
       ["text", "image", "text", "image", "text"],
@@ -263,6 +260,35 @@ test(
     assert.match(all.content.at(-1).text, /WARN: .*head v1\.png.*pixelate/);
     assert.match(all.content.at(-1).text, /WARN: .*wings v1\.png/);
     assert.doesNotMatch(all.content.at(-1).text, /WARN: .*legs v1\.png/);
+    const balloon = dir + "/balloon.png";
+    const hair = dir + "/hair.png";
+    writeFileSync(join(cwd, balloon), encodePng(newImage(52, 224)));
+    writeFileSync(join(cwd, hair), encodePng(newImage(42, 784)));
+    const mixedSlots = await render(cwd, {
+      ...source,
+      balloon,
+      hair,
+      handsOn: source.body,
+      player: { Player_0_6: source.body },
+    });
+    const mixedCard = readFileSync(join(cwd, mixedSlots.details.card), "utf8");
+    assert.match(mixedCard, /@keyframes wear-balloon/);
+    assert.match(mixedCard, /name="pose" value="27"/);
+    assert.match(mixedCard, /--HandsOn0:translate\(200%,0%\)/);
+    assert.match(mixedCard, /data-slot="Player_0_6"/);
+    assert.match(
+      mixedSlots.content[0].text,
+      /Balloon:.*52 × 56.*Hair:.*42 × 56/s,
+    );
+    assert.doesNotMatch(mixedSlots.content[2].text, /undefined/);
+    const fixed = await render(cwd, { balloon: source.legs });
+    assert.doesNotMatch(
+      readFileSync(join(cwd, fixed.details.card), "utf8"),
+      /@keyframes wear-balloon/,
+    );
+    await assert.rejects(
+      render(cwd, { player: { Player_0_6: "your_mods/Other/shirt.png" } }),
+    );
     const cache = ".preview/terraria-assets-v1";
     mkdirSync(join(cwd, cache), { recursive: true });
     const back = cache + "/Acc_Back_9_HivePack_0d67e42f.png";
@@ -286,3 +312,98 @@ test(
     await assert.rejects(render(cwd, source.head));
   },
 );
+
+test("wearable draws accessories, composite gloves and offhand balloon frames", async () => {
+  const { tryOn } = await import("../tools/player/try-on.mjs");
+  const blank = newImage(40, 1120);
+  for (const slot of [
+    "front",
+    "shoes",
+    "waist",
+    "shield",
+    "neck",
+    "face",
+    "beard",
+    "handsOn",
+    "handsOff",
+    "balloon",
+  ]) {
+    const gloves = slot.startsWith("hands");
+    const balloon = slot === "balloon";
+    const sheet = newImage(
+      gloves ? 360 : balloon ? 52 : 40,
+      gloves || balloon ? 224 : 1120,
+    );
+    const mark = (x, y) =>
+      sheet.rgba.writeUInt32BE(0xdeadbeff, (y * sheet.width + x) * 4);
+    if (gloves) mark(96, slot === "handsOn" ? 20 : 132);
+    else if (balloon) for (let i = 0; i < 4; i++) mark(24 + i, i * 56 + 5);
+    else mark(16, 20);
+    const { bare, frames } = await tryOn({ [slot]: sheet }, () => blank);
+    assert.ok(frames[0][0].rgba.includes(Buffer.from("deadbeff", "hex")), slot);
+    assert.equal(bare.rgba.some(Boolean), false);
+    if (balloon)
+      assert.equal(
+        new Set(frames.map(([f]) => f.rgba.toString("hex"))).size,
+        4,
+      );
+  }
+});
+
+test("wearable replaces resolved body textures and uses the selected hair and tint", async () => {
+  const { tryOn } = await import("../tools/player/try-on.mjs");
+  const blank = newImage(40, 1120);
+  const hair = newImage(40, 784),
+    shirt = newImage(360, 224);
+  hair.rgba.writeUInt32BE(0xffffffff, 4 * (40 * 12 + 20));
+  shirt.rgba.writeUInt32BE(0xffffffff, 4 * (360 * 28 + 18));
+  for (const mode of ["full", "hat", "hide"]) {
+    const { bare, frames } = await tryOn(
+      {
+        head: blank,
+        [mode === "full" ? "hair" : "hairAlt"]: hair,
+        Player_0_6: shirt,
+      },
+      (name) => (name === "Player_Hair_65" ? hair : blank),
+      0,
+      {
+        hairStyle: 65,
+        hairMode: mode,
+        hairColor: "#abc123",
+        shirtColor: "#123456",
+      },
+    );
+    const has = (f, hex) => f.rgba.includes(Buffer.from(hex, "hex"));
+    assert.ok(has(bare, "abc123ff"));
+    assert.equal(has(frames[0][0], "abc123ff"), mode !== "hide");
+    assert.ok(has(frames[0][0], "123456ff"));
+    assert.ok(!has(bare, "123456ff"));
+  }
+});
+
+test("a covered player shirt remains visible in the separate parts image", async () => {
+  const { tryOn, inspectionImages } =
+    await import("../tools/player/try-on.mjs");
+  const shirt = newImage(360, 224);
+  shirt.rgba.writeUInt32BE(0xfc2345ff, (360 * 20 + 14) * 4);
+  const parts = { Player_0_6: shirt, body: newImage(360, 224) };
+  const view = await tryOn(parts, () => newImage(360, 224));
+  const { equipment, comparison } = await inspectionImages(parts, view);
+  const color = Buffer.from("fc2345ff", "hex");
+  assert.ok(decodePng(equipment).rgba.includes(color));
+  assert.ok(!decodePng(comparison).rgba.includes(color));
+});
+
+test("the back half of a front accessory goes behind the arm", async () => {
+  const { tryOn } = await import("../tools/player/try-on.mjs");
+  const front = newImage(40, 1120),
+    handsOn = newImage(360, 224);
+  for (const x of [12, 25]) {
+    front.rgba.writeUInt32BE(0xff0000ff, (40 * 20 + x) * 4);
+    handsOn.rgba.writeUInt32BE(0x0000ffff, (360 * 20 + 80 + x) * 4);
+  }
+  const { frames } = await tryOn({ front, handsOn }, () => newImage(360, 224));
+  const sample = (x) => frames[0][0].rgba.readUInt32BE((80 * 28 + 20 + x) * 4);
+  assert.equal(sample(12), 0xff0000ff);
+  assert.equal(sample(25), 0x0000ffff);
+});

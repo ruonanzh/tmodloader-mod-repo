@@ -132,6 +132,13 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
       draw(hatHair, hairColor, hairOffset);
     }
   }
+  const accessory = (name, frame = { row: pose }) => {
+    const image = gear.accessories?.[name];
+    if (image) draw(image, WHITE, frame);
+  };
+  const hand = (name, frame) => {
+    if (gear.accessories?.[name]?.width === 360) accessory(name, frame);
+  };
   if (!hidesTopSkin) player(3, skin, composite ? torso : undefined);
   if (!hidesBottomSkin && !(legArmor && features.bottomOverridden)) player(10, skin);
 
@@ -156,12 +163,14 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
       player(13, shirt, backArm);
     }
   }
+  hand("handsOff", backArm);
   if (legArmor) {
     if (legs.slot !== 169) draw(legArmor, WHITE, { row: legRow, dx: legs.slot === 226 ? -6 : 0 });
   } else {
     player(11, tint(summary.pantsColor));
     player(12, tint(summary.shoeColor));
   }
+  accessory("shoes", { row: legRow });
   if (!torsoArmor && [3, 7, 8].includes(variant)) player(14, shirt);
 
   if (torsoArmor) {
@@ -174,6 +183,9 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
     }
   }
 
+  if (gear.accessories?.handsOff?.width !== 360) accessory("handsOff");
+  accessory("waist", { row: legRow });
+  accessory("neck");
   if (!helmet || !features.hideHead) {
     player(0, skin);
     player(1, WHITE);
@@ -190,6 +202,11 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
   if (hairMode === "full") draw(fullHair, hairColor, frontHairCrop);
   if (hairMode === "hat") draw(hatHair, hairColor, frontHairCrop);
   if (helmet && hairMode !== "full") drawHelmet();
+  accessory("beard");
+  accessory("face");
+  // PlayerDrawLayers splits front accessories at the center of the frame.
+  accessory("front", { row: pose, col: 0.5, width: 20, dx: 20 });
+  accessory("shield", { row: pose, width: gear.accessories?.shield?.width });
 
   if (composite) {
     const frontFrames = frontShoulderOverArm
@@ -217,6 +234,10 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
     if (armArmor) draw(armArmor);
   }
 
+  if (gear.accessories?.handsOn?.width === 360) hand("handsOn", frontArm);
+  else accessory("handsOn");
+  accessory("front", { row: pose, width: 20 });
+
   const stems = [...new Set(layers.map(({ texture }) => texture).filter((texture) => typeof texture === "string"))];
   const textures = new Map(await Promise.all(stems.map(async (stem) => {
     const image = await read(stem);
@@ -224,7 +245,9 @@ export async function renderBody(summary, gear, read, pose = 0, legRow = pose < 
     return [stem, image];
   })));
   for (const { texture, color, crop } of layers) {
-    stamp(canvas, textures.get(texture) ?? texture, color, crop);
+    const image = textures.get(texture) ?? texture;
+    gear.onLayer?.(image, crop);
+    stamp(canvas, image, color, crop);
   }
   return canvas;
 }

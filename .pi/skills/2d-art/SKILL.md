@@ -70,9 +70,11 @@ Choose by what the player sees. Check the drawing code if ownership is unclear.
 - [Enemies, critters and bosses](../2d-npc/SKILL.md) for sprite sheets, movement, body parts and boss phases.
 - [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, variants, walk cycles and map heads.
 - [Projectiles](../2d-projectile/SKILL.md) for arrows, bullets, magic projectiles, pets, minions and sentries.
-- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default. Use the [try-on preview](../2d-equipment/SKILL.md#try-on-the-equipment) for supported slots.
+- [Equipment](../2d-equipment/SKILL.md) for armor, vanity items, wings and accessories. Recolor the vanilla icon and worn textures by default.
 - [Hair](../2d-hair/SKILL.md) for normal and under-hat styles.
 - [Player skin](../2d-player-skin/SKILL.md) for shared base parts.
+
+Use `preview_2d_asset` with `wearable` to check these layers together on a character.
 - [Visual effects](../visual-effects/SKILL.md#choose-the-artwork) for particles, flames, glow and trails.
 - [Biomes](../biome/SKILL.md#scene-artwork) for backgrounds, water and weather.
 - [Icons](../2d-icon/SKILL.md) for inventory icons, status icons, NPC and boss map heads, and mod icons.
@@ -195,7 +197,7 @@ shows the selected artwork.
 | `block` | Terrain blocks | Yes | Yes | Yes |
 | `grass` | Grass and terrain surfaces | Yes | Yes | Yes |
 | `wall` | Background walls | Yes | Yes | Yes |
-| `wearable` | Equipment try-on | No | No | Yes |
+| `wearable` | Equipment, hair and player body parts | No | No | Yes |
 | `mount` | Riding preview | No | No | Yes |
 | `first_frame` | Character starting frames | Yes | No | No |
 | `video` | Character animation | Yes | Yes | No |

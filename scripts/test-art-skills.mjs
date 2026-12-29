@@ -240,8 +240,8 @@ test('Character animation covers starting frames, optional endings and task reco
 test('equipment examples use the wearable preview slots and include a combined outfit', () => {
   const calls = examples(read('2d-equipment')).filter(p => p.type === 'wearable')
   assert.ok(calls.some(p => p.source.head && p.source.body && p.source.legs))
-  assert.ok(calls.every(p => !p.action && Object.values(p.source).every(path => path.endsWith('.png'))))
-  assert.deepEqual(new Set(calls.flatMap(p => Object.keys(p.source))), new Set(['head','body','legs','back','wings']))
+  assert.ok(calls.every(p => !p.action && Object.values(p.source).every(path => path.endsWith('.png') || /^<Acc_\w+_png>$/.test(path))))
+  assert.deepEqual(new Set(calls.flatMap(p => Object.keys(p.source))), new Set(['head','body','legs','back','wings','handsOn','handsOff','front','shoes','waist','shield','neck','face','balloon','beard']))
 })
 
 test('General previews cover icons and sheets and do not request output files', () => {

@@ -11,7 +11,7 @@ import {
   sep,
 } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
-import { previewWearable, type MountOptions, type WornTextures } from "./wearable.ts";
+import { previewWearable, type MountOptions, type Appearance, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { outlinePng } from "./art-unfake.ts";
 import { guideScene, loadItemStage } from "./item-stage.ts";
@@ -119,6 +119,7 @@ export async function previewArtwork(
       | "wearable"
       | "mount";
     source: string | WornTextures;
+    appearance?: Appearance;
     frame?: number;
     out?: string;
     tileSize?: number[];
@@ -184,7 +185,7 @@ export async function previewArtwork(
   const action = "preview";
   if (type === "wearable" || type === "mount") {
     if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
-    return previewWearable(root, mod, source, signal, type === "mount" ? input : undefined);
+    return previewWearable(root, mod, source, signal, type === "mount" ? input : undefined, input.appearance);
   }
   if (!source || typeof source !== "string") throw Error("INVALID_PATH");
   if (type === "animation") {

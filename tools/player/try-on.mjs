@@ -1,5 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { bodyPose, renderBody } from "./body.mjs";
+import { renderBody } from "./body.mjs";
 import { openTextureReader } from "./xnb.mjs";
 import {
   readPaths,
@@ -24,27 +24,70 @@ const starter = {
   shoeColor: "#543931",
 };
 
-export async function tryOn(parts, read, pose = 0) {
+// Main.OffsetsPlayerOffhand, in body frame order.
+const offhand = [
+  [14, 20],
+  [14, 20],
+  [14, 20],
+  [14, 18],
+  [14, 20],
+  [16, 4],
+  [16, 16],
+  [18, 14],
+  [18, 14],
+  [18, 14],
+  [16, 16],
+  [16, 16],
+  [16, 16],
+  [16, 16],
+  [14, 14],
+  [14, 14],
+  [12, 14],
+  [14, 16],
+  [16, 16],
+  [16, 16],
+];
+const movingBalloon = (parts) => parts.balloon?.height === 224;
+
+export async function tryOn(parts, read, pose = 0, appearance = {}) {
+  const { hairStyle = 1, hairMode = "hide", ...colors } = appearance;
+  const summary = { ...starter, ...colors, hair: hairStyle - 1 };
+  const replacements = {
+    ...parts,
+    [`Player_Hair_${hairStyle}`]: parts.hair,
+    [`Player_HairAlt_${hairStyle}`]: parts.hairAlt,
+  };
+  const crops = new Map();
+  const animated = movingBalloon(parts);
   const { head, body, legs, back, wings } = parts;
   const gear = {
     head: head && { texture: "head" },
     body: body && { texture: "body", composite: true },
     legs: legs && { texture: "legs" },
-    features: { hairMode: "hide", missingArm: true },
+    features: { hairMode, missingArm: true },
+    accessories: parts,
+    onLayer(image, crop = {}) {
+      if (!crops.has(image)) crops.set(image, []);
+      crops.get(image).push(crop);
+    },
   };
-  const base = await renderBody(starter, {}, read, pose);
+  const base = await renderBody(summary, {}, read, pose);
   const equipped = await renderBody(
-    starter,
+    summary,
     gear,
-    (name) => parts[name] ?? read(name),
+    (name) => replacements[name] ?? read(name),
     pose,
   );
   const wingHeight = wings ? Math.floor(wings.height / 4) : 0;
   if (wings && !wingHeight) throw Error("INVALID_PREVIEW");
   // Center a 40 x 56 body frame. PlayerDrawLayers draws backpacks, wings,
   // then the body. The standard wing origin is 9 px left and 5 px down.
-  const cx = Math.max(40, wings ? Math.ceil(wings.width / 2) + 10 : 0);
-  const cy = Math.max(36, Math.ceil(wingHeight / 2) + 6);
+  const cx = Math.max(
+    40,
+    animated ? parts.balloon.width - 22 : 0,
+    wings ? Math.ceil(wings.width / 2) + 10 : 0,
+  );
+  const cy = Math.max(animated ? 50 : 36, Math.ceil(wingHeight / 2) + 6);
   const size = [2 * cx, 2 * cy];
   const x = cx - 20,
     y = cy - 28;
@@ -72,44 +115,67 @@ export async function tryOn(parts, read, pose = 0) {
           ],
         });
     }
+    if (parts.balloon && index !== undefined) {
+      const [hx, hy] = offhand[pose];
+      layers.push({
+        frame: 3,
+        crop: [0, (animated ? index : pose) * 56, parts.balloon.width, 56],
+        offset: animated ? [x + hx - 20, y + hy - 24] : [x, y],
+      });
+    }
     // The portrait panel places the body frame at (9, 6).
     layers.push({ frame: 0, offset: [x - 9, y - 6] });
-    return overlay(size, layers, [player, back, wings]);
+    return overlay(size, layers, [player, back, wings, parts.balloon]);
   }
   const bare = compose(base);
-  const frames = Array.from({ length: wings ? 4 : 1 }, (_, index) => {
-    const right = compose(equipped, index);
-    return [right, overlay(size, [{ frame: 0, flip: true }], [right])];
-  });
-  return { bare, frames };
+  const frames = Array.from(
+    { length: wings || animated ? 4 : 1 },
+    (_, index) => {
+      const right = compose(equipped, index);
+      return [right, overlay(size, [{ frame: 0, flip: true }], [right])];
+    },
+  );
+  return { bare, frames, crops, summary };
 }
 
-export async function inspectionImages(parts, { bare, frames }) {
+export async function inspectionImages(
+  parts,
+  { bare, frames, crops, summary },
+) {
   const index = parts.wings ? 2 : 0;
   const pieces = [];
   for (const [slot, image] of Object.entries(parts)) {
-    if (slot === "body") {
-      // Reuse the standing torso, shoulder and arm order with transparent player layers.
-      const empty = newImage(1, 1);
-      const torso = await renderBody(
-        starter,
-        { body: { texture: "body", composite: true } },
-        (name) => (name === "body" ? image : empty),
-      );
-      pieces.push(cropPixels(torso, [9, 6, 40, 56]));
-    } else if (slot === "wings") {
+    if (slot === "wings" || (slot === "balloon" && movingBalloon(parts))) {
       const h = Math.floor(image.height / 4);
       pieces.push(cropPixels(image, [0, index * h, image.width, h]));
+    } else if (
+      image.width === 360 &&
+      !crops.has(image) &&
+      slot.startsWith("Player_")
+    ) {
+      // Armor can hide the entire base shirt. Show its own untinted pose in image 1.
+      const blank = newImage(1, 1);
+      const neutral = {
+        ...summary,
+        skinColor: "#ffffff",
+        shirtColor: "#ffffff",
+        underShirtColor: "#ffffff",
+      };
+      const solo = await renderBody(neutral, {}, (name) =>
+        name === slot ? image : blank,
+      );
+      pieces.push(cropPixels(solo, [9, 6, 40, 56]));
+    } else if (image.width === 360) {
+      const layers = (crops.get(image) ?? []).map(({ col = 0, row = 0 }) => ({
+        frame: 0,
+        crop: [col * 40, row * 56, 40, 56],
+      }));
+      pieces.push(overlay([40, 56], layers, [image]));
     } else {
-      const frame = newImage(40, 56);
+      const frame = newImage(image.width, 56);
       blitNearest(
         frame,
-        cropPixels(image, [
-          0,
-          0,
-          Math.min(image.width, 40),
-          Math.min(image.height, 56),
-        ]),
+        cropPixels(image, [0, 0, image.width, Math.min(image.height, 56)]),
         0,
         0,
         1,
@@ -132,32 +198,54 @@ function characterPreview(pieces, bare, character) {
 }
 
 // Stack both views in one PNG. The card mirrors the equipped view for left.
-async function motionStrip(parts, read, idle) {
+async function motionStrip(parts, read, idle, appearance) {
   const { width, height } = idle.bare;
-  const count = parts.wings ? 24 : 20;
+  const balloonStart = parts.wings ? 24 : 20;
+  const count = balloonStart + (movingBalloon(parts) ? 4 : 0);
   const strip = newImage(width * count, height * 2);
   const cells = [];
   let jump;
   for (let i = 0; i < count; i++) {
-    const pose = i < 20 ? i : 5;
+    const pose = i < 20 ? i : i < balloonStart ? 5 : 0;
     const view =
-      i === 0 ? idle : i >= 20 ? jump : await tryOn(parts, read, pose);
+      pose === 0
+        ? idle
+        : i >= 20
+          ? jump
+          : await tryOn(parts, read, pose, appearance);
     if (i === 5) jump = view;
-    const wing = parts.wings ? (i === 0 ? 2 : i % 4) : 0;
+    const wing =
+      parts.wings || movingBalloon(parts)
+        ? i === 0 && parts.wings
+          ? 2
+          : i % 4
+        : 0;
     blitNearest(strip, view.bare, width * i, 0, 1);
     blitNearest(strip, view.frames[wing][0], width * i, height, 1);
-    cells.push({
-      Head: [pose],
+    const used = {
       Back: [pose],
-      Legs: [pose < 5 ? 0 : pose],
       Wings: [wing],
-      Body: Object.values(bodyPose(pose)).map(({ col, row }) => row * 9 + col),
-    });
+      Balloon: [movingBalloon(parts) ? wing : pose],
+    };
+    for (const [name, image] of Object.entries(parts)) {
+      const key = name[0].toUpperCase() + name.slice(1);
+      const crops = view.crops.get(image);
+      if (crops)
+        used[key] = [
+          ...new Set(
+            crops.map(({ col = 0, row = 0 }) =>
+              image.width === 360 ? row * 9 + col : row,
+            ),
+          ),
+        ];
+      else used[key] ??= [];
+    }
+    cells.push(used);
   }
   return { strip: encodePng(strip), cells };
 }
 
-async function preview({ cwd, images, mount }) {
+async function preview({ cwd, images, mount, appearance }) {
   const dirs = vanillaContentDirs(readPaths(cwd));
   const parts = Object.fromEntries(
     Object.entries(images).map(([slot, bytes]) => [
@@ -175,10 +263,10 @@ async function preview({ cwd, images, mount }) {
   }
   try {
     if (mount) return await mountPreview(parts, read, mount);
-    const idle = await tryOn(parts, read);
+    const idle = await tryOn(parts, read, 0, appearance);
     return {
       bare: encodePng(idle.bare),
-      ...(await motionStrip(parts, read, idle)),
+      ...(await motionStrip(parts, read, idle, appearance)),
       ...(await inspectionImages(parts, idle)),
     };
   } finally {

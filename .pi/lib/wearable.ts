@@ -9,11 +9,37 @@ import {
 } from "./art-tool-files.ts";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 
-const slots = ["head", "body", "legs", "back", "wings"] as const;
+const slots = [
+  "head",
+  "body",
+  "legs",
+  "back",
+  "wings",
+  "handsOn",
+  "handsOff",
+  "front",
+  "shoes",
+  "waist",
+  "shield",
+  "neck",
+  "face",
+  "balloon",
+  "beard",
+  "hair",
+  "hairAlt",
+] as const;
 const mountSlots = ["back", "backExtra", "front", "frontExtra"] as const;
 export type WornTextures = Partial<
   Record<(typeof slots | typeof mountSlots)[number], string>
->;
+> & { player?: Record<string, string> };
+export type Appearance = {
+  hairStyle?: number;
+  hairMode?: "full" | "hat" | "hide";
+  skinVariant?: number;
+  hairColor?: string;
+  skinColor?: string;
+  shirtColor?: string;
+};
 export type MountOptions = {
   frames?: number;
   heightBoost?: number;
@@ -58,80 +84,29 @@ function describeImages(
   images: Record<string, Buffer>,
   zoom: [string, string],
 ) {
-  const parts = wearable.map(({ slot, path }) => {
-    const wings = slot === "Wings";
-    const size = wings ? readPngSize(images.wings) : { width: 40, height: 56 };
-    return {
-      slot,
-      name: basename(path),
-      reference: dirname(resolve(root, path)) === assetCacheDir(root),
-      size:
-        size.width +
-        " × " +
-        (wings ? Math.floor(size.height / 4) : size.height) +
-        " pixels.",
-    };
-  });
-  const reference = parts.every((p) => p.reference);
-  const mixed = !reference && parts.some((p) => p.reference);
-  const lines = ["Offline equipment preview.", ""];
-  const first = parts[0];
-  if (parts.length === 1) {
-    lines.push(
-      `Image 1 (${zoom[0]}): ` +
-        (reference ? "Reference artwork" : "Your artwork") +
-        ", " +
-        first.name +
-        ".",
-      (images.wings ? "Frame 3 of 4. " : "") +
-        "Original frame size: " +
-        first.size,
-    );
-  } else {
-    const label = mixed
-      ? "Equipment"
-      : reference
-        ? "Reference equipment"
-        : "Your equipment";
-    lines.push(
-      `Image 1 (${zoom[0]}): ` +
-        label +
-        " in the standing pose, from left to right.",
-    );
-    for (const part of parts) {
-      const origin = mixed
-        ? part.reference
-          ? " (reference)"
-          : " (your artwork)"
-        : "";
-      lines.push(
-        "- " +
-          part.slot +
-          ": " +
-          part.name +
-          origin +
-          ", " +
-          part.size +
-          (part.slot === "Wings" ? " Frame 3 of 4." : ""),
-      );
-    }
-  }
-  const target =
-    parts.length > 1
-      ? "all " +
-        ["", "", "two", "three", "four", "five"][parts.length] +
-        " pieces"
-      : reference
-        ? "the reference"
-        : images.wings
-          ? "your wings"
-          : "your artwork";
-  const comparison = [
-    `Image 2 (${zoom[1]}): The same character without equipment (left) and with ${target} (right).`,
+  const lines = [
+    "Offline character preview.",
+    "",
+    `Image 1 (${zoom[0]}): Individual layers in the standing pose, from left to right.`,
   ];
-  if (reference)
-    comparison.push("Check the equipment size, position and visible shape.");
-  else comparison.push("Check the fit and look for unintended overlap.");
+  for (const { slot, path } of wearable) {
+    const key = slot[0].toLowerCase() + slot.slice(1);
+    const { width, height } = readPngSize(images[slot] ?? images[key]);
+    const wings = slot === "Wings";
+    const w = width === 360 && !wings ? 40 : width;
+    const h = wings ? Math.floor(height / 4) : 56;
+    const reference = dirname(resolve(root, path)) === assetCacheDir(root);
+    const origin = reference ? " (Reference artwork)" : " (your artwork)";
+    const label = slot === "HairAlt" ? "Under-hat hair" : slot;
+    const frame = wings ? "Frame 3 of 4. " : "";
+    lines.push(
+      `- ${label}: ${basename(path)}${origin}, ${frame}${w} × ${h} pixels.`,
+    );
+  }
+  const comparison = [
+    `Image 2 (${zoom[1]}): The same character before (left) and after (right) applying the selected layers.`,
+    "Check the size, position and overlap of the visible parts.",
+  ];
   return [lines.join("\n"), comparison.join("\n")];
 }
 
@@ -141,12 +116,21 @@ export async function previewWearable(
   source: WornTextures,
   signal?: AbortSignal,
   mount?: MountOptions,
+  appearance?: Appearance,
 ) {
   const images: Record<string, Buffer> = {};
   const wearable = [];
   const worn: { slot: string; name: string; png: Buffer }[] = [];
-  for (const slot of mount ? mountSlots : slots) {
-    const file = source[slot];
+  const entries = (mount ? mountSlots : slots).map(
+    (slot): [string, string | undefined] => [slot, source[slot]],
+  );
+  if (!mount) {
+    for (const [name, file] of Object.entries(source.player ?? {})) {
+      if (!/^Player_\d+_\d+$/.test(name)) throw Error("INVALID_PREVIEW");
+      entries.push([name, file]);
+    }
+  }
+  for (const [slot, file] of entries) {
     if (file === undefined) continue;
     images[slot] = readArtReference(root, mod, file);
     const label = slot[0].toUpperCase() + slot.slice(1);
@@ -167,7 +151,11 @@ export async function previewWearable(
     character: Uint8Array;
     zoom: [string, string];
     sequences?: { label: string; frames: number[] }[];
-  }>({ cwd: root, images, mount }, signal, "tools/player/try-on.mjs");
+  }>(
+    { cwd: root, images, mount, appearance },
+    signal,
+    "tools/player/try-on.mjs",
+  );
   if (result.error) throw Error(result.error);
   signal?.throwIfAborted();
   const path = wearable[0].path;
@@ -203,7 +191,11 @@ export async function previewWearable(
     Buffer.from(result.character),
   );
   const [parts, comparison] = mount
-    ? describeMount(wearable, Object.keys(mount.actions ?? {})[0] ?? "mount", result.zoom)
+    ? describeMount(
+        wearable,
+        Object.keys(mount.actions ?? {})[0] ?? "mount",
+        result.zoom,
+      )
     : describeImages(root, wearable, images, result.zoom);
   return {
     ok: true,

@@ -28,13 +28,75 @@ Example: recolor the shirt layer of the first variant. Check the sleeves and the
 {"action":"recolor","type":"image","source":"<Player_0_6_png>","mode":"gradient","gradient":["#07182C","#127BC5","#9CEFFF","#FFFFFF"],"out":"your_mods/star/.preview/shirt_v1.png"}
 ```
 
+Use the original player texture name as the key in `player`.
+Use `body` for removable body armor.
+
+Example: A recolored base shirt.
+
 `preview_2d_asset`
 
 ```json
-{"type":"image","source":"your_mods/star/.preview/shirt_v1.png"}
+{
+  "type": "wearable",
+  "source": {
+    "player": {
+      "Player_0_6": "your_mods/star/.preview/shirt_v1.png"
+    }
+  },
+  "appearance": {
+    "skinVariant": 0,
+    "shirtColor": "#FFFFFF"
+  }
+}
+```
+
+Example: A custom face and skin.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "player": {
+      "Player_0_0": "your_mods/star/.preview/face_v1.png",
+      "Player_0_3": "your_mods/star/.preview/torso_v1.png",
+      "Player_0_10": "your_mods/star/.preview/legs_v1.png"
+    }
+  },
+  "appearance": {
+    "skinVariant": 0,
+    "skinColor": "#FFFFFF"
+  }
+}
+```
+
+Example: Check the shirt under armor.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "player": {
+      "Player_0_6": "your_mods/star/.preview/shirt_v1.png"
+    },
+    "body": "your_mods/star/.preview/armor_v1.png"
+  },
+  "appearance": {
+    "skinVariant": 0,
+    "shirtColor": "#FFFFFF"
+  }
+}
 ```
 
 Player_0_0 measures 40 by 1118. Keep its shortened last cell. Check the visible pixels before recoloring a layer. Player_0_13 can be empty.
 
 Compare the base, equipped appearance and removal. Check dye, occlusion and an unselected variant in both directions.
 If an unintended character changes, restore the shared file. Propose a separate wearable or a targeted drawing change before continuing.
+
+## Deliver the design card
+
+Share the Art Card and the selected player textures.
+Use the character PNG in chat and on the Mod Page.

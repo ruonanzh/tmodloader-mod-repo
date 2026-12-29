@@ -38,11 +38,73 @@ Example: give style 65 violet shading.
 ```
 
 For a new `ModHair`, the default `AltTexture` uses the normal texture path with `_Alt` appended.
-Check both sheets with `preview_2d_asset` using `image`. Hair color in the game can change the result.
+Use `image` to inspect the complete sheets.
+Use `wearable` to check the hairstyle on a character.
+Hair color in the game can change the result.
+
+Example: Normal hair.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "hair": "your_mods/star/.preview/hair_v1.png"
+  },
+  "appearance": {
+    "hairStyle": 65,
+    "hairColor": "#FFFFFF"
+  }
+}
+```
+
+Example: Hair under a hat.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "head": "<hat_png>",
+    "hairAlt": "your_mods/star/.preview/hair_alt_v1.png"
+  },
+  "appearance": {
+    "hairStyle": 65,
+    "hairMode": "hat",
+    "hairColor": "#FFFFFF"
+  }
+}
+```
+
+Example: Check a different hair color.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "hair": "your_mods/star/.preview/hair_v1.png"
+  },
+  "appearance": {
+    "hairStyle": 65,
+    "hairColor": "#C78B52"
+  }
+}
+```
 
 Each sheet has 14 cells. Body frames 0 through 6 use cell 0. Body frames 7 through 19 use cells 1 through 13.
 
 For a stride of 56, verify whether the draw call samples 54 or 56 rows. Check the actual width of 40 or 42 pixels.
 
-Repeat the check with actual hat textures and uncovered hair. Compare light and dark dyes. Compare hats that reveal hair with hats that hide hair. Then remove the hat.
+Check the hair around the hat, face and collar.
+Check the back hair during movement.
+Use the hair mode that matches the headgear.
 If a strand clips, repair the affected silhouette and check every body frame that uses the cell.
+
+## Deliver the design card
+
+Share the Art Card and the selected hair textures.
+Use the character PNG in chat and on the Mod Page.
