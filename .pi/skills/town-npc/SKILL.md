@@ -123,6 +123,57 @@ For inventory-based move-in requirements, check the inventories of active player
 Use `TownNPCProfile()` when the resident has multiple registered body and head variants.
 Verify normal and shimmer appearances separately if the NPC supports both.
 
+## Change an existing town NPC's appearance
+
+Use `GlobalNPC.ModifyTownNPCProfile()` to replace a resident's
+appearance. Return `null` for NPCs and variants that should
+keep their existing profile.
+
+Check `TownNPCProfiles` for the vanilla texture paths,
+head IDs and party variants.
+
+Example: find the Guide's profile.
+
+`inspect_game_code`
+
+```json
+{"action":"search","target":"LegacyWithSimpleShimmer(\"Guide\"","context":2,"limit":3}
+```
+
+Example: give the Guide a dark green shirt.
+Use the [recolored sprite sheet](../2d-town-npc/SKILL.md#reuse-or-recolor)
+for the normal appearance. Keep the original Shimmer appearance.
+
+```csharp
+using Terraria;
+using Terraria.GameContent;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+public sealed class GreenGuide : GlobalNPC
+{
+    private ITownNPCProfile guideProfile;
+
+    public override ITownNPCProfile ModifyTownNPCProfile(NPC npc)
+    {
+        if (npc.type != NPCID.Guide ||
+            npc.townNpcVariationIndex != 0)
+            return null;
+
+        return guideProfile ??= new Profiles.DefaultNPCProfile(
+            "MyMod/Assets/Guide_Default", 1);
+    }
+}
+```
+
+`DefaultNPCProfile` reuses the body texture during parties
+unless you supply a separate party texture.
+
+`LegacyNPCProfile` expects a separate party texture by default.
+Set `uniquePartyTexture: false` when the vanilla profile
+reuses its body texture. Normal and Shimmer variants can
+have different settings.
+
 ## Use custom animations
 
 When reusing the Guide's animation, match its frame layout

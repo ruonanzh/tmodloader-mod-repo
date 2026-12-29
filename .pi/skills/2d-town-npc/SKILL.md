@@ -46,7 +46,13 @@ Check which textures the game uses for the requested change.
 A resident can have separate normal and Shimmer textures.
 Town pets can have several appearances.
 
+Some residents reuse their body texture during parties.
+Check the normal and Shimmer variants separately.
+
 Edit only the textures that affect the requested appearance.
+
+See [town NPC profiles](../town-npc/SKILL.md#change-an-existing-town-npcs-appearance)
+for game integration.
 
 The Guide's body sheet measures 40 × 1456 pixels.
 It contains 26 frames of 40 × 56 pixels.
