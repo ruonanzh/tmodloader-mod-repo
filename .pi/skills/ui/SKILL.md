@@ -152,18 +152,3 @@ While the pointer is over an interactive panel, set `Main.LocalPlayer.mouseInter
 Find the target layer by its verified name in `ModifyInterfaceLayers()`. To add an element near vanilla UI, insert a separate layer relative to the target. Use `InterfaceScaleType.UI` for HUD positions that should follow the UI scale.
 
 If the request is to hide a whole verified layer, set that layer's `Active` flag to `false`. For one element inside a layer, trace how the layer draws it and look for a narrower hook. Keep the layer usable if the expected target is absent. Return `true` from an overlay's draw delegate so later layers can draw.
-
-## Optional tests
-
-The [UI example](../../../reference/effect-tests/ui.cs)
-checks server behavior and localized text for a client interface.
-
-See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
-
-Use a graphical client to check keybinds, layout and mouse interaction. For example, open and close the panel twice and change the UI scale.
-
-For a percentage readout, check the localized text for 25 out of 100 mana. Check the layout in a client.
-
-```csharp
-if (current != "Mana: 25%") throw new Exception("Expected 25 percent.");
-```

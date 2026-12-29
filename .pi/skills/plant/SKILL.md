@@ -137,11 +137,3 @@ The drawing method takes the vertical coordinate first.
 
 Check that the vine keeps its type on the intended support.
 Check wind movement outdoors when needed.
-
-## Optional tests
-
-The [plant example](../../../reference/effect-tests/plant.cs) checks registration.
-For growth and harvest, adapt the [world placement test](../../../reference/effect-tests/tile/placement.cs).
-Check the plant on valid and invalid soil. Remove the support and check the drop.
-For crops, test harvest before and after maturity. For vines, cut a middle section.
-Compare the plant and vine positions with wind from opposite directions in the game client. For shared growth, follow [multiplayer](../multiplayer/SKILL.md).

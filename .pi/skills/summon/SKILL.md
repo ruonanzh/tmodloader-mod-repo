@@ -100,7 +100,3 @@ Register seven frames for this example.
 Check the feet when switching between standing and running.
 Check the body position during flight.
 For a projectile with extra updates, account for the number of AI updates per game tick.
-
-## Optional tests
-
-See the [example](../../../reference/effect-tests/summon.cs). Change the expected slot cost. In the client, summon two companions and dismiss them. Check the owner and the slot count.

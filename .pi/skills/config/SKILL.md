@@ -37,7 +37,3 @@ public sealed class TravelSettings : ModConfig
     public int ExtraSpeed = 2;
 }
 ```
-
-## Optional tests
-
-See the [example](../../../reference/effect-tests/config.cs). Check the scope and default. Change the setting twice and check the effect. Reopen the settings to check persistence.

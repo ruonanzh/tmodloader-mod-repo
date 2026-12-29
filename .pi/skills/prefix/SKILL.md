@@ -32,7 +32,3 @@ public override PrefixCategory Category => PrefixCategory.Melee;
 public override bool CanRoll(Item item) => item.damage >= 20;
 public override void Apply(Item item) => item.crit += 3;
 ```
-
-## Optional tests
-
-See the [example](../../../reference/effect-tests/prefix.cs). Check an eligible item and an excluded item. Verify the stat after reforging. A single random roll cannot prove eligibility.

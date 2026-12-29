@@ -83,7 +83,3 @@ public override bool Update(Dust dust)
     return false;
 }
 ```
-
-## Optional tests
-
-See the [example](../../../reference/effect-tests/visual-effects.cs). Change the frame duration and check the last frame. The script checks timing. Check the visible effect in the client.

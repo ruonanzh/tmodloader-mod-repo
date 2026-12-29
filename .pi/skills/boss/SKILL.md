@@ -225,37 +225,9 @@ if (authority && NPC.ai[0] == 1f && ++NPC.ai[1] >= 60f)
 }
 ```
 
-Optional [test example](../../../reference/effect-tests/boss/phase.cs). Check both sides of the health threshold and the first attack tick.
-
 ## Modify an existing boss
 
 Scope `GlobalNPC` to the intended type and check whether the effect applies to a phase or a separate NPC.
 Use `SetDefaults()` for base values, `ApplyDifficultyAndPlayerScaling()` for scaling adjustments, and `ModifyNPCLoot()` for drops.
 Use AI hooks to add a specific action or change an existing transition after confirming its state fields.
 Preserve the intended targeting, death events and loot when changing encounter behavior.
-
-## Optional tests
-
-The [boss example](../../../reference/effect-tests/boss.cs)
-checks registration, phase transitions, speed, multiplayer
-authority and retreat behavior.
-
-Adapt the example to the requested encounter.
-
-```sh
-node tools/headless-test/run.ts your_mods/gale_eye effect boss.cs
-```
-
-For a health threshold, compare the behavior immediately
-above and at the threshold.
-
-For persistent progression, check the saved state after reload.
-
-For phase two at one third of 900 life, test 301 life first. Then check the transition at 300.
-
-```csharp
-Main.netMode = NetmodeID.Server;
-npc.life = 300;
-galeEye.AI();
-if (npc.ai[0] != 1f) throw new Exception("Expected phase two.");
-```

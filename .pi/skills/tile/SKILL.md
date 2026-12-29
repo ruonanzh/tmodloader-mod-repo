@@ -327,35 +327,3 @@ public sealed class BenchCounter : ModTileEntity
     }
 }
 ```
-
-For an optional placement check, adapt the [example test](../../../reference/effect-tests/tile/placement.cs)
-to the requested furniture.
-
-Use the placing item's tile type and style.
-Check the resulting frames against the sprite sheet.
-
-For random variants, check that each variant has
-a matching texture region.
-
-If the furniture uses a tile entity, check its
-state after reload.
-
-For timed behavior, advance the updates through
-the expected interval.
-
-## Optional tests
-
-The [tile effect test](../../../reference/effect-tests/tile.cs) checks registration, the placing item, footprint, adjacency and the style's drop mapping.
-The effect test runs before a world opens.
-
-Use an isolated world to test valid and invalid anchors, adjacent placements, interaction and breaking each part of the furniture with the expected drop count.
-Save and reopen the world if the tile stores data or uses alternate styles.
-For shared interaction, check that the action occurs once and that connected clients see the same result.
-Report which checks used a loaded world or a client.
-
-For a three-by-two workbench, check the registered footprint.
-
-```csharp
-if (placement == null || placement.Width != 3 || placement.Height != 2)
-    throw new Exception("Expected a 3 by 2 workbench.");
-```

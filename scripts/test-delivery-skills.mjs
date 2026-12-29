@@ -36,7 +36,7 @@ test("General delivery links the Art Card, PNG and summary", () => {
 });
 
 test("Delivery traces final textures and excludes unused alternatives", () => {
-  const delivery = section("mod-creator", "Test before delivery");
+  const delivery = section("mod-creator", "Validate before delivery");
   assert.match(delivery, /final texture.*vanilla key in C#/);
   for (const name of ["2d-art", "how-to-speak"])
     assert.ok(delivery.includes("](../" + name + "/SKILL.md)"));

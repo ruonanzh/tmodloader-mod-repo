@@ -67,6 +67,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "config",
     "fishing",
     "game-inspector",
+    "headless-test",
     "how-to-speak",
     "item",
     "localization",
@@ -184,13 +185,12 @@ test("creation separates questions, proposals, implementation and game evidence"
     /Until confirmation, prohibit paid generation, implementation, writes to `src\/`, and installation/i,
   );
   assert.match(text, /run `validate_mod` again/i);
-  assert.match(text, /repeat the affected tests/i);
   assert.match(text, /save and load paths/i);
-  assert.match(text, /reference\/effect-tests\//);
   assert.doesNotMatch(text, /recipe 7|recipes\.json|run\.ts \S+ world/);
   assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
-  assert.match(text, /Never copy player saves/i);
-  assert.match(text, /additional tests are optional/i);
+  assert.match(text, /explicitly requests or approves headless testing[\s\S]*\.\.\/headless-test\/SKILL\.md/i);
+  assert.match(text, /do not ask for test approval or read that skill/i);
+  assert.doesNotMatch(text, /reference\/effect-tests|tools\/headless-test/);
   assert.doesNotMatch(text, /for gameplay code, test in tModLoader/i);
   assert.doesNotMatch(text, /resource_pack|pack\/pack\.json/);
 });
@@ -265,7 +265,7 @@ test("asset replies distinguish evidence, source paths and preview targets", () 
   assert.match(skill("mod-creator"), /tableKey/);
 });
 
-test("gameplay guides link to dedicated, discoverable effect tests", () => {
+test("headless tests require separate approval and centralize the gameplay examples", () => {
   const creator = skill("mod-creator");
   const scripts = new Set();
   for (const name of [
@@ -274,15 +274,21 @@ test("gameplay guides link to dedicated, discoverable effect tests", () => {
     "summon", "mount", "biome", "prefix", "fishing", "visual-effects", "config",
   ]) {
     assert.ok(creator.includes(`(../${name}/SKILL.md)`), name);
-    assert.match(skill(name), /^## Optional tests$/m, name);
-    const links = [...skill(name).matchAll(/\(\.\.\/\.\.\/\.\.\/reference\/effect-tests\/([\w/-]+\.cs)\)/g)];
-    assert.ok(links.length, name);
-    for (const [, file] of links) {
-      scripts.add(file);
-      const code = readFileSync(join("reference/effect-tests", file), "utf8");
-      const testName = basename(file, ".cs").replaceAll("-", "") + "Test";
-      assert.match(code, new RegExp(`class\\s+${testName}\\s*:\\s*I(Effect|World)Test\\b`, "i"), file);
-    }
+    assert.doesNotMatch(skill(name), /reference\/effect-tests|tools\/headless-test|I(Effect|World)Test/, name);
+  }
+  const guide = skill("headless-test");
+  for (const text of [creator, guide]) {
+    assert.match(text, /approval of the mod design does not authorize headless tests/i);
+  }
+  assert.match(guide, /only write or run headless tests if the player explicitly requests or approves/i);
+  assert.match(guide, /repeat the affected tests/i);
+  assert.match(guide, /Never copy player saves/i);
+  const links = guide.matchAll(/\(\.\.\/\.\.\/\.\.\/reference\/effect-tests\/([\w/-]+\.cs)\)/g);
+  for (const [, file] of links) {
+    scripts.add(file);
+    const code = readFileSync(join("reference/effect-tests", file), "utf8");
+    const testName = basename(file, ".cs").replaceAll("-", "") + "Test";
+    assert.match(code, new RegExp(`class\\s+${testName}\\s*:\\s*I(Effect|World)Test\\b`, "i"), file);
   }
   for (const file of readdirSync("reference/effect-tests", { recursive: true }))
     if (file.endsWith(".cs")) assert.ok(scripts.has(file.replaceAll("\\", "/")), file);
@@ -295,7 +301,7 @@ test("gameplay examples cover state transitions and combined behavior", () => {
     boss: "phase", "town-npc": "shop", world: "event",
   })) {
     const file = `reference/effect-tests/${guide}/${example}.cs`;
-    assert.ok(skill(guide).includes(file), file);
+    assert.ok(skill("headless-test").includes(file), file);
     const code = readFileSync(file, "utf8");
     assert.match(code, guide === "tile" ? /: IWorldTest/ : /: IEffectTest/);
   }

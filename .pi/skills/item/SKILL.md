@@ -392,8 +392,6 @@ public override void UpdateArmorSet(Player player)
     => player.statDefense += 3;
 ```
 
-Optional [test example](../../../reference/effect-tests/item/armor-set.cs). Check the full set, a missing piece and a different piece.
-
 ## Accessories
 
 Use `Item.DefaultToAccessory()` and apply the equipped effect in `UpdateAccessory()`.
@@ -532,30 +530,3 @@ Mods.MyMod.Items.BlueCrystal.Tooltip
 ```
 
 Use the player's requested name and description.
-
-## Optional tests
-
-See the examples for [accessories](../../../reference/effect-tests/item/accessory.cs),
-[consumables](../../../reference/effect-tests/item/consumable.cs)
-and [weapons](../../../reference/effect-tests/item/weapon.cs).
-
-Adapt the relevant checks to the requested effect.
-
-Check the behavior the player requested.
-
-For equipment, compare the player's stats before equipping, while equipped and after removal.
-For consumables, check the quantity consumed, the effect and its duration.
-For weapons, check damage, attack behavior and resource consumption.
-For placeable items, check placement, interaction and removal.
-
-Report the checks completed and any behavior that still requires an in-game test.
-
-For a sword with 45 base damage that sets enemies on fire for five seconds, change the weapon checks.
-
-```csharp
-if (sword.damage != 45) throw new Exception("Expected 45 base damage.");
-ItemLoader.OnHitNPC(sword, new Player(), npc, default, 10);
-int index = npc.FindBuffIndex(BuffID.OnFire);
-if (index < 0 || npc.buffTime[index] != 300)
-    throw new Exception("Expected five seconds of fire.");
-```

@@ -76,10 +76,3 @@ Running speed affects the default frame progression.
 For speed-dependent behavior, compare different speeds.
 
 If the mount uses multiple texture layers, check their alignment with the rider in both directions.
-
-## Optional tests
-
-The [mount example](../../../reference/effect-tests/mount.cs)
-shows how to check movement in both directions and a stationary jump.
-
-Use the game client to verify mounting, landing and dismounting.

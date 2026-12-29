@@ -36,7 +36,3 @@ public override void CatchFish(Terraria.DataStructures.FishingAttempt attempt,
         itemDrop = ItemID.Trout;
 }
 ```
-
-## Optional tests
-
-See the [example](../../../reference/effect-tests/fishing.cs). Change the catch and the liquid. Check a normal catch and an enemy encounter. Verify the reward in the client.

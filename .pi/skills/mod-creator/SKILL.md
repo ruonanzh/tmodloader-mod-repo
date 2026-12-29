@@ -149,48 +149,19 @@ to keep single-player and multiplayer behavior compatible.
 2. Implement in the bound mod directory. Copy shared arrays or nested resources before changing them for one owner. For persisted changes, trace the save and load paths. Preserve existing save IDs when extending a mod. Keep the internal name stable when changing the display name.
 3. Run `validate_mod` on the mod directory. Fix reported issues and repeat until it passes. A skipped build is incomplete.
 
-## Test before delivery
+## Validate before delivery
 
 Review the changes against the player's request.
 Run `validate_mod` before delivery.
 
-Additional tests are optional.
-Use them when code review and validation leave important
-gameplay behavior uncertain or when the player requests testing.
+Only if the player explicitly requests or approves headless testing,
+follow [headless tests](../headless-test/SKILL.md).
+Approval of the mod design does not authorize headless tests.
+Otherwise, skip headless testing. Do not ask for test approval or read that skill.
 
-For example, check a boss phase transition at the health
-threshold or inspect ore distribution in a generated world.
-
-Use the [reference scripts](../../../reference/effect-tests/)
-as examples. Adapt them or write your own test.
-
-When you test in tModLoader, use disposable data. Never copy player saves.
-Headless tests run on a dedicated server. No player joins automatically.
-`IEffectTest` runs before a world opens.
-`IWorldTest` runs in a temporary world and again after reload.
-Use the game client to check visible behavior when needed.
-
-Put C# tests in the project's `.preview/tests/`.
-Match the class name to the file. For example, `armor-set.cs` uses `ArmorSetTest` in `LabEffect`.
-
-Example: run one test after validation.
-
-```sh
-node tools/headless-test/run.ts your_mods/<project> effect <test>.cs
-```
-
-Example: run all tests in the project.
-
-```sh
-node tools/headless-test/run.ts your_mods/<project> effect
-```
-
-See the [runner](../../../tools/headless-test/README.md) for control and loaded-world tests.
 For presets, inspect the actual saved character or selected world.
 For mixed projects, check each applicable part.
 
-If a test fails, check the mod, the test and the test environment.
-Fix the cause and repeat the affected tests.
 Run `validate_mod` again if the mod changed.
 
 Report what you verified and what remains unverified.

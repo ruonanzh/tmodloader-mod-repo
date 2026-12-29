@@ -184,8 +184,6 @@ public override void AI()
 }
 ```
 
-Optional [test example](../../../reference/effect-tests/projectile/homing.cs). Change the range or turn rate. Include a target the projectile must ignore.
-
 ## Modify an existing projectile
 
 Filter `GlobalProjectile` with `AppliesToEntity()`. For example, change the damage of vanilla Diamond Bolt hits without editing its firing item.
@@ -219,18 +217,3 @@ Check the caller of each hook. Follow [multiplayer](../multiplayer/SKILL.md) for
 If a player-owned projectile spawns another projectile, have its owner perform the spawn once. Check `Projectile.owner == Main.myPlayer` on the player-owned path. For an NPC-owned projectile, perform the spawn on the server or in single-player. Pass the source to `Projectile.NewProjectile()`. Use the firing hook's supplied source or the parent projectile's `GetSource_FromThis()`, as appropriate.
 
 Use available `Projectile.ai` slots for small values other clients need. Check which slots the vanilla AI already uses. `Projectile.localAI` is local to the process. If custom synchronized state lives outside `ai`, pair `SendExtraAI()` with `ReceiveExtraAI()`. Set `Projectile.netUpdate` on the controlling side when networked state changes and peers need the new value. Keep graphics and sound playback on clients.
-
-## Optional tests
-
-The [projectile example](../../../reference/effect-tests/projectile.cs)
-checks the firing item's projectile type, defaults and AI results.
-
-See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
-
-Use the game client to check motion, terrain collision, hits and removal. For multiplayer spawns, check that each shot appears once on both clients.
-
-For a bolt that can hit three targets, check its initial penetration count.
-
-```csharp
-if (bolt.penetrate != 3) throw new Exception("Expected three hits.");
-```

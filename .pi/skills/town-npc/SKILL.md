@@ -208,8 +208,6 @@ public override void ModifyShop(NPCShop shop)
 }
 ```
 
-Optional [test example](../../../reference/effect-tests/town-npc/shop.cs). Fill the same shop before and after the unlock.
-
 ## State and multiplayer
 
 Dialogue and shop buttons run on the local client.
@@ -221,26 +219,3 @@ Use NPC `SaveData()` and `LoadData()` for custom resident state.
 Use a `ModSystem` for progression that belongs to the world rather than one resident.
 Test first move-in, death and return, and save and reload if the requested feature depends on those transitions.
 Use NPC synchronization for custom state that clients need immediately.
-
-## Optional tests
-
-The [town NPC example](../../../reference/effect-tests/town-npc.cs)
-checks NPC defaults, housing head registration, move-in conditions,
-shop buttons and day and night stock.
-
-Adapt the example to the behavior you want to verify.
-
-```sh
-node tools/headless-test/run.ts your_mods/cave_supplier effect town-npc.cs
-```
-
-Use a disposable world to verify actual housing or arrival.
-Use the game client to verify dialogue and purchases.
-
-For a merchant who sells arrows only by day, compare both shop inventories.
-
-```csharp
-bool HasArrows(List<Item> items) => items.Any(i => i?.type == ItemID.WoodenArrow);
-if (!HasArrows(day) || HasArrows(night))
-    throw new Exception("Expected arrows only by day.");
-```

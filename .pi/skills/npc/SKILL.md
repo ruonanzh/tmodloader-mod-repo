@@ -326,25 +326,3 @@ public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot)
         npcLoot.Add(ItemDropRule.ByCondition(new Conditions.IsHardmode(), ItemID.Amethyst, 8));
 }
 ```
-
-Optional [test example](../../../reference/effect-tests/npc/conditional-loot.cs). Check eligibility and the registered chance separately. A single kill cannot establish the drop rate.
-
-## Optional tests
-
-The [NPC example](../../../reference/effect-tests/npc.cs)
-checks NPC defaults, spawn conditions and registered drop rules.
-
-Adapt the example to the behavior you want to verify.
-
-```sh
-node tools/headless-test/run.ts your_mods/cave_walker effect npc.cs
-```
-
-Use a disposable world when the behavior depends on terrain
-or natural spawning.
-
-For an enemy with 120 life in Classic mode, change the life check after initialization.
-
-```csharp
-if (npc.lifeMax != 120) throw new Exception("Expected 120 life.");
-```

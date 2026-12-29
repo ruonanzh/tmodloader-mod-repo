@@ -167,27 +167,3 @@ Use `WorldGen.PlaceObject()` for frame-important objects and check the result. V
 
 Generate terrain during creation on the machine making the world. In multiplayer, let the server run the initial Hardmode tasks and send the resulting world sections.
 The generation hooks and `Shinies` anchor were checked against tModLoader build `27054496` in `WorldGen`, `GenPass` and `SystemLoader`.
-
-## Optional tests
-
-The [world generation effect test](../../../reference/effect-tests/world/generation.cs) checks pass placement, weight and the behavior when its anchor is unavailable.
-That test calls the pass-list hook before a world opens.
-
-To verify generated terrain, create a fresh isolated world
-with the target mod. Inspect the placement, tile counts
-and nearby terrain.
-
-Use the same seed for comparisons.
-Try other seeds or world sizes when the result may vary.
-For a Hardmode change, trigger the conversion in an isolated existing world and check that the change survives save and reload.
-The [terrain test](../../../reference/effect-tests/world/terrain.cs) uses a loaded world.
-Use `effect terrain.cs --control` to compare the same seed with and without the mod.
-Check the requested changes and unaffected areas in the snapshots.
-
-For a platform 61 tiles wide, count stone tiles across the requested span and expect 61.
-
-```csharp
-for (int x = Main.spawnTileX - 30; x <= Main.spawnTileX + 30; x++)
-    if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.Stone)
-        stones++;
-```

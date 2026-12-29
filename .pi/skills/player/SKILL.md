@@ -80,7 +80,7 @@ Read the vanilla calculation and select a hook that runs at the right point. Kee
 
 Apply continuous bonuses to values rebuilt by the game each update. For one-time actions, choose a hook that runs when the player uses an item, lands a hit or triggers the relevant event. For a change limited to an existing item, filter a `GlobalItem` by type and use the appropriate item hook.
 
-## Test a temporary effect
+## Apply a temporary effect
 
 In a ModPlayer, give a wet player four defense. For riding effects, see [mounts](../mount/SKILL.md). For adjustable values, see [settings](../config/SKILL.md).
 
@@ -94,25 +94,8 @@ public override void PostUpdateEquips()
 }
 ```
 
-Optional [test example](../../../reference/effect-tests/player/state.cs). Set the condition before the update. Repeat the update and then remove the condition.
-
 ## Save and synchronize custom values
 
 Use `SaveData(TagCompound tag)` and `LoadData(TagCompound tag)` for values that should persist on a character. Use stable keys and a deliberate default for missing keys. Test loading characters saved before the feature existed. Keep temporary equipment flags out of character data. If a value belongs to the world, use `ModSystem` world data hooks.
 
 Follow [multiplayer](../multiplayer/SKILL.md). A bonus derived from equipment can be computed where that equipment update runs. If another player or the server needs custom state, use `SyncPlayer()` for joining players and `CopyClientState()` with `SendClientChanges()` to detect relevant local changes. Send the required data with a `ModPacket` and apply it in `HandlePacket()`. For shared effects, validate requests and apply the accepted change on the server. Save hooks deal with disk state. Network hooks deal with joined players.
-
-## Optional tests
-
-The [player example](../../../reference/effect-tests/player.cs)
-checks equipment bonuses, removal and re-equipping.
-
-See the [headless effect runner](../../../tools/headless-test/README.md#test-gameplay-effects).
-
-The example uses two synthetic players. For persistent effects, reload a disposable character. For shared effects, compare two clients.
-
-For a charm that adds six defense, compare the same player before and after equipping it.
-
-```csharp
-if (equipped - before != 6) throw new Exception("Expected +6 defense.");
-```

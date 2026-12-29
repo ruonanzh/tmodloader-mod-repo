@@ -71,8 +71,6 @@ public sealed class RainSpawns : GlobalNPC
 }
 ```
 
-Optional [test example](../../../reference/effect-tests/world/event.cs). Check the start, an active update and the end. Test natural spawning separately.
-
 ## Persist a world milestone
 
 This example unlocks a world milestone after three kills of the standard Demon Eye.
@@ -151,22 +149,3 @@ Send world data when infrequent shared state changes must appear immediately, as
 For frequent or targeted changes, use a focused [multiplayer message](../multiplayer/SKILL.md#synchronize-custom-state).
 Validate any client request on the server before accepting it.
 The lifecycle and sync behavior above was checked against tModLoader build `27054496` in `ModSystem`, `WorldIO` and `WorldGen`.
-
-## Optional tests
-
-The [world effect test](../../../reference/effect-tests/world/state.cs) checks the trigger, limits, lifecycle reset, save data and network payload.
-The test calls hooks before a world opens and passes data through an in-memory tag and stream.
-
-In an isolated world, trigger the event and check the desired effect, an unmet condition and the end or reset behavior.
-Save and reopen that world to check the mod's data. Open another world without the milestone to check that its progress starts at the expected default.
-Compare the fresh and reloaded world snapshots. Check custom mod state separately.
-The [persistence test](../../../reference/effect-tests/world/persistence.cs) triggers a change and checks the mod's state after reload.
-For multiplayer, confirm current clients and a player joining after the transition receive the same state and that the trigger applies once.
-Report which checks used a loaded world or connected clients.
-
-For a milestone that unlocks Hardmode, check the flag after reopening the test world.
-
-```csharp
-if (reloaded && !Main.hardMode)
-    throw new Exception("Hardmode did not persist.");
-```

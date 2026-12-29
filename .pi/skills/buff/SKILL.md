@@ -352,23 +352,3 @@ Mods.MyMod.Buffs.Accelerated.Description
 ```
 
 The description should explain the effect in the player's language.
-
-## Optional tests
-
-See the [player buff](../../../reference/effect-tests/buff/player-buff.cs) and [NPC debuff](../../../reference/effect-tests/buff/npc-debuff.cs) examples.
-
-Compare the affected stats before applying the buff, while it is active and after it expires.
-
-Check the duration and what happens when the same buff is applied again.
-
-For an NPC debuff, test an affected enemy and an unaffected enemy.
-For a modified vanilla buff, check that unrelated buffs retain their original behavior.
-
-Report the checks completed and any behavior that still requires an in-game test.
-
-For an Ironskin change to 12 defense, keep the original value in the control run.
-
-```csharp
-int expected = target == null ? 8 : 12;
-if (added != expected) throw new Exception($"Expected +{expected} defense.");
-```

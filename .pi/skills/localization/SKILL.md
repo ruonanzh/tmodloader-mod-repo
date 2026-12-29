@@ -243,33 +243,3 @@ Items: {
 
 Keep the existing project's naming convention.
 Include each part of the localization key only once.
-
-## Optional tests
-
-The [tooltip example](../../../reference/effect-tests/localization/tooltip.cs) checks resolved names and descriptions when switching languages.
-
-Check that the game resolves the expected names and descriptions in each supported language.
-
-For a custom key, inspect the resolved text.
-
-```csharp
-string text = Language.GetTextValue(
-    "Mods.MyMod.Messages.CrystalActivated"
-);
-```
-
-If the game displays a localization key or an unexpected default name, check:
-
-- The language filename.
-- The internal mod name and content name.
-- The HJSON nesting and filename prefix.
-- The exact key used in C#.
-
-A successful build alone does not verify the displayed translations.
-
-For a renamed item, check the resolved English name after switching to English.
-
-```csharp
-if (item.DisplayName.Value != "Moon Elixir")
-    throw new Exception("Unexpected English item name.");
-```

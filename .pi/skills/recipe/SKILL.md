@@ -203,36 +203,3 @@ CreateRecipe()
     .AddCondition(Condition.Hardmode)
     .Register();
 ```
-
-## Optional tests
-
-The [registration example](../../../reference/effect-tests/recipe/registration.cs)
-checks the registered recipe.
-
-The [crafting example](../../../reference/effect-tests/recipe/craft.cs)
-checks ingredient consumption, crafting conditions and output.
-
-For a new recipe, check the output, ingredients, quantities, crafting stations and conditions.
-
-For a modified or disabled recipe, check the affected crafting method and an unchanged alternative.
-
-When testing actual crafting, check that the player receives the expected output and consumes the correct materials.
-Try again with one ingredient missing or outside the required crafting station's range.
-
-Report recipe registration and actual crafting separately.
-
-For a cost of eight Fallen Stars, change the checks in `TryCraft`.
-
-```csharp
-const int cost = 8;
-bool expected = atStation && count >= cost;
-// After crafting, check the remaining stars.
-if (left != count - (expected ? cost : 0))
-    throw new Exception("Unexpected material consumption.");
-```
-
-Test both sides of the boundary and the missing station.
-
-```csharp
-return new[] { TryCraft(7, true), TryCraft(8, true), TryCraft(8, false) };
-```
