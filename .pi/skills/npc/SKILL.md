@@ -246,7 +246,8 @@ Check both directions and the transition between actions.
 ## Modify an existing NPC
 
 Use `AppliesToEntity()` to scope per-NPC hooks to the intended type.
-For example, change only the regular Blue Slime's base defense.
+For example, change the base defense of the Blue Slime type.
+Variants can override this value during initialization.
 
 ```csharp
 public sealed class BlueSlimeDefense : GlobalNPC
