@@ -90,7 +90,10 @@ Example: recolor the complete Guide sheet in violet.
 }
 ```
 
-Example: change three shirt colors on the Guide's normal
+Select the colors from the actual source image.
+Check that the complete requested area has changed.
+
+Example: change all shirt colors on the Guide's normal
 sprite sheet to dark green. Keep the hair and skin unchanged.
 
 `process_2d_asset`
@@ -104,7 +107,18 @@ sprite sheet to dark green. Keep the hair and skin unchanged.
   "map": {
     "#A7A67D": "#336F5A",
     "#C6C4AA": "#4D977D",
-    "#686854": "#1F4A3A"
+    "#686854": "#1F4A3A",
+    "#8B8B6B": "#285C49",
+    "#7C7C61": "#245442",
+    "#949371": "#2B614E",
+    "#A5A487": "#326E59",
+    "#C5C3A9": "#4C957C",
+    "#75755D": "#225140",
+    "#858567": "#265846",
+    "#A1A079": "#306A55",
+    "#6B6B56": "#204C3C",
+    "#414132": "#16372B",
+    "#4F5242": "#1A4032"
   },
   "out": "your_mods/star/.preview/guide_green_v1.png"
 }
