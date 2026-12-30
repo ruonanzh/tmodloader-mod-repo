@@ -76,8 +76,7 @@ For a read-only comparison without a bound project, use the actual preview path 
 | Situation | What to say |
 |---|---|
 | `validate_mod` returns PASS | The mod was built successfully. It still needs to load in the game. |
-| Installation returns PASS | The mod is installed. Enable it in tModLoader and reload your mods. |
-| Uninstallation returns PASS | The mod has been removed from the game. Your workspace copy is still available. |
+| Installation returns PASS | Give the display name. Explain how to enable or reload the mod based on its current status. |
 | The loader is missing | Check for an existing installation before recommending tModLoader. Warn the player when newer Terraria saves may be incompatible. |
 | A recipe was found on the test server | The game recognizes the recipe. I still need to check that crafting consumes the correct materials. |
 | Healing is capped at maximum health | If you are missing 20 health and drink a potion that restores 50, you recover 20. The remaining 30 is lost. |

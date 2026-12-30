@@ -1,64 +1,76 @@
 ---
 name: mod-installer
-description: 'Use when the player wants to install, try, or uninstall a workspace mod. Covers game files, restart, and gameplay checks.'
+description: Install and update tModLoader mods. Resolve filename and internal name conflicts.
 ---
 
-# Install a mod into the game
+# Install a tModLoader mod
 
-**Goal**. Install or uninstall the game copy requested by the player.
+Install only when the player requests it. Use the bound project.
 
-## 1. Install
+Follow [workspace setup](../setup-workspace/SKILL.md) if the paths changed.
+Run `validate_mod` if validation is missing or stale.
 
-Start this procedure only when the player asks to install the mod in their game. Use the bound project. Follow `setup-workspace` if the paths changed.
+## Install or update
 
-If validation is missing or stale, run `validate_mod` again. After it passes, run `install_mod` with `modDir=your_mods/<mod_directory_name>` and `action=install`.
+Example: install or update Star Sword.
 
-Replace the placeholder with the actual directory name. Follow the next step returned by `install_mod`. Use the display name in player instructions and the internal name for troubleshooting.
+`install_mod`
 
-Bundled characters and worlds appear in their selection lists when the enabled mod loads.
+```json
+{"modDir":"your_mods/star_sword"}
+```
 
-When updating a preset, explain that existing saves keep their progress. To use the updated preset, the player can delete the old copy in the game and reload the mod. This deletes the old progress.
+Use the same project for an update.
+Check the installed path returned by the tool.
 
-### Name conflicts
+## Filename conflicts
 
-When `install_mod` suggests an available internal name for a new mod's first installation:
+The tool selects an available filename automatically.
 
-1. Use the suggested internal name in the bound project.
-2. For a project with C# source, rename `src/<InternalName>/` and update affected C# namespaces, localization keys, asset paths and internal references. For a preset-only project, write the suggested internal name as the only line in `preset-name.txt` at the project root.
-3. Keep the workspace directory and player-facing display name unchanged.
-4. Run `validate_mod` to rebuild the mod.
-5. Retry `install_mod` after validation passes.
+Example: `StarSword.tmod` and `StarSword_pimod.tmod`
+are already taken. The tool installs `StarSword_pimod1.tmod`.
 
+The internal name remains `StarSword`.
+The next installation updates `StarSword_pimod1.tmod`.
+
+## Internal name conflicts
+
+tModLoader identifies a mod by its internal name.
+Changing the filename alone cannot resolve an internal name conflict.
+
+For a new mod, use the internal name suggested by `install_mod`.
+
+Example: change `StarSword` to `StarSword_pimod`.
+
+- Code mod: rename `src/StarSword/` to `src/StarSword_pimod/`.
+  Update affected namespaces, localization keys, asset paths and references.
+- Preset-only mod: write `StarSword_pimod` in `preset-name.txt`
+  at the project root.
+
+Keep the workspace directory and display name unchanged.
+
+Run `validate_mod` and retry `install_mod`.
 The player's installation request covers this retry.
-Tell the player that the existing mod was preserved.
 
-Renaming the `.tmod` file alone does not change its internal name.
+For an existing mod, preserve its internal name and report the conflict.
 
-For an existing mod, uncertain ownership or a conflict without a suggested name, stop and report the conflict.
-Preserve installed copies, installation receipts, saved content and unrelated mods.
+## Enable the mod
 
-## 2. Uninstall
+Use the display name when telling the player how to find the mod.
 
-Before removal, have the player disable the package and close the game. When the player requests removal, run `install_mod` with the same `modDir` and `action="uninstall"`. The workspace source stays available for reinstallation. Uninstalling the mod leaves imported saves in place.
+- Disabled: open Manage Mods, enable the mod and reload.
+- Enabled: reload mods to apply the update.
+- Unknown: check Manage Mods and enable the mod if necessary.
 
-If the tool reports changed or unrecorded files, tell the player which copy needs review. If the receipt disagrees with the installed files, preserve both. Do not delete player saves or change unrelated packages.
+Bundled characters and worlds appear when the enabled mod loads.
+Existing saves keep their progress.
 
-## 3. Restart
+To use an updated preset, the player can delete the old copy
+in the game and reload the mod. This deletes the old progress.
 
-Open tModLoader. Enable the mod in Manage Mods and reload. Leave unrelated packages unchanged.
+## Check the result
 
-## 4. Check the log
+When checking the current launch log, identify the mod by its
+internal name and check for loading errors.
 
-When checking a new tModLoader installation, read the current launch log if available. Identify the internal mod name and check for loading errors. A mod count alone cannot identify the installed project.
-
-Distinguish installing a file, enabling a mod and observing the change in tModLoader.
-
-## 5. Check capability behavior
-
-Ask the player to check the requested effect and an unaffected case. For example, compare the recipe with seven Dirt Blocks and with one fewer.
-
-After removal, ask the player to restart the game and check the original behavior. For a text change, compare the targeted label and one unchanged label.
-
-Say whether each result came from visible play or a headless run. See [failure checks](../../../docs/traps.md) if the result differs.
-
-Use `mod-page` for a finished-mod summary only when the session has a writable bound mod directory. Otherwise, summarize in text.
+Report installation, enablement, loading and gameplay separately.

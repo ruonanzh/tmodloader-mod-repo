@@ -144,54 +144,42 @@ async function check(mod, label, expected = true) {
   await assert.rejects(verified(mod));
 }
 
-async function action(mod, label, op = "install", failure) {
+async function deploy(mod, label, failure) {
   const before = snapshot();
   const options = { save };
   if (failure === "rollback")
     options.beforeReceipt = () => {
       throw Error("receipt injection");
     };
-  let error = "";
-  try {
-    assert.ok((await install(mod, op, options)).ok);
-  } catch (e) {
-    error = String(e);
-  }
-  const after = snapshot();
-  record(label, { op, mod: basename(mod), before, after, error });
   if (failure) {
-    assert.match(error, failure === "rollback" ? /receipt injection/ : failure);
+    await assert.rejects(
+      install(mod, options),
+      failure === "rollback" ? /receipt injection/ : failure,
+    );
+    const after = snapshot();
+    record(label, { mod: basename(mod), before, after });
     assert.deepEqual(after, before);
     return;
   }
-  assert.equal(error, "");
-  assert.equal(existsSync(receipt(mod)), op === "install");
-  if (op === "install") {
-    const target = await verified(mod);
-    const meta = JSON.parse(read(receipt(mod)));
-    assert.equal(meta.hash, target.artifactHash);
-    const file = join(tmlRoot, target.name + ".tmod");
-    assert.equal(meta.installedDir, basename(file));
-    assert.equal(sha(file), meta.hash);
-    assert.equal(readTmod(file).name, target.name);
-  }
+  const result = await install(mod, options);
+  assert.ok(result.ok, result.text);
+  const target = await verified(mod);
+  const meta = JSON.parse(read(receipt(mod)));
+  assert.equal(result.name, target.name);
+  assert.equal(result.enabled, false);
+  assert.equal(dirname(result.installedPath), tmlRoot);
+  assert.equal(meta.installedDir, basename(result.installedPath));
+  assert.equal(meta.name, target.name);
+  assert.equal(sha(result.installedPath), target.artifactHash);
+  assert.equal(readTmod(result.installedPath).name, target.name);
+  record(label, { mod: basename(mod), before, after: snapshot(), result });
 }
-const reject = (mod, label, reason) => action(mod, label, "install", reason);
-{
-  const mod = code;
-  await action(
-    mod,
-    "uninstalled " + basename(mod),
-    "uninstall",
-    /No installation receipt/,
-  );
-  await reject(mod, "no validation " + basename(mod), /ENOENT/);
-}
+await deploy(code, "no validation " + basename(code), /ENOENT/);
 const seven = await check(code, "seven build");
 copyFileSync(seven.artifact, join(tmlRoot, "Foreign.tmod"));
-await reject(code, "same internal name", /Internal name taken/);
+await deploy(code, "same internal name", /Internal name EarthToClay is already in use\./);
 unlinkSync(join(tmlRoot, "Foreign.tmod"));
-await action(code, "seven install");
+await deploy(code, "seven install");
 
 {
   const mod = code,
@@ -200,10 +188,10 @@ await action(code, "seven install");
   const prefix = basename(mod);
   const text = read(file);
   write(file, text + " ");
-  await reject(mod, prefix + " stale input", /changed input/);
+  await deploy(mod, prefix + " stale input", /changed input/);
   write(file, text);
   write(state, JSON.stringify({ ...paths, [field]: "different" }));
-  await reject(mod, prefix + " changed build", /Build changed/);
+  await deploy(mod, prefix + " changed build", /Build changed/);
   write(state, JSON.stringify(paths));
 }
 
@@ -215,16 +203,16 @@ write(
 const renamed = await check(code, "tml display name");
 assert.equal(renamed.name, seven.name);
 assert.notEqual(renamed.artifactHash, seven.artifactHash);
-await action(code, "tml rename");
+await deploy(code, "tml rename");
 assert.ok(read(cs).includes("DirtBlock, 7"));
 write(cs, read(cs).replace("DirtBlock, 7", "DirtBlock, 8"));
 const eight = await check(code, "eight build");
 const bytes = readFileSync(eight.artifact);
 copyFileSync(seven.artifact, eight.artifact);
-await reject(code, "old tmod", /Artifact changed/);
+await deploy(code, "old tmod", /Artifact changed/);
 write(eight.artifact, bytes);
-await reject(code, "eight rollback", "rollback");
-await action(code, "eight install");
+await deploy(code, "eight rollback", "rollback");
+await deploy(code, "eight install");
 
 const renamedSrc = join(code, "src", "ClayEight");
 const changedCs = join(renamedSrc, basename(cs));
@@ -233,54 +221,23 @@ const valid = read(changedCs).replaceAll("EarthToClay", "ClayEight");
 write(changedCs, valid + "\n#error expectedBuildFailure\n");
 const originalHash = sha(oldTarget);
 await check(code, "broken internal rename", false);
-await reject(code, "no fallback after failure", /changed input/);
+await deploy(code, "no fallback after failure", /changed input/);
 assert.equal(sha(oldTarget), originalHash);
 write(changedCs, valid);
 await check(code, "internal rename");
-await reject(code, "internal rename rollback", "rollback");
+await deploy(code, "internal rename rollback", "rollback");
 assert.equal(sha(oldTarget), originalHash);
 assert.ok(!existsSync(newTarget));
-await action(code, "internal rename success");
+await deploy(code, "internal rename success");
 assert.ok(!existsSync(oldTarget));
-assert.deepEqual(readdirSync(tmlRoot).sort(), [
-  "ClayEight.tmod",
-  "Unrelated.tmod",
-  "enabled.json",
-]);
 
-{
-  const mod = code,
-    file = newTarget;
-  const prefix = basename(mod);
-  const original = readFileSync(file);
-  appendFileSync(file, "external");
-  await action(
-    mod,
-    prefix + " external edit",
-    "uninstall",
-    /Installed copy changed/,
-  );
-  write(file, original);
-  const r = receipt(mod),
-    prior = read(r);
-  unlinkSync(r);
-  await action(
-    mod,
-    prefix + " missing receipt",
-    "uninstall",
-    /No installation receipt/,
-  );
-  write(r, prior);
-  await action(mod, prefix + " uninstall rollback", "uninstall", "rollback");
-  await action(mod, prefix + " uninstall", "uninstall");
-  assert.ok(!existsSync(file));
-  write(file, "replacement");
-  await action(mod, prefix + " repeat", "uninstall", /No installation receipt/);
-  assert.equal(read(file), "replacement");
-  unlinkSync(file);
-}
+write(newTarget, tmodBytes("ClayEight", "external"));
+await deploy(code, "replace a changed copy with the same internal name");
+unlinkSync(newTarget);
+await deploy(code, "restore the missing copy");
 assert.deepEqual(readdirSync(packRoot), ["Worlds"]);
 assert.deepEqual(readdirSync(tmlRoot).sort(), [
+  "ClayEight.tmod",
   "Unrelated.tmod",
   "enabled.json",
 ]);

@@ -211,15 +211,26 @@ test("only the tModLoader project is advertised and shipped", () => {
   );
 });
 
-test("installation distinguishes loader counts, project identity and behavior after removal", () => {
+test("installation examples use the bound project without a separate action", () => {
   const text = skill("mod-installer");
-  assert.match(text, /current launch log/i);
-  assert.match(text, /receipt/i);
-  assert.match(text, /after removal, ask the player to restart.*original behavior/i);
-  assert.match(
-    text,
-    /without a writable bound mod directory|otherwise, summarize in text/i,
-  );
+  const examples = [...text.matchAll(/^\x60install_mod\x60\s*\x60{3}json\r?\n([\s\S]*?)\x60{3}/gm)];
+  assert.ok(examples.length > 0);
+  for (const [, json] of examples) {
+    const args = JSON.parse(json);
+    assert.deepEqual(Object.keys(args), ["modDir"]);
+    assert.match(args.modDir, /^your_mods\/[^/]+$/);
+  }
+  for (const doc of [text, skill("how-to-speak"), readFileSync("AGENTS.md", "utf8")])
+    assert.doesNotMatch(doc, /uninstall|remove a package|action=install/i);
+});
+
+test("installation guidance separates automatic filename selection from internal renaming", () => {
+  const text = skill("mod-installer");
+  assert.match(text, /_pimod1\.tmod/);
+  assert.match(text, /internal name/i);
+  assert.match(text, /preset-name\.txt/);
+  assert.match(text, /validate_mod[\s\S]*install_mod/);
+  assert.match(text, /launch log/i);
 });
 
 test("skills do not direct players to another game's loader or maintainer scripts", () => {

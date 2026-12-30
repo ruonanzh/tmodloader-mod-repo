@@ -12,7 +12,7 @@ import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { isExcludedInput, readTmod } from "../.pi/lib/tml-build.ts";
+import { isExcludedInput, readTmod, readTmodName } from "../.pi/lib/tml-build.ts";
 import { encodePng } from "../.pi/lib/art-png.ts";
 import { tmodBytes } from "./fixtures/tmod.mjs";
 
@@ -25,6 +25,7 @@ const key = Symbol.for("test-preset-validation.dependencies");
 globalThis[key] = {
   isExcludedInput,
   readTmod,
+  readTmodName,
   async buildTml({ root, sourceDir, name = basename(sourceDir), prepareSource, textureKeys: keys }) {
     const stage = join(root, "src", name);
     mkdirSync(stage, { recursive: true });
@@ -53,7 +54,7 @@ const hook = registerHooks({
       return {
         shortCircuit: true,
         url: "data:text/javascript," + encodeURIComponent(`
-          export const { buildTml, diagnose, isExcludedInput, readTmod } =
+          export const { buildTml, diagnose, isExcludedInput, readTmod, readTmodName } =
             globalThis[Symbol.for("test-preset-validation.dependencies")];
         `),
       };

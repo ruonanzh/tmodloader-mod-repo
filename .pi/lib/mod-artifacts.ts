@@ -8,7 +8,7 @@ import {
   renameSync,
 } from "node:fs";
 import { readPaths } from "./game-paths.ts";
-import { buildTml, readTmod, isExcludedInput } from "./tml-build.ts";
+import { buildTml, readTmod, readTmodName, isExcludedInput } from "./tml-build.ts";
 import { diagnose, type ItemBinding, type RequiredTexture } from "./tml-diagnostics.ts";
 import { decodePng } from "./art-png.ts";
 import { buildPresetMod, presetModName, presetSnapshot } from "./presets.ts";
@@ -280,7 +280,7 @@ export async function verified(path: string, { forInstall = false } = {}) {
     requirePlain(join(dirname(record), p));
   if (
     sha(r.artifact) !== r.artifactHash ||
-    readTmod(r.artifact).name !== r.name
+    (forInstall ? readTmodName(r.artifact) : readTmod(r.artifact).name) !== r.name
   )
     throw Error("Artifact changed");
   return { ...r, ...source, ...packaged };
