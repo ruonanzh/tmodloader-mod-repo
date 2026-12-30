@@ -76,6 +76,15 @@ test('Art overview uses examples to find and compare vanilla references', () => 
     assert.ok(text.includes('](../' + name + '/SKILL.md)'), name)
   }
 })
+test('Image examples cover optional comparison and ordinary previews', () => {
+  for (const skill of ['2d-art', '2d-drawing']) {
+    const images = examples(read(skill)).filter(p => p.type === 'image' && !p.action)
+    assert.ok(images.some(p => p.compareKey?.startsWith('Images/') && p.source))
+    assert.ok(images.some(p => !p.compareKey && p.source))
+    assert.ok(images.every(p => !p.key))
+  }
+})
+
 test('Art overview covers design approval, integration and review', () => {
   const text = read('2d-art').toLowerCase()
   assert.match(text, /after confirmation, create the artwork/)
@@ -256,7 +265,10 @@ test('equipment examples use the wearable preview slots and include a combined o
 test('General previews cover icons and sheets and do not request output files', () => {
   const calls = examples(read('2d-drawing')).filter(p => !p.action && p.type === 'image')
   assert.ok(calls.length >= 2)
-  for (const p of calls) assert.deepEqual(Object.keys(p).sort(), ['source', 'type'])
+  for (const p of calls) {
+    assert.ok(p.source)
+    assert.equal(p.out, undefined)
+  }
   assert.match(read('2d-art'), /\| `image` \|[^\n]+\| Yes \| Yes \| Yes \|/)
 })
 

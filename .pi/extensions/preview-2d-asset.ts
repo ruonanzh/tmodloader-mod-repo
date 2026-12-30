@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Check the pixel grid without changing the source PNG. Use image for a single PNG or a complete sprite sheet. It returns one inline preview with a target short side of 256 pixels. The longest side is at most 1600 pixels. The grid check uses the original PNG. Use out to save an exact copy of the original PNG in the bound project.\n\nUse on_ground to compare a PNG or one sprite sheet frame with the vanilla Guide NPC at the same pixel scale. It returns one inline image, the visible size and the bottom transparent margin. It creates no Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. The first image shows all frames. The second compares frame 0 with the vanilla Guide NPC at the same pixel scale when game textures are available. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
+      "Check the pixel grid without changing the source PNG. Use image to inspect a PNG or a complete sprite sheet. Use compareKey to display another texture alongside the input PNG at the same scale. The images can have different dimensions. It returns one inline preview with a target short side of 256 pixels. The longest side is at most 1600 pixels. The grid check uses the original PNG. Use out to save an exact copy of the original PNG in the bound project.\n\nUse on_ground to compare a PNG or one sprite sheet frame with the vanilla Guide NPC at the same pixel scale. It returns one inline image, the visible size and the bottom transparent margin. It creates no Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. The first image shows all frames. The second compares frame 0 with the vanilla Guide NPC at the same pixel scale when game textures are available. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
     promptSnippet:
       "Check and save original PNGs, compare sprites with the Guide, play sprite sheets, preview character appearance and mounts, and create Art Cards offline.",
     promptGuidelines: [
@@ -28,6 +28,12 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("wearable"),
         Type.Literal("mount"),
       ]),
+      compareKey: Type.Optional(
+        Type.String({
+          description:
+            "Optional. For image only. Resource key of the texture to compare with the input PNG.",
+        }),
+      ),
       source: Type.Union(
         [
           Type.String(),
@@ -171,7 +177,9 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      return artReply(params.out, () => previewArtwork(params, ctx, signal));
+      // TypeBox infers object for the player texture dictionary.
+      const source = params.source as Parameters<typeof previewArtwork>[0]["source"];
+      return artReply(params.out, () => previewArtwork({ ...params, source }, ctx, signal));
     },
   });
 }

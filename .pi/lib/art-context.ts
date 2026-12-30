@@ -19,6 +19,27 @@ export function previewScale(
     : Math.min(Math.floor(fit), Math.ceil(256 / Math.min(width, height)));
 }
 
+// Both complete PNGs use the same scale. Reduce large inputs before allocating the strip.
+export function imagePair(left: PngImage, right: PngImage) {
+  const gap = 8;
+  const scale = previewScale(
+    left.width + right.width, Math.max(left.height, right.height),
+    previewEdge - gap, previewEdge,
+  );
+  const fit = (image: PngImage) => scale < 1
+    ? resizeNearest(image, Math.max(1, Math.floor(image.width * scale)),
+        Math.max(1, Math.floor(image.height * scale)))
+    : image;
+  const a = fit(left), b = fit(right);
+  const zoom = Math.max(1, scale);
+  const previewWidth = (a.width + b.width) * zoom + gap;
+  const previewHeight = Math.max(a.height, b.height) * zoom;
+  const strip = newImage(previewWidth, previewHeight);
+  for (const [part, x] of [[a, 0], [b, a.width * zoom + gap]] as const)
+    blitNearest(strip, part, x, Math.floor((previewHeight - part.height * zoom) / 2), zoom);
+  return { scale, previewWidth, previewHeight, imagePreview: encodePng(strip) };
+}
+
 export function zoomLabel(scale: number) {
   if (scale >= 1) return scale + "×";
   const percent = Math.round(scale * 100);

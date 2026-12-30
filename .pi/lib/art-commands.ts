@@ -1,5 +1,5 @@
 import { frameSheetIndices } from "./battle-video-decode.ts";
-import { animationMargins, previewGrid, itemPreview, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
+import { animationMargins, previewGrid, itemPreview, imagePair, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -38,6 +38,7 @@ import {
   portablePath,
   publishArtOutput,
   readArtReference,
+  vanillaTexture,
   readRequired,
   readChecked,
   type ArtSettingsSource,
@@ -120,6 +121,7 @@ export async function previewArtwork(
       | "wearable"
       | "mount";
     source: string | WornTextures;
+    compareKey?: string;
     appearance?: Appearance;
     frame?: number;
     out?: string;
@@ -161,13 +163,34 @@ export async function previewArtwork(
       !image.rgba.some((value, i) => i % 4 === 3 && value !== 0)
     )
       notes.push("NOTE: This PNG has no visible pixels.");
-    const scale = previewScale(width, height);
-    const previewWidth = Math.max(1, Math.round(width * scale));
-    const previewHeight = Math.max(1, Math.round(height * scale));
-    const imagePreview =
-      scale === 1
+    const compareKey = input.compareKey;
+    let comparison;
+    if (compareKey) {
+      try {
+        comparison = decodePng(await vanillaTexture(root, () => findBoundMod(ctx, root, {}), compareKey, signal));
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!(error instanceof Error) || error.message !== "INPUT_NOT_FOUND") throw error;
+      }
+    }
+    let preview;
+    if (comparison) {
+      preview = {
+        ...imagePair(comparison, image),
+        compareKey,
+        comparisonWidth: comparison.width,
+        comparisonHeight: comparison.height,
+      };
+    } else {
+      const scale = previewScale(width, height);
+      const previewWidth = Math.max(1, Math.round(width * scale));
+      const previewHeight = Math.max(1, Math.round(height * scale));
+      const imagePreview = scale === 1
         ? bytes
         : encodePng(resizeNearest(image, previewWidth, previewHeight));
+      preview = { scale, previewWidth, previewHeight, imagePreview,
+        ...(compareKey ? { missingComparison: true } : {}) };
+    }
     signal?.throwIfAborted();
     return {
       ok: true,
@@ -175,11 +198,8 @@ export async function previewArtwork(
       ...(target ? { source: path } : {}),
       width,
       height,
-      scale,
-      previewWidth,
-      previewHeight,
+      ...preview,
       notes,
-      imagePreview,
     };
   }
   const { root, mod, modDir } = binding(ctx);
@@ -799,14 +819,23 @@ export async function artReply(
   } else if (Buffer.isBuffer(details.imagePreview)) {
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
+    const source = details.source ?? output;
+    if (details.compareKey)
+      lines.push(
+        `Left: Comparison texture (${details.compareKey})`,
+        "Right: " + source,
+        `Comparison size: ${details.comparisonWidth} × ${details.comparisonHeight} px`,
+      );
+    else lines.push("Image: " + source);
     lines.push(
-      "Image: " + (details.source ?? output),
-      `Original size: ${details.width} × ${details.height} px`,
+      `Input size: ${details.width} × ${details.height} px`,
       `Preview: ${zoomLabel(scale)} nearest-neighbor (${size})`,
     );
     if (Array.isArray(details.notes) && !details.notes.length)
-      lines.push("Pixel grid: Consistent 2 × 2");
+      lines.push(details.compareKey ? "Input pixel grid: Consistent 2 × 2" : "Pixel grid: Consistent 2 × 2");
     if (out !== undefined) lines.push("Saved original PNG: " + output);
+    if (details.missingComparison)
+      lines.push("NOTE: Vanilla texture unavailable. Showing the input PNG only.");
   } else if (
     details.ok &&
     typeof output === "string" &&

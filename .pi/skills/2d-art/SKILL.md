@@ -240,6 +240,15 @@ For new artwork, check silhouette, shading,
 pixel scale and transparency.
 
 Check the revised PNG with `preview_2d_asset`. Use `image` for a sheet with a custom layout.
+Compare the finished PNG with a vanilla texture of the same type.
+
+Example: compare a custom sprite with the vanilla Wooden Arrow.
+
+`preview_2d_asset`
+
+```json
+{"type":"image","source":"your_mods/star/.preview/arrow_v1.png","compareKey":"Images/Projectile_1"}
+```
 
 If the preview reports an inconsistent 2 × 2 grid,
 check the reference and see [pixel grid repair](../2d-drawing/SKILL.md#repair-the-pixel-grid).

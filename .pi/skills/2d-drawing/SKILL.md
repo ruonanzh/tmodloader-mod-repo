@@ -307,12 +307,12 @@ Example: check a complete hair sheet.
 {"type":"image","source":"your_mods/star/.preview/hair_v1.png"}
 ```
 
-Example: check an arrow after a local edit.
+Example: compare a custom arrow with the vanilla Wooden Arrow.
 
 `preview_2d_asset`
 
 ```json
-{"type":"image","source":"your_mods/star/.preview/arrow_v1.png"}
+{"type":"image","source":"your_mods/star/.preview/arrow_v1.png","compareKey":"Images/Projectile_1"}
 ```
 
 Compare the finished PNG with the vanilla reference

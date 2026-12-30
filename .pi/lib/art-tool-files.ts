@@ -35,7 +35,7 @@ function relativeWithin(root: string, path: string) {
 }
 export async function vanillaTexture(
   root: string,
-  mod: string,
+  mod: string | (() => string),
   key: string,
   signal?: AbortSignal,
 ) {
