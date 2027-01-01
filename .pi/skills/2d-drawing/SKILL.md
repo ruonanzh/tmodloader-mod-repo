@@ -54,6 +54,11 @@ Adjust the shape and position to fit the player's design.
 Most Terraria sprites use 2 × 2 pixel blocks.
 Each block represents one logical pixel.
 
+The logical grid is for drawing only.
+A finished PNG with 2 × 2 pixel blocks is already
+at game size. Use it at draw scale 1.
+Do not halve its dimensions to match the logical grid.
+
 | Game PNG | Logical drawing grid |
 |---|---|
 | 18 × 18 | 9 × 9 |

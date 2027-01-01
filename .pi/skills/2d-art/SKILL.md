@@ -60,6 +60,9 @@ Example: save a player-supplied sprite sheet.
 Use the returned PNG path for subsequent artwork and revisions.
 Keep the original PNG unchanged.
 
+When editing a finished PNG supplied by the player,
+keep its dimensions unless the player requests a different size.
+
 ## Choose a route
 
 Choose by what the player sees. Check the drawing code if ownership is unclear.
