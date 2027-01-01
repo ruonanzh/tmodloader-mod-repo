@@ -1,4 +1,5 @@
 import { animationPreview } from "./art-context.ts";
+import { withAnimationPreview } from "./art-apng.ts";
 import { prepareAnimation, sheetDigest } from "./item-animation.ts";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { itemCardScenes, validateItemPreview } from "./art-item-preview.ts";
@@ -72,7 +73,7 @@ export async function animationCard(
   frames.forEach((frame, i) =>
     blitNearest(strip, frame, i * frame.width, 0, 1),
   );
-  return renderArtCard(
+  const html = renderArtCard(
     p.name ?? "Terraria art",
     ref && encodePng(ref),
     png,
@@ -90,6 +91,7 @@ export async function animationCard(
     },
     scenes,
   );
+  return { html, loop };
 }
 
 export async function runArtSheet(
@@ -154,13 +156,13 @@ export async function runArtSheet(
   if (!Array.isArray(grid) && grid.mixed)
     issues.push("Mixed logical pixels: " + grid.mixed);
   if (p.delivery && prepared) {
-    const html =
+    const preview =
       p.delivery === "item"
         ? await animationCard(root, mod, p, prepared, png, signal, ref)
         : undefined;
     signal?.throwIfAborted();
-    const { path, card } = publishArtwork(root, mod, out, png, html);
-    return {
+    const { path, card } = publishArtwork(root, mod, out, png, preview?.html);
+    const result = {
       ok: !gapChanges,
       output: path,
       ...(card ? { card, artPreview: animationPreview(frames) } : {}),
@@ -168,6 +170,7 @@ export async function runArtSheet(
       issues,
       review: issues.length > 0,
     };
+    return preview ? withAnimationPreview(root, result, () => preview.loop) : result;
   }
   const design = compareDesign(original, png);
   const job = jobPath(root, mod, "sheet-", p.name ?? randomUUID());

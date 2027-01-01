@@ -30,8 +30,8 @@ Translate the label and keep the actual workspace-relative path.
 
 For tool-created art, link each finished PNG for the selected version once.
 
-When the tool returns a preview PNG or a character PNG,
-show it in chat.
+Show the returned Animation preview in chat when available.
+Otherwise, show the preview PNG or character PNG.
 
 If the art tool returns an Art Card, share it with the finished artwork.
 Link the summary Mod Page once.

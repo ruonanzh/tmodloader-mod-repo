@@ -462,9 +462,11 @@ silhouette and playback speed.
 If you edit or combine the finished sheets,
 [preview the final animation](../2d-sheet/SKILL.md#preview-an-animation).
 
-Share the card and finished sprite sheet with the player.
+Use the APNG from the final sheet when available. Share the card and finished sprite sheet with the player.
 
 ```md
+![Animation preview](your_mods/assassin/.preview/assassin_actions_v1.preview.apng)
+
 [Animation Art Card](your_mods/assassin/.preview/assassin_actions_v1.modpage.html)
 
 [Sprite Sheet PNG](your_mods/assassin/.preview/assassin_actions_v1.png)

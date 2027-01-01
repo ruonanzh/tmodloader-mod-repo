@@ -329,7 +329,7 @@ Direct reuse of an unchanged vanilla texture requires no Art Card.
 Reuse the Art Card when it shows the finished artwork.
 For an existing PNG without a matching card, use `preview_2d_asset`.
 
-For animated items, check playback and the loop transition.
+For animated items, check the loop in the returned APNG. Use the Art Card to check the inventory and world views.
 
 Example: an existing item icon.
 

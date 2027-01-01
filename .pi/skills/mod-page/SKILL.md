@@ -61,7 +61,8 @@ Wait for the player to confirm the proposed design before implementation.
 
 ## Finished mod summary
 
-Embed each final preview as an image data URL for new or changed art. Use the animation when available.
+Embed each final preview as an image data URL for new or changed art.
+Use the returned Animation preview when available. Embed the original APNG bytes as image/apng to preserve playback.
 Match the images to the textures the mod uses. Open the page offline and check each image.
 
 For a finished world or building, include a map or texture

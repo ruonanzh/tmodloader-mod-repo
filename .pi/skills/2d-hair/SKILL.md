@@ -140,4 +140,4 @@ If a strand clips, repair the affected silhouette and check every body frame tha
 ## Deliver the design card
 
 Share the Art Card and the selected hair textures.
-Use the character PNG in chat and on the Mod Page.
+Use the character PNG for a static view.

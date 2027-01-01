@@ -386,10 +386,12 @@ for (const action of ["recolor", "animate"]) {
     if (action === "animate") {
       assert.match(item.content[0].text, /Frames: 6\nTicks per frame: 10/);
       assert.match(html, /loop/);
+      assert.match(item.content.at(-1).text, /\[Animation preview\]\(.*\.apng\)/);
+      assert.notEqual(item.details.animationPreview, plain.details.animationPreview);
     }
     assert.equal(
       readdirSync(join(cwd, file(""))).length,
-      action === "animate" ? 5 : 4,
+      action === "animate" ? 7 : 4,
     );
   });
 }
@@ -2351,6 +2353,7 @@ test("video animation uses an independent MP4, defaults to eight frames and keep
   assert.match(p.content[0].text, /Bottom transparent margin: .* px\.\nFrame 0: \d+ px below the visible sprite\./);
   assert.match(p.content.at(-1).text, /Animation Art Card/);
   assert.match(p.content.at(-1).text, /Sprite Sheet PNG/);
+  assert.match(p.content.at(-1).text, /\[Animation preview\]\(.*\.preview\.apng\)/);
   const html = bytes(p.details.card).toString();
   assert.ok(html.includes("clip%20%231.mp4"));
   assert.ok(html.includes('name="feedback"'));
@@ -2656,6 +2659,39 @@ test("animation margins use original pixels and skip empty frames", async (t) =>
   assert.doesNotMatch(caption, /Frame 0:/);
   rgba.fill(0);
   assert.doesNotMatch(await preview(), /Bottom transparent margin|Frame 0:/);
+});
+
+test("animation exports the first moving action with repeated poses, timing and a unique link", async (t) => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  const source = file("fox #1.png");
+  const sheet = decodePng(png(16, 48));
+  for (let i = 0; i < 3; i++)
+    sheet.rgba.fill(Buffer.from([40 * i, 0, 0, 255]), i * 1024, (i + 1) * 1024);
+  writeFileSync(join(cwd, source), encodePng(sheet));
+  const input = { type: "animation", source, frames: 3 };
+  const order = [2, 2, 0, 1];
+  const r = await inspect({
+    ...input, actions: { Still: [0], Run: order, Jump: [1, 0] }, duration: 0.8,
+  });
+  assert.equal(r.details.animationPreview, file("fox #1.preview.apng"));
+  assert.match(r.content[0].text, /APNG action: Run/);
+  assert.match(r.content.at(-1).text, /\[Animation preview\]\(.*fox%20%231\.preview\.apng\)/);
+  const apng = bytes(r.details.animationPreview);
+  const { encodeApng } = await import("../.pi/lib/art-png.ts");
+  const expected = (indexes, delay) => encodeApng(indexes.map(i => ({
+    image: { width: 16, height: 16, rgba: sheet.rgba.subarray(i * 1024, (i + 1) * 1024) },
+    delay,
+  })), true);
+  assert.deepEqual(apng, expected(order, [1, 5]));
+  const next = await inspect(input);
+  assert.notEqual(r.details.animationPreview, next.details.animationPreview);
+  assert.deepEqual(bytes(next.details.animationPreview), expected([0, 1, 2], [1, 10]));
+  assert.deepEqual(bytes(r.details.animationPreview), apng);
+  assert.deepEqual(next.content[1], r.content[1]);
+  const still = await inspect({ ...input, actions: { Idle: [0], Hit: [2] } });
+  assert.ok(still.details.card);
+  assert.equal(still.details.animationPreview, undefined);
+  assert.doesNotMatch(still.content.filter(c => c.type === "text").map(c => c.text).join("\n"), /\.apng|APNG action/);
 });
 
 test("animation plays sheet actions but sends each source frame once in sheet order", async (t) => {

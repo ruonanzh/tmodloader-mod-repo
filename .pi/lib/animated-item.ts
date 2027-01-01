@@ -1,4 +1,5 @@
 import { animationPreview } from "./art-context.ts";
+import { withAnimationPreview } from "./art-apng.ts";
 import { basename, dirname, extname, join } from "node:path";
 import { styleFrames } from "./art-unfake.ts";
 import { animationCard } from "./art-sheet.ts";
@@ -39,7 +40,7 @@ async function deliver(
   } = prepared;
   const file = p.out ?? p.source ?? "animation.png";
   const name = basename(file, extname(file));
-  const html = await animationCard(
+  const { html, loop } = await animationCard(
     root,
     mod,
     { ...p, name },
@@ -59,7 +60,7 @@ async function deliver(
           ),
         }
       : publishArtwork(root, mod, artOutput(root, mod, p), png, html);
-  return {
+  const result = {
     ok: true,
     ...files,
     artPreview: animationPreview(prepared.result.frames),
@@ -68,6 +69,7 @@ async function deliver(
     review: issues.length > 0,
     notes: p.action === "preview" ? gridNotes(file, png) : undefined,
   };
+  return withAnimationPreview(root, result, () => loop);
 }
 
 export async function generateAnimatedItem(

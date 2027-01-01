@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -14,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodePng, decodePng } from "../.pi/lib/art-png.ts";
 import { newImage } from "../.pi/lib/static-art.ts";
+import { wearableActions } from "../tools/art-card/render.ts";
 import register from "../.pi/extensions/preview-2d-asset.ts";
 
 let tool;
@@ -22,8 +24,8 @@ register({
     tool = t;
   },
 });
-const render = (cwd, source) =>
-  tool.execute("wear", { type: "wearable", source }, undefined, undefined, {
+const render = (cwd, source, frame) =>
+  tool.execute("wear", { type: "wearable", source, frame }, undefined, undefined, {
     cwd,
     sessionManager: {
       getEntries: () => [
@@ -156,20 +158,110 @@ test("walking and item poses use the matching head, arm, back and leg cells", as
   assert.equal(pixel(await render(3), 4, 20), 0xff00ffff);
 });
 
+test("card and APNG sequences use player poses and keep optional layers separate", () => {
+  const phases = (...slots) => {
+    const worn = slots.map(slot => ({ slot, png: encodePng(newImage(40, 224)) }));
+    return Object.fromEntries(wearableActions(worn).map(a => [a.label, a.frames]));
+  };
+  const base = phases("Body");
+  assert.deepEqual(base.Idle, [0]);
+  assert.deepEqual(base.Walk, [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  assert.deepEqual(base.Swing, [1, 2, 3]);
+  assert.deepEqual(base.Jump, [5]);
+  assert.equal(base.Balloon, undefined);
+  assert.deepEqual(phases("Balloon").Balloon, [20, 21, 22, 23]);
+  const both = phases("Wings", "Balloon");
+  assert.deepEqual(both.Wings, [20, 21, 22, 23]);
+  assert.deepEqual(both.Balloon, [24, 25, 26, 27]);
+});
+
+test("selected poses inspect matching arm, leg, hair and layer frames even when armor hides a shirt", async () => {
+  const { tryOn, inspectionImages } = await import("../tools/player/try-on.mjs");
+  const parts = {
+    body: newImage(360, 224),
+    legs: newImage(40, 1120),
+    shield: newImage(40, 1120),
+    hair: newImage(40, 784),
+    wings: newImage(80, 224),
+    Player_0_13: newImage(360, 224),
+  };
+  function mark(image, col, row, x, color) {
+    image.rgba.writeUInt32BE(color, ((row * 56 + 22) * image.width + col * 40 + x) * 4);
+  }
+  mark(parts.body, 4, 0, 8, 0x113355ff);
+  mark(parts.legs, 0, 0, 9, 0x226688ff);
+  mark(parts.shield, 0, 2, 10, 0x332299ff);
+  mark(parts.hair, 0, 13, 11, 0x229977ff);
+  mark(parts.wings, 0, 3, 12, 0x773344ff);
+  mark(parts.Player_0_13, 4, 0, 13, 0x994488ff);
+  const blank = newImage(360, 224);
+  const inspect = async (pose) => {
+    const view = await tryOn(parts, () => blank, pose);
+    const { equipment, comparison } = await inspectionImages(parts, view);
+    return [decodePng(equipment), decodePng(comparison)].map(
+      im => hex => im.rgba.includes(Buffer.from(hex, "hex")),
+    );
+  };
+  const [layers, pair] = await inspect(2);
+  for (const color of ["113355ff", "226688ff", "332299ff"]) {
+    assert.ok(layers(color), color);
+    assert.ok(pair(color), color);
+  }
+  assert.ok(layers("994488ff"));
+  assert.ok(!pair("994488ff"));
+  const [walk, comparison] = await inspect(19);
+  assert.ok(walk("229977ff"));
+  assert.ok(walk("773344ff") && comparison("773344ff"));
+  assert.ok(!walk("113355ff"));
+});
+
+function project(t) {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "wearable test ")));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  for (const dir of ["tools", ".pi", "docs"])
+    symlinkSync(join(process.cwd(), dir), join(cwd, dir), "junction");
+  copyFileSync(".gamer-agent.local.json", join(cwd, ".gamer-agent.local.json"));
+  const dir = "your_mods/Test/.preview";
+  mkdirSync(join(cwd, dir), { recursive: true });
+  return { cwd, dir };
+}
+
+test(
+  "wearable frame is a player pose and saves no files",
+  { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
+  async (t) => {
+    const { cwd, dir } = project(t);
+    const source = { body: dir + "/body.png", shield: dir + "/shield.png" };
+    const body = newImage(360, 224);
+    body.rgba.writeUInt32BE(0x895523ff, ((20 * 360) + 4 * 40 + 13) * 4);
+    writeFileSync(join(cwd, source.body), encodePng(body));
+    writeFileSync(join(cwd, source.shield), encodePng(newImage(40, 1120)));
+    const files = () => readdirSync(join(cwd, dir)).sort();
+    const before = files();
+    for (const frame of [0, 2, 4, 5, 6, 14, 19]) {
+      const { content, details } = await render(cwd, source, frame);
+      assert.equal(details.frame, frame);
+      assert.equal(details.card, undefined);
+      assert.equal(details.character, undefined);
+      assert.equal(details.animationPreview, undefined);
+      assert.equal(content.filter(c => c.type === "image").length, 2);
+      for (const i of [0, 2]) assert.match(content[i].text, new RegExp("pose " + frame, "i"));
+      for (const i of [1, 3]) {
+        const image = decodePng(Buffer.from(content[i].data, "base64"));
+        assert.equal(image.rgba.includes(Buffer.from("895523ff", "hex")), frame === 2);
+      }
+      assert.ok(!content.some(c => c.type === "text" && (!c.text.trim() || c.text.includes("]("))));
+    }
+    await assert.rejects(render(cwd, source, 20), /INVALID_FRAME/);
+    assert.deepEqual(files(), before);
+  },
+);
+
 test(
   "wearable preview links the input PNGs, returns two ordered images and retains earlier cards",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
   async (t) => {
-    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "wearable test ")));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    for (const dir of ["tools", ".pi", "docs"])
-      symlinkSync(join(process.cwd(), dir), join(cwd, dir), "junction");
-    copyFileSync(
-      ".gamer-agent.local.json",
-      join(cwd, ".gamer-agent.local.json"),
-    );
-    const dir = "your_mods/Test/.preview";
-    mkdirSync(join(cwd, dir), { recursive: true });
+    const { cwd, dir } = project(t);
     const source = {};
     for (const [slot, w, h] of [
       ["head", 40, 1118],
@@ -213,6 +305,11 @@ test(
       /\[Equipped character PNG\].*head%20v1.equipped.png/,
     );
     assert.equal(first.details.character, dir + "/head v1.equipped.png");
+    assert.equal(first.details.animationPreview, dir + "/head v1.preview.apng");
+    assert.match(first.content.at(-1).text, /\[Animation preview\].*head%20v1\.preview\.apng/);
+    const loop = readFileSync(join(cwd, first.details.animationPreview));
+    assert.equal(loop.readUInt32BE(loop.indexOf("acTL") + 4), 1 + 13 + 3 + 1);
+    assert.ok(decodePng(loop).width > 2 * decodePng(loop).height);
     const saved = readFileSync(join(cwd, first.details.character));
     const single = decodePng(saved);
     assert.deepEqual([single.width, single.height], [320, 288]);
@@ -240,6 +337,8 @@ test(
     const strip = decodePng(Buffer.from(all.content[3].data, "base64"));
     assert.ok(strip.width > strip.height * 2);
     assert.notEqual(all.details.card, first.details.card);
+    assert.notEqual(all.details.animationPreview, first.details.animationPreview);
+    assert.deepEqual(readFileSync(join(cwd, first.details.animationPreview)), loop);
     assert.notEqual(all.details.character, first.details.character);
     assert.deepEqual(readFileSync(join(cwd, first.details.character)), saved);
     assert.equal(readFileSync(join(cwd, first.details.card), "utf8"), html);
@@ -248,6 +347,10 @@ test(
     assert.equal((card.match(/<details>/g) || []).length, 5);
     assert.doesNotMatch(card, /<script/i);
     assert.match(card, /@keyframes wear-walk/);
+    assert.match(card, /@keyframes wear-swing/);
+    assert.match(card, /--index:0">0<\/span>/);
+    assert.match(card, /--index:19">19<\/span>/);
+    assert.match(card, /--index:20">W0<\/span>/);
     assert.match(card, /name="pose" value="19"/);
     assert.match(card, /name="pose" value="23"/);
     assert.match(card, /data-slot="Body"/);
@@ -274,6 +377,9 @@ test(
     const mixedCard = readFileSync(join(cwd, mixedSlots.details.card), "utf8");
     assert.match(mixedCard, /@keyframes wear-balloon/);
     assert.match(mixedCard, /name="pose" value="27"/);
+    assert.match(mixedCard, /--index:27">B3<\/span>/);
+    const mixedLoop = readFileSync(join(cwd, mixedSlots.details.animationPreview));
+    assert.equal(mixedLoop.readUInt32BE(mixedLoop.indexOf("acTL") + 4), 18 + 4 + 4);
     assert.match(mixedCard, /--HandsOn0:translate\(200%,0%\)/);
     assert.match(mixedCard, /data-slot="Player_0_6"/);
     assert.match(
@@ -303,7 +409,7 @@ test(
       /Head: .*your artwork.*Back: .*reference/is,
     );
     const wings = await render(cwd, { wings: source.wings });
-    assert.match(wings.content[0].text, /Frame 3 of 4.*86 × 62/s);
+    assert.match(wings.content[0].text, /Layer frame 2.*86 × 62/s);
     assert.ok(original.details.card.startsWith(dir + "/"));
     assert.doesNotMatch(original.content[0].text, /OUTPUT_CONFLICT/);
     await assert.rejects(render(cwd, { back: cache + "/arbitrary.png" }));

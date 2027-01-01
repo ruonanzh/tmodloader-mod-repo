@@ -386,6 +386,21 @@ type Wearable = {
   cells: Record<string, number[]>[];
 };
 
+// Card playback and the side-by-side APNG use the same poses and timing.
+export function wearableActions(worn: Wearable["worn"]) {
+  const actions = [
+    { label: "Idle", frames: [0], ms: 140 },
+    { label: "Walk", frames: Array.from({ length: 13 }, (_, i) => i + 7), ms: 140 },
+    { label: "Swing", frames: [1, 2, 3], ms: 140 },
+    { label: "Jump", frames: [5], ms: 140 },
+  ];
+  const wings = worn.some(p => p.slot === "Wings");
+  if (wings) actions.push({ label: "Wings", frames: [20, 21, 22, 23], ms: 140 });
+  if (worn.some(p => p.slot === "Balloon" && readPngSize(p.png).height === 224))
+    actions.push({ label: "Balloon", frames: wings ? [24,25,26,27] : [20,21,22,23], ms: 200 });
+  return actions;
+}
+
 function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable) {
   const mount = !!sequences;
   const { width, height } = readPngSize(bare);
@@ -396,17 +411,8 @@ function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable
           `<label><input type="radio" name="${name}" value="${i}"${selected === i ? " checked" : ""}><span>${text}</span></label>`,
       )
       .join("");
-  const actions = sequences ?? [
-    { label: "Idle", frames: [0] },
-    { label: "Walk", frames: Array.from({ length: 14 }, (_, i) => i + 6) },
-    { label: "Use item", frames: [1, 2, 3, 4] },
-    { label: "Jump", frames: [5] },
-  ];
-  if (!mount && worn.some(p => p.slot === "Wings"))
-    actions.push({ label: "Wings", frames: [20, 21, 22, 23] });
-  const hasBalloon = !mount && worn.some(p => p.slot === "Balloon" && readPngSize(p.png).height === 224);
-  if (hasBalloon)
-    actions.push({ label: "Balloon", frames: [0,1,2,3].map(i => cells.length - 4 + i) });
+  const actions = sequences?.map(a => ({ ...a, ms: 140 })) ?? wearableActions(worn);
+  const hasBalloon = !mount && actions.some(a => a.label === "Balloon");
   const composite = new Set(worn.filter(p => !mount && p.slot !== "Wings" && readPngSize(p.png).width === 360).map(p => p.slot));
   const grid = (slot: string) =>
     mount ? Math.min(cells.length, 6) : composite.has(slot) ? 9 : slot === "Wings" || slot === "Balloon" ? 4 : 5;
@@ -429,13 +435,13 @@ function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable
     `.art-card .wear:has(input[name=pose][value="${v}"]:checked)`;
   const actionId = (label: string, i: number) => mount ? "action-" + i : label;
   const motion = actions
-    .map(({ label: title, frames }, i) => {
+    .map(({ label: title, frames, ms }, i) => {
       const label = actionId(title, i);
       const name = "wear-" + label.toLowerCase().replace(" ", "-");
       if (frames.length === 1) return `${selector(label)}{${pose(frames[0])}}`;
       const steps = actionSteps(frames, pose);
       return `@keyframes ${name}{${steps}100%{${pose(frames[0])}}}
-${selector(label)}{animation:${name} ${frames.length * (!mount && title === "Balloon" ? 200 : 140)}ms steps(1,end) infinite}`;
+${selector(label)}{animation:${name} ${frames.length * ms}ms steps(1,end) infinite}`;
     })
     .join("\n");
   return `<style>
@@ -482,7 +488,7 @@ ${[1, 2, 4].map((z, i) => `.art-card .wear:has(input[name=zoom][value="${i}"]:ch
 <div class="bar">${mount ? "Mount" : "Equipment"} · Offline preview<div class="choice">${options("zoom", ["1×", "2×", "4×"], 1)}</div></div>
 <div class="choice">${actions.map((a,i) => choice(actionId(a.label,i), escape(a.label), mount ? i === 0 : a.label === "Walk")).join("")}<label><input type="checkbox" name="pause"><span>Pause</span></label></div>
 <div class="lineup">${(mount ? ["Unmounted", "Mount", "Right", "Left"] : ["Unequipped", "Right", "Left"]).map((label) => `<figure><figcaption>${label}</figcaption><div><i class="sprite"></i></div></figure>`).join("")}</div>
-<div class="choice steps">Frame ${cells.map((_, i) => choice(i, mount ? String(i) : i < 20 ? String(i + 1) : hasBalloon && i >= cells.length - 4 ? "B" + (i - cells.length + 5) : "W" + (i - 19))).join("")}</div>
+<div class="choice steps">Frame ${cells.map((_, i) => choice(i, mount || i < 20 ? String(i) : hasBalloon && i >= cells.length - 4 ? "B" + (i % 4) : "W" + (i % 4))).join("")}</div>
 <h2>${mount ? "Mount layers" : "Equipment"}</h2>
 ${
   worn.length > 1

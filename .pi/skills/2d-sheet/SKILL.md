@@ -224,4 +224,5 @@ for game integration.
 Keep the original pixel grid.
 For approved game client tests, check the transition between actions.
 
+In this example, the APNG shows Walk. The Art Card plays both Walk and Attack.
 Share the Animation Art Card and the finished sprite sheet.

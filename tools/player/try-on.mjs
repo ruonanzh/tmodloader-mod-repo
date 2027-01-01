@@ -48,6 +48,8 @@ const offhand = [
   [16, 16],
 ];
 const movingBalloon = (parts) => parts.balloon?.height === 224;
+const layerFrame = (parts, i) =>
+  i === 0 && parts.wings ? 2 : parts.wings || movingBalloon(parts) ? i % 4 : 0;
 
 export async function tryOn(parts, read, pose = 0, appearance = {}) {
   const { hairStyle = 1, hairMode = "hide", ...colors } = appearance;
@@ -78,6 +80,15 @@ export async function tryOn(parts, read, pose = 0, appearance = {}) {
     (name) => replacements[name] ?? read(name),
     pose,
   );
+  // Use the same pose for the original-layer view even if armor covers the shirt.
+  const hidden = Object.entries(parts).filter(
+    ([name, image]) => name.startsWith("Player_") && !crops.has(image),
+  );
+  if (hidden.length) {
+    const uncovered = Object.fromEntries(hidden);
+    const blank = newImage(1, 1);
+    await renderBody(summary, { onLayer: gear.onLayer }, name => uncovered[name] ?? blank, pose);
+  }
   const wingHeight = wings ? Math.floor(wings.height / 4) : 0;
   if (wings && !wingHeight) throw Error("INVALID_PREVIEW");
   // Center a 40 x 56 body frame. PlayerDrawLayers draws backpacks, wings,
@@ -135,36 +146,19 @@ export async function tryOn(parts, read, pose = 0, appearance = {}) {
       return [right, overlay(size, [{ frame: 0, flip: true }], [right])];
     },
   );
-  return { bare, frames, crops, summary };
+  return { bare, frames, crops, pose, summary };
 }
 
 export async function inspectionImages(
   parts,
-  { bare, frames, crops, summary },
+  { bare, frames, crops, pose },
 ) {
-  const index = parts.wings ? 2 : 0;
+  const index = layerFrame(parts, pose);
   const pieces = [];
   for (const [slot, image] of Object.entries(parts)) {
     if (slot === "wings" || (slot === "balloon" && movingBalloon(parts))) {
       const h = Math.floor(image.height / 4);
       pieces.push(cropPixels(image, [0, index * h, image.width, h]));
-    } else if (
-      image.width === 360 &&
-      !crops.has(image) &&
-      slot.startsWith("Player_")
-    ) {
-      // Armor can hide the entire base shirt. Show its own untinted pose in image 1.
-      const blank = newImage(1, 1);
-      const neutral = {
-        ...summary,
-        skinColor: "#ffffff",
-        shirtColor: "#ffffff",
-        underShirtColor: "#ffffff",
-      };
-      const solo = await renderBody(neutral, {}, (name) =>
-        name === slot ? image : blank,
-      );
-      pieces.push(cropPixels(solo, [9, 6, 40, 56]));
     } else if (image.width === 360) {
       const layers = (crops.get(image) ?? []).map(({ col = 0, row = 0 }) => ({
         frame: 0,
@@ -173,17 +167,21 @@ export async function inspectionImages(
       pieces.push(overlay([40, 56], layers, [image]));
     } else {
       const frame = newImage(image.width, 56);
-      blitNearest(
-        frame,
-        cropPixels(image, [0, 0, image.width, Math.min(image.height, 56)]),
-        0,
-        0,
-        1,
-      );
+      const row = crops.get(image)?.[0]?.row ??
+        (slot === "hair" || slot === "hairAlt" ? Math.max(0, pose - 6) : pose);
+      const y = row * 56;
+      if (y < image.height)
+        blitNearest(
+          frame,
+          cropPixels(image, [0, y, image.width, Math.min(image.height - y, 56)]),
+          0,
+          0,
+          1,
+        );
       pieces.push(frame);
     }
   }
-  return characterPreview(pieces, bare, frames[index][0]);
+  return { ...characterPreview(pieces, bare, frames[index][0]), layerFrame: index };
 }
 
 function characterPreview(pieces, bare, character) {
@@ -214,12 +212,7 @@ async function motionStrip(parts, read, idle, appearance) {
           ? jump
           : await tryOn(parts, read, pose, appearance);
     if (i === 5) jump = view;
-    const wing =
-      parts.wings || movingBalloon(parts)
-        ? i === 0 && parts.wings
-          ? 2
-          : i % 4
-        : 0;
+    const wing = layerFrame(parts, i);
     blitNearest(strip, view.bare, width * i, 0, 1);
     blitNearest(strip, view.frames[wing][0], width * i, height, 1);
     const used = {
@@ -238,14 +231,14 @@ async function motionStrip(parts, read, idle, appearance) {
             ),
           ),
         ];
-      else used[key] ??= [];
+      else used[key] ??= name === "hair" || name === "hairAlt" ? [Math.max(0, pose - 6)] : [];
     }
     cells.push(used);
   }
   return { strip: encodePng(strip), cells };
 }
 
-async function preview({ cwd, images, mount, appearance }) {
+async function preview({ cwd, images, mount, appearance, frame }) {
   const dirs = vanillaContentDirs(readPaths(cwd));
   const parts = Object.fromEntries(
     Object.entries(images).map(([slot, bytes]) => [
@@ -263,7 +256,8 @@ async function preview({ cwd, images, mount, appearance }) {
   }
   try {
     if (mount) return await mountPreview(parts, read, mount);
-    const idle = await tryOn(parts, read, 0, appearance);
+    const idle = await tryOn(parts, read, frame ?? 0, appearance);
+    if (frame !== undefined) return await inspectionImages(parts, idle);
     return {
       bare: encodePng(idle.bare),
       ...(await motionStrip(parts, read, idle, appearance)),

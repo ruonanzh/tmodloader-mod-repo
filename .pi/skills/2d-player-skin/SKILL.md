@@ -99,4 +99,4 @@ If an unintended character changes, restore the shared file. Propose a separate 
 ## Deliver the design card
 
 Share the Art Card and the selected player textures.
-Use the character PNG in chat and on the Mod Page.
+Use the character PNG for a static view.

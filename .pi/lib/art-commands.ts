@@ -12,6 +12,7 @@ import {
   sep,
 } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
+import { loopApng, withAnimationPreview } from "./art-apng.ts";
 import { previewWearable, type MountOptions, type Appearance, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { finishPng, previewImage } from "./art-image.ts";
@@ -173,7 +174,10 @@ export async function previewArtwork(
   const action = "preview";
   if (type === "wearable" || type === "mount") {
     if (!source || typeof source !== "object") throw Error("INVALID_PREVIEW");
-    return previewWearable(root, mod, source, signal, type === "mount" ? input : undefined, input.appearance);
+    return previewWearable(
+      root, mod, source, signal, type === "mount" ? input : undefined,
+      input.appearance, type === "wearable" ? input.frame : undefined,
+    );
   }
   if (!source || typeof source !== "string") throw Error("INVALID_PATH");
   if (type === "animation") {
@@ -262,7 +266,7 @@ export async function previewArtwork(
         ].join("\n"),
       });
     }
-    return {
+    const result = {
       ok: true,
       path: portablePath(root, resolve(root, source)),
       card: publishArtOutput(
@@ -276,6 +280,14 @@ export async function previewArtwork(
       artPreview,
       notes: gridNotes(source, sheet),
     };
+    const firstLoop = sequences.find(a => a.frames.length > 1);
+    const loop = firstLoop ? firstLoop.frames.map(i => cells[i]) : cells;
+    if (loop.length < 2 || (sequences.length && !firstLoop)) return result;
+    return withAnimationPreview(
+      root,
+      { ...result, apngAction: sequences.length > 1 ? firstLoop?.label : undefined },
+      () => loopApng(loop, duration ?? loop.length / 10),
+    );
   }
   if (type === "animated_item") {
     return processAnimatedItem(
@@ -854,21 +866,23 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
+    if (typeof details.animationPreview === "string") {
+      if (details.apngAction) info.push("APNG action: " + details.apngAction);
+      lines.push("[Animation preview](" + markdownPath(details.animationPreview) + ")", "");
+    }
     if (Array.isArray(details.wearable)) {
-      lines.push(
-        (details.mount
-          ? "[Mounted character PNG]("
-          : "[Equipped character PNG](") +
-          markdownPath(String(details.character)) +
-          ")",
-        "",
-        (details.mount ? "[Mount Art Card](" : "[Art Card](") +
-          markdownPath(String(details.card)) +
-          ")",
-      );
-      for (const { slot, path } of details.wearable) {
-        const label = details.wearable.length === 1 ? "Finished" : slot;
-        lines.push("", "[" + label + " PNG](" + markdownPath(path) + ")");
+      if (details.card) {
+        lines.push(
+          (details.mount ? "[Mounted character PNG](" : "[Equipped character PNG](") +
+            markdownPath(String(details.character)) + ")",
+          "",
+          (details.mount ? "[Mount Art Card](" : "[Art Card](") +
+            markdownPath(String(details.card)) + ")",
+        );
+        for (const { slot, path } of details.wearable) {
+          const label = details.wearable.length === 1 ? "Finished" : slot;
+          lines.push("", "[" + label + " PNG](" + markdownPath(path) + ")");
+        }
       }
     } else if (
       details.frameCount ||
@@ -1002,7 +1016,7 @@ export async function artReply(
       message(i ? caption : [...info, caption].join("\n")),
       picture(image),
     ]);
-    content.push(message(text.trim()));
+    if (text.trim()) content.push(message(text.trim()));
     return { content, details };
   }
   return {

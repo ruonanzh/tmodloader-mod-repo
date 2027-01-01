@@ -1,13 +1,15 @@
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { assetCacheDir, runAssetWorker } from "./asset-worker.ts";
-import { readPngSize } from "./art-png.ts";
-import { gridNotes } from "./static-art.ts";
+import { withAnimationPreview } from "./art-apng.ts";
+import { frameRow } from "./art-context.ts";
+import { decodePng, encodeApng, readPngSize } from "./art-png.ts";
+import { cropPixels, gridNotes } from "./static-art.ts";
 import {
   portablePath,
   publishArtOutput,
   readArtReference,
 } from "./art-tool-files.ts";
-import { renderArtCard } from "../../tools/art-card/render.ts";
+import { renderArtCard, wearableActions } from "../../tools/art-card/render.ts";
 
 const slots = [
   "head",
@@ -83,11 +85,17 @@ function describeImages(
   wearable: { slot: string; path: string }[],
   images: Record<string, Buffer>,
   zoom: [string, string],
+  layerFrame: number,
+  frame?: number,
 ) {
+  const pose = frame ?? 0;
   const lines = [
-    "Offline character preview.",
+    `Offline character preview. Player pose ${pose}.`,
+    ...(frame === undefined ? [
+      "Player poses: idle 0, swing 1–3, jump 5, walk 7–19. Poses 4 and 6 are also available.",
+    ] : []),
     "",
-    `Image 1 (${zoom[0]}): Individual layers in the standing pose, from left to right.`,
+    `Image 1 (${zoom[0]}): Individual layers for pose ${pose}, from left to right.`,
   ];
   for (const { slot, path } of wearable) {
     const key = slot[0].toLowerCase() + slot.slice(1);
@@ -98,16 +106,31 @@ function describeImages(
     const reference = dirname(resolve(root, path)) === assetCacheDir(root);
     const origin = reference ? " (Reference artwork)" : " (your artwork)";
     const label = slot === "HairAlt" ? "Under-hat hair" : slot;
-    const frame = wings ? "Frame 3 of 4. " : "";
+    const phase = wings || (slot === "Balloon" && height === 224)
+      ? `Layer frame ${layerFrame} (0–3). ` : "";
     lines.push(
-      `- ${label}: ${basename(path)}${origin}, ${frame}${w} × ${h} pixels.`,
+      `- ${label}: ${basename(path)}${origin}, ${phase}${w} × ${h} pixels.`,
     );
   }
   const comparison = [
-    `Image 2 (${zoom[1]}): The same character before (left) and after (right) applying the selected layers.`,
+    `Image 2 (${zoom[1]}): The same character in pose ${pose} before (left) and after (right) applying the selected layers.`,
     "Check the size, position and overlap of the visible parts.",
   ];
   return [lines.join("\n"), comparison.join("\n")];
+}
+
+function wearableAnimation(strip: Buffer, count: number, worn: Parameters<typeof wearableActions>[0]) {
+  const film = decodePng(strip);
+  const w = film.width / count, h = film.height / 2;
+  return encodeApng(wearableActions(worn).flatMap(({ frames, ms }) =>
+    frames.map(i => ({
+      get image() {
+        const pair = [0, h].map(y => cropPixels(film, [i * w, y, w, h]));
+        return frameRow(pair, 600, 300, 8).canvas;
+      },
+      delay: [ms, 1000] as const,
+    })),
+  ), true);
 }
 
 export async function previewWearable(
@@ -117,7 +140,10 @@ export async function previewWearable(
   signal?: AbortSignal,
   mount?: MountOptions,
   appearance?: Appearance,
+  frame?: number,
 ) {
+  if (frame !== undefined && (!Number.isInteger(frame) || frame < 0 || frame > 19))
+    throw Error("INVALID_FRAME: For wearable, choose a player pose from 0 to 19.");
   const images: Record<string, Buffer> = {};
   const wearable = [];
   const worn: { slot: string; name: string; png: Buffer }[] = [];
@@ -149,16 +175,36 @@ export async function previewWearable(
     equipment: Uint8Array;
     comparison: Uint8Array;
     character: Uint8Array;
+    layerFrame: number;
     zoom: [string, string];
     sequences?: { label: string; frames: number[] }[];
   }>(
-    { cwd: root, images, mount, appearance },
+    { cwd: root, images, mount, appearance, frame },
     signal,
     "tools/player/try-on.mjs",
   );
   if (result.error) throw Error(result.error);
   signal?.throwIfAborted();
   const path = wearable[0].path;
+  const [parts, comparison] = mount
+    ? describeMount(
+        wearable,
+        Object.keys(mount.actions ?? {})[0] ?? "mount",
+        result.zoom,
+      )
+    : describeImages(root, wearable, images, result.zoom, result.layerFrame, frame);
+  const preview = {
+    ok: true,
+    path,
+    wearable,
+    notes: wearable.flatMap(({ path }, i) => gridNotes(path, worn[i].png)),
+    artPreview: [
+      { caption: parts, image: Buffer.from(result.equipment) },
+      { caption: comparison, image: Buffer.from(result.comparison) },
+    ],
+  };
+  if (frame !== undefined) return { ...preview, frame };
+  const strip = Buffer.from(result.strip);
   const name = basename(path, extname(path));
   const html = renderArtCard(
     name,
@@ -169,7 +215,7 @@ export async function previewWearable(
     undefined,
     {
       worn,
-      strip: Buffer.from(result.strip),
+      strip,
       cells: result.cells,
       sequences: result.sequences,
     },
@@ -190,24 +236,7 @@ export async function previewWearable(
     ),
     Buffer.from(result.character),
   );
-  const [parts, comparison] = mount
-    ? describeMount(
-        wearable,
-        Object.keys(mount.actions ?? {})[0] ?? "mount",
-        result.zoom,
-      )
-    : describeImages(root, wearable, images, result.zoom);
-  return {
-    ok: true,
-    path,
-    card,
-    character,
-    wearable,
-    ...(mount ? { mount: true } : {}),
-    notes: wearable.flatMap(({ path }, i) => gridNotes(path, worn[i].png)),
-    artPreview: [
-      { caption: parts, image: Buffer.from(result.equipment) },
-      { caption: comparison, image: Buffer.from(result.comparison) },
-    ],
-  };
+  const files = { ...preview, card, character };
+  if (mount) return { ...files, mount: true };
+  return withAnimationPreview(root, files, () => wearableAnimation(strip, result.cells.length, worn));
 }

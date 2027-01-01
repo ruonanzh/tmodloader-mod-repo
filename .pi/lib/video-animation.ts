@@ -1,4 +1,5 @@
 import { animationMargins, animationPreview } from "./art-context.ts";
+import { loopApng, withAnimationPreview } from "./art-apng.ts";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import {
@@ -175,7 +176,7 @@ export async function processVideo(
     },
   );
   signal?.throwIfAborted();
-  return {
+  const result = {
     ok: true,
     trim,
     artPreview: animationPreview(finished, true, trim ? margins.caption : ""),
@@ -187,4 +188,7 @@ export async function processVideo(
     duration,
     chromaKey: key,
   };
+  return finished.length > 1
+    ? withAnimationPreview(root, result, () => loopApng(finished, duration))
+    : result;
 }

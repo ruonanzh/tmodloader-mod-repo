@@ -87,7 +87,25 @@ See [inventory icons](../2d-icon/SKILL.md#inventory-icons) for the matching icon
 and [item artwork](../2d-item/SKILL.md) for its in-game views.
 
 Check the zoom shown for each image before comparing them.
-The second image shows the standing pose from the Art Card.
+The two images show the standing pose by default.
+Use `frame` to inspect a player pose. The tool selects the matching
+cells from each layer. A pose number can refer to different cells
+on different sheets. A single-pose preview saves no files.
+
+Example: check the sleeves and shield during a swing.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "wearable",
+  "source": {
+    "body": "your_mods/knight/.preview/body_v1.png",
+    "shield": "your_mods/knight/.preview/shield_v1.png"
+  },
+  "frame": 2
+}
+```
 
 Use the Art Card to check movement and the corresponding
 cells in the original sprite sheets.
@@ -263,7 +281,7 @@ For approved game client tests, check custom drawing and animation.
 ### Deliver the design card
 
 Share the final Art Card and worn PNG links with the player.
-Use the equipped character PNG in chat and on the Mod Page.
+Use the equipped character PNG for a static view.
 
 Example:
 

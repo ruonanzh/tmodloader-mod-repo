@@ -130,9 +130,10 @@ test('Item art distinguishes replacements from searches for new references', () 
 })
 test('Item review covers in-game visuals and stays within art scope', () => {
   const text = read('2d-item').toLowerCase()
-  for (const term of ['inventory', 'world', 'held', 'stacked vertically', 'playback', 'tmodloader']) {
+  for (const term of ['inventory', 'world', 'held', 'stacked vertically', 'tmodloader']) {
     assert.ok(text.includes(term), term)
   }
+  assert.match(text, /\b(playback|loop)\b/)
   assert.doesNotMatch(text, /\b(crafting|recipes?|stacking|locali[sz]\w*|player saves?|save files?)\b/)
 })
 for (const name of ['mod-creator', '2d-art']) {

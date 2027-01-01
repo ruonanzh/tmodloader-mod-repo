@@ -89,6 +89,7 @@ const translations = new Map([
   ["Idle", ["\u7ad9\u7acb", "\u7ad9\u7acb"]],
   ["Walk", ["\u884c\u8d70", "\u884c\u8d70"]],
   ["Use item", ["\u4f7f\u7528\u7269\u54c1", "\u4f7f\u7528\u7269\u54c1"]],
+  ["Swing", ["\u6325\u5251", "\u63ee\u528d"]],
   ["Jump", ["\u8df3\u8dc3", "\u8df3\u8e8d"]],
   ["HandsOn", ["\u524d\u624b", "\u524d\u624b"]],
   ["HandsOff", ["\u540e\u624b", "\u5f8c\u624b"]],
