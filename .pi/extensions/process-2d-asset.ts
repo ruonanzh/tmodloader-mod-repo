@@ -170,7 +170,8 @@ export default function register(pi: ExtensionAPI) {
         Type.Number({
           exclusiveMinimum: 0,
           maximum: 1,
-          description: "Effect strength above zero and up to one.",
+          description:
+            "Item animation strength (pulse, glow, shine or twinkle).\nRange: (0, 1]. Default: 0.65.",
         }),
       ),
     }),
