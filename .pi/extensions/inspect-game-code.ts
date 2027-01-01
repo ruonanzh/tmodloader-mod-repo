@@ -70,7 +70,8 @@ export default function register(pi: ExtensionAPI) {
         ),
         member: Type.Optional(
           Type.String({
-            description: "A member name substring, for action=body.",
+            description:
+              "Optional. Required for action=body. Plain member names match whole words. Matching ignores case.",
           }),
         ),
         limit: Type.Optional(

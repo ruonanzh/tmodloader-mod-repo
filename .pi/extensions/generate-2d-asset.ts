@@ -111,7 +111,8 @@ export default function register(pi: ExtensionAPI) {
       ),
       chromaKey: Type.Optional(
         Type.String({
-          description: "Background color to remove when finishing an image.",
+          description:
+            "Optional. For finish with image, item, animated_item, food, furniture or first_frame only. Background color to remove in #RRGGBB.",
         }),
       ),
       taskId: Type.Optional(
@@ -124,7 +125,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 1,
           maxItems: 32,
           description:
-            "Up to 32 increasing zero-based frame indices for offline video extraction.",
+            "Optional. For finish with type=video only. Up to 32 increasing zero-based frame indices. Defaults to up to 8 sampled frames.",
         }),
       ),
       duration: Type.Optional(

@@ -152,7 +152,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           minimum: 0,
           description:
-            "Optional. Zero-based frame index. For image, the default is the complete PNG. For on_ground, the default is frame 0.",
+            "Optional. For image and on_ground only. Zero-based frame index. Defaults to the complete PNG for image and frame 0 for on_ground.",
         }),
       ),
       grid: Type.Optional(
@@ -161,13 +161,38 @@ export default function register(pi: ExtensionAPI) {
             "For image only. Show the input or selected frame with zero-based grid coordinates. Defaults to false.",
         }),
       ),
-      heightBoost: Type.Optional(Type.Integer()),
-      bodyFrame: Type.Optional(Type.Integer({ minimum: 0, maximum: 19 })),
-      playerYOffsets: Type.Optional(
-        Type.Union([Type.Integer(), Type.Array(Type.Integer())]),
+      heightBoost: Type.Optional(
+        Type.Integer({
+          description:
+            "Optional. For mount only. Additional player hitbox height in pixels. Defaults to 0.",
+        }),
       ),
-      xOffset: Type.Optional(Type.Integer()),
-      yOffset: Type.Optional(Type.Integer()),
+      bodyFrame: Type.Optional(
+        Type.Integer({
+          minimum: 0,
+          maximum: 19,
+          description:
+            "Optional. For mount only. Zero-based rider body frame (0–19). Defaults to 3.",
+        }),
+      ),
+      playerYOffsets: Type.Optional(
+        Type.Union([Type.Integer(), Type.Array(Type.Integer())], {
+          description:
+            "Optional. For mount only. Rider offset in pixels. Positive values move the rider up. Supply one value or one per frame. Defaults to 0.",
+        }),
+      ),
+      xOffset: Type.Optional(
+        Type.Integer({
+          description:
+            "Optional. For mount only. Horizontal mount offset in pixels. Positive values move the mount right. Defaults to 1.",
+        }),
+      ),
+      yOffset: Type.Optional(
+        Type.Integer({
+          description:
+            "Optional. For mount only. Vertical mount offset in pixels. Positive values move the mount down. Defaults to 4.",
+        }),
+      ),
       actions: Type.Optional(
         Type.Object(
           {},
@@ -184,7 +209,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Number({
           exclusiveMinimum: 0,
           description:
-            "Total duration of one complete animation loop in seconds. Animations default to 10 FPS. Required for uncached animated items.",
+            "Optional. For animation and animated_item only. Seconds per loop. Animation defaults to 10 FPS. Required for uncached animated items.",
         }),
       ),
     }),

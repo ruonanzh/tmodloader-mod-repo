@@ -37,7 +37,8 @@ export default function register(pi: ExtensionAPI) {
       ),
       fullBright: Type.Optional(
         Type.Boolean({
-          description: "Show textures at full brightness without simulated lighting. Default false.",
+          description:
+            "Optional. For mode=texture only. Show textures at full brightness without simulated lighting. Defaults to false.",
         }),
       ),
       out: Type.Optional(

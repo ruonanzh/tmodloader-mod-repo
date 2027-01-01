@@ -67,7 +67,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Width and height of the animation canvas in pixels. Use the Animation canvas dimensions returned by first_frame. Defaults to 64 × 64.",
+            "Optional. For video animation only. Canvas width and height in pixels. Use the Animation canvas dimensions from first_frame. Defaults to 64 × 64.",
         }),
       ),
       trim: Type.Optional(
@@ -85,7 +85,7 @@ export default function register(pi: ExtensionAPI) {
       palette: Type.Optional(
         Type.Union([Type.String(), Type.Array(color)], {
           description:
-            "Optional color list or project palette file. Apply these colors after pixelation and outlining.",
+            "Optional. For video animation only. Color list or project palette file. Defaults to 48 colors.",
         }),
       ),
       chromaKey: Type.Optional(
@@ -99,7 +99,8 @@ export default function register(pi: ExtensionAPI) {
         Type.Array(Type.Integer({ minimum: 0 }), {
           minItems: 4,
           maxItems: 4,
-          description: "Source rectangle [x,y,width,height] in PNG pixels.",
+          description:
+            "Optional. For recolor and item animation only. Excludes animated_item. Source rectangle [x, y, width, height] in pixels.",
         }),
       ),
       mask: Type.Optional(
@@ -123,29 +124,37 @@ export default function register(pi: ExtensionAPI) {
           {
             additionalProperties: color,
             description:
-              "Exact #RRGGBB replacements. Other colors stay unchanged.",
+              "Optional. Required for recolor with mode=map. Exact #RRGGBB replacements. Other colors stay unchanged.",
           },
         ),
       ),
       targetColor: Type.Optional(
         Type.String({
           pattern: colorPattern,
-          description: "Non-gray #RRGGBB hue target.",
+          description:
+            "Optional. Required for recolor with mode=hue. Non-gray #RRGGBB target color.",
         }),
       ),
       gradient: Type.Optional(
         Type.Array(color, {
           minItems: 2,
-          description: "Two or more #RRGGBB colors from dark to light.",
+          description:
+            "Optional. Required for recolor with mode=gradient. Two or more #RRGGBB colors from dark to light.",
         }),
       ),
       animation: Type.Optional(
-        Type.Union([
-          Type.Literal("glow"),
-          Type.Literal("twinkle"),
-          Type.Literal("pulse"),
-          Type.Literal("shine"),
-        ]),
+        Type.Union(
+          [
+            Type.Literal("glow"),
+            Type.Literal("twinkle"),
+            Type.Literal("pulse"),
+            Type.Literal("shine"),
+          ],
+          {
+            description:
+              "Optional. Required for action=animate with type=item. Choose glow, twinkle, pulse or shine.",
+          },
+        ),
       ),
       frames: Type.Optional(
         Type.Union(
