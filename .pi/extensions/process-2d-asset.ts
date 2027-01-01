@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet. For video animation, trim transparent margins across all selected frames. The horizontal center and pixel scale stay the same.\n\nPixelate and outline keep the canvas size. Use key for a matching vanilla layout or frames for a custom vertical sheet. The tool processes each known frame separately and preserves the gaps. Recolor keeps the sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
+      "Process PNGs and sprite sheets offline. Recolor artwork, repair the pixel grid or add a colored inner outline. Pixelate uses the most common color in each 2 × 2 pixel block. Outline darkens the edges inside the existing silhouette. Animate static item icons or convert an MP4 into a vertical sprite sheet. For video animation, trim transparent margins across all selected frames. The horizontal center and pixel scale stay the same.\n\nPixelate and outline keep the canvas size. Use key for a matching vanilla layout or frames for a custom vertical sheet. The tool processes each known frame separately and preserves the gaps. Recolor keeps the sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
     promptSnippet:
       "Recolor, pixelate or outline PNGs, animate item icons and convert videos to sprite sheets offline.",
     promptGuidelines: [

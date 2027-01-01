@@ -186,15 +186,17 @@ For an animation, reuse the palette across frames.
 If the silhouette is hard to see, you can use
 `process_2d_asset` to strengthen the outline.
 
-Example: improve the contrast of a helmet.
+Example: add a colored inner outline to an eight-frame crab.
+The adaptive outline darkens thick edges more than thin legs.
 
 `process_2d_asset`
 
 ```json
 {
   "action": "outline",
-  "source": "your_mods/knight/.preview/helmet_v1.png",
-  "out": "your_mods/knight/.preview/helmet_v2.png"
+  "source": "your_mods/crab/.preview/crab_v1.png",
+  "frames": 8,
+  "out": "your_mods/crab/.preview/crab_v2.png"
 }
 ```
 
@@ -331,7 +333,9 @@ Example: if a Fallen Star sheet needs repair, use the original layout to preserv
 {"action":"pixelate","source":"your_mods/star/.preview/star_sheet_v1.png","key":"Images/Item_75","out":"your_mods/star/.preview/star_sheet_v2.png"}
 ```
 
-Example: if a generated four-frame item needs repair, use its finished PNG and frame count.
+Example: remove stray single pixels from a four-frame
+magic book supplied by the player.
+Keep the two gap rows after each frame.
 
 `process_2d_asset`
 
