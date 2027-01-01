@@ -2,9 +2,9 @@ import { parentPort, workerData } from "node:worker_threads";
 import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { assetCacheDir, assetCacheStem } from "../.pi/lib/asset-worker.ts";
+import { readAssetFrames } from "../.pi/lib/asset-frames.ts";
 import {
   readFileSync,
-  existsSync,
   writeFileSync,
   openSync,
   closeSync,
@@ -21,12 +21,7 @@ import { desktopDotnet, desktopEnv } from "../.pi/lib/desktop-dotnet.ts";
 import { catalog, reader } from "../.pi/lib/asset-table.ts";
 import { matchesAssetType, searchAssets } from "../.pi/lib/asset-search.ts";
 import { decodePng, encodePng, readPngSize } from "../.pi/lib/art-png.ts";
-import {
-  sheet,
-  straightAlpha,
-  previewCapacity,
-  type PreviewRect,
-} from "./asset-image.ts";
+import { sheet, straightAlpha, previewCapacity } from "./asset-image.ts";
 
 const hash = (data: string | Buffer) =>
   createHash("sha256").update(data).digest("hex");
@@ -220,19 +215,8 @@ async function run() {
   const total = selection.length;
   const nextOffset =
     offset + targets.length < total ? offset + targets.length : undefined;
-  const frames = new Map<string, PreviewRect>();
-  if (preview && p.singleFrame) {
-    const file = join(cwd, "docs/game-data/asset-frames.tsv");
-    if (existsSync(file)) {
-      for (const line of readFileSync(file, "utf8")
-        .trimEnd()
-        .split(/\r?\n/)
-        .slice(1)) {
-        const [key, x, y, w, h] = line.split("\t");
-        frames.set(key, [+x, +y, +w, +h]);
-      }
-    }
-  }
+  const frames =
+    (!preview || p.singleFrame) && !batch ? readAssetFrames(cwd) : undefined;
   const cache = assetCacheDir(cwd);
   for (const path of [dirname(cache), cache]) {
     mkdirSync(path, { recursive: true });
@@ -272,13 +256,19 @@ async function run() {
       if (
         metadata.sourceSha256 === digest &&
         hash(readFileSync(png)) === metadata.sha256
-      )
+      ) {
+        if (metadata.key !== r.key || metadata.source !== r.source) {
+          metadata.key = r.key;
+          metadata.source = r.source;
+          publish(sidecar, JSON.stringify(metadata));
+        }
         return {
           ...describe(r, metadata.size),
           ...metadata,
           png,
           cacheHit: true,
         };
+      }
     } catch {}
     let image: Buffer = bytes,
       lost = 0;
@@ -290,6 +280,8 @@ async function run() {
       image = encodePng({ ...data, rgba });
     } else decodePng(bytes);
     const metadata = {
+      key: r.key,
+      source: r.source,
       size: readPngSize(image),
       sha256: hash(image),
       sourceSha256: digest,
@@ -311,22 +303,34 @@ async function run() {
     }
     try {
       const item = await extract(r);
-      const rect = frames.get(r.key);
-      if (rect) {
-        const [x, y, w, h] = rect;
+      const frame = frames?.get(r.key);
+      if (frame) {
+        const [x, y, w, h] = frame.rect;
         const expected = item.expected;
         if (
-          x >= 0 &&
-          y >= 0 &&
-          w > 0 &&
-          h > 0 &&
-          x + w <= item.size.width &&
-          y + h <= item.size.height &&
-          (source === "vanilla" ||
-            (expected?.width === item.size.width &&
-              expected?.height === item.size.height))
-        )
-          item.previewRect = rect;
+          source === "vanilla" ||
+          (expected?.width === item.size.width &&
+            expected.height === item.size.height)
+        ) {
+          if (
+            preview &&
+            x >= 0 &&
+            y >= 0 &&
+            w > 0 &&
+            h > 0 &&
+            x + w <= item.size.width &&
+            y + h <= item.size.height
+          )
+            item.previewRect = frame.rect;
+          const layout = frame.layout;
+          if (
+            !preview &&
+            layout &&
+            layout.frameWidth === item.size.width &&
+            layout.strideY * layout.frameCount === item.size.height
+          )
+            item.layout = layout;
+        }
       }
       items.push(item);
     } catch (e) {

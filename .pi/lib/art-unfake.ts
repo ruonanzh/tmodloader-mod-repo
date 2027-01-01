@@ -185,7 +185,13 @@ export function outlinePng(
   bytes: Buffer,
   outline: "adaptive" | "uniform" = "adaptive",
 ) {
-  const image = decodePng(bytes);
+  return encodePng(outlineFrame(decodePng(bytes), outline));
+}
+
+export function outlineFrame(
+  image: PngImage,
+  outline: "uniform" | "adaptive" = "adaptive",
+) {
   const { width, height, rgba } = image;
   const block = 2,
     step = block * 4,
@@ -208,7 +214,7 @@ export function outlinePng(
       }
     }
   }
-  return encodePng(image);
+  return image;
 }
 
 // Outline each frame independently, then quantize all frames together.

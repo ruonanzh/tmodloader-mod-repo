@@ -82,7 +82,7 @@ test("image preview checks the original grid and returns one inline PNG without 
     content.map((c) => c.type),
     ["text", "image"],
   );
-  assert.match(content[0].text, /16 × 16.*16×.*WARN:.*pixelate/s);
+  assert.match(content[0].text, /^WARN:.*pixelate.*16 × 16.*16×/s);
   assert.doesNotMatch(content[0].text, /Art Card|modpage/);
   assert.equal(details.card, undefined);
   const result = decodePng(Buffer.from(content[1].data, "base64"));
@@ -114,12 +114,12 @@ test("image preview keeps complete extracted sheets, including gaps and the last
     [22, 26, 264, 312, "12"],
     [112, 100, 336, 300, "3"],
     [256, 512, 256, 512, "1"],
-    [32, 640, 64, 1280, "2"],
-    [200, 3200, 100, 1600, "50%"],
-    [400, 60, 1600, 240, "4"],
-    [402, 60, 1206, 180, "3"],
+    [32, 640, 96, 1920, "3"],
+    [200, 3200, 125, 2000, "63%"],
+    [400, 60, 2000, 300, "5"],
+    [402, 60, 1608, 240, "4"],
     [1600, 80, 1600, 80, "1"],
-    [2000, 100, 1600, 80, "80%"],
+    [2000, 100, 2000, 100, "1"],
   ]) {
     const source = join(dir, "Sheet_01234567.png");
     const sheet = decodePng(png(w, h));
@@ -145,13 +145,13 @@ test("image preview keeps complete extracted sheets, including gaps and the last
 
 test("a source grid defect stays visible in the report even when scaling hides it", async (t) => {
   const { cwd, reference, inspect, png } = await fixture(t, "process");
-  const original = decodePng(png(3200, 4));
+  const original = decodePng(png(4000, 4));
   original.rgba[4] = 99;
   writeFileSync(join(cwd, reference), encodePng(original));
   const r = await inspect({ type: "image", source: reference });
-  assert.match(r.content[0].text, /50%.*WARN:.*pixelate/s);
+  assert.match(r.content[0].text, /^WARN:.*pixelate.*50%/s);
   const image = decodePng(Buffer.from(r.content[1].data, "base64"));
-  assert.equal(image.width, 1600);
+  assert.equal(image.width, 2000);
   assert.equal(image.rgba.includes(99), false);
 });
 
@@ -192,7 +192,7 @@ test("mixed grid preview keeps the card and names the source for optional repair
   const mixed = encodePng(image);
   writeFileSync(join(cwd, reference), mixed);
   const preview = await inspect({ type: "item", source: reference });
-  assert.match(preview.content[0].text, /^PASS\n/);
+  assert.match(preview.content[0].text, /^WARN\n/);
   assert.match(
     preview.content.at(-1).text,
     /WARN: .*ref\.png.*2 × 2.*action=pixelate/s,
@@ -2772,7 +2772,7 @@ test("image preview reads a local attachment before binding and saves original b
   assert.deepEqual((await inspect({ type: "image", source: local })).content[1], view.content[1]);
   rmSync(local);
   assert.equal(view.details.path, source);
-  assert.match(view.content[0].text, /72 × 2548.*63%.*45 × 1600/s);
+  assert.match(view.content[0].text, /72 × 2548.*78%.*57 × 2000/s);
   assert.doesNotMatch(view.content[0].text, /Saved original|Art Card/);
   assert.equal((await inspect({ type: "image", source, out })).details.code, "NO_BOUND_MOD");
   assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
@@ -2952,4 +2952,79 @@ test("animation card keeps one ground reference and reports loop FPS for each ac
   const multi = await card({duration:0.8, actions:{Walk:[0,1,2,3],Hit:[4,4,5,6,7,8]}});
   assert.match(multi, /0\.8 s · 5 FPS/);
   assert.match(multi, /0\.8 s · 7\.5 FPS/);
+});
+
+test("per-frame outline isolates adjacent poses, including item gaps and food states", async (t) => {
+  const { reference, call, bytes, file, cwd, png } = await fixture(t, "process");
+  const sample = decodePng(png(12, 36));
+  const read = (im, row) => im.rgba[(row * 12 + 6) * 4];
+  writeFileSync(join(cwd, reference), encodePng(sample));
+  for (const [params, top, last, gaps] of [
+    [{ frames: 3 }, [0, 12, 24], [11, 23, 35], []],
+    [{ frames: 3, type: "animated_item" }, [0, 12, 24], [9, 21, 33], [10, 11, 22, 23, 34, 35]],
+    [{ type: "food" }, [0, 12, 24], [9, 23, 35], [10, 11]],
+  ]) {
+    const r = await call({
+      action: "outline",
+      outline: "uniform",
+      source: reference,
+      out: file("framed.png"),
+      ...params,
+    });
+    const im = decodePng(bytes(r.path));
+    for (const y of [...top, ...last]) assert.ok(read(im, y) < 32, JSON.stringify([params, y]));
+    for (const y of [...gaps, 4, 17, 29]) assert.equal(read(im, y), 32);
+    assert.deepEqual(bytes(reference), encodePng(sample));
+  }
+  await assert.rejects(
+    call({ action: "outline", frames: [1, 2], source: reference, out: file("bad.png") }),
+    /INVALID_FRAME_COUNT/,
+  );
+});
+
+test("pixelate and outline with a vanilla layout keep every gap byte", async (t) => {
+  const { cwd, reference, call, file, bytes, png } = await fixture(t, "process");
+  mkdirSync(join(cwd, "docs/game-data"), { recursive: true });
+  const key = "Images/Item_75";
+  writeFileSync(
+    join(cwd, "docs/game-data/asset-frames.tsv"),
+    "key\tx\ty\twidth\theight\tframeCount\tframeWidth\tframeHeight\tstrideY\n" +
+      key +
+      "\t0\t0\t22\t24\t8\t22\t24\t26\n",
+  );
+  const sheet = decodePng(png(22, 208));
+  for (let i = 0; i < 8; i++) {
+    sheet.rgba[4 * (i * 26 * 22 + 1)] = 199;
+    sheet.rgba[4 * ((i * 26 + 25) * 22 + 1)] = 133;
+  }
+  writeFileSync(join(cwd, reference), encodePng(sheet));
+  for (const action of ["outline", "pixelate"]) {
+    const result = await call({ action, source: reference, key, out: file(action + ".png") });
+    const im = decodePng(bytes(result.path));
+    for (let i = 0; i < 8; i++) {
+      const start = (i * 26 + 24) * 22 * 4;
+      assert.deepEqual(im.rgba.subarray(start, start + 176), sheet.rgba.subarray(start, start + 176));
+      assert.notEqual(im.rgba[i * 26 * 22 * 4 + 4], 199);
+    }
+  }
+  writeFileSync(join(cwd, reference), png(22, 224));
+  await assert.rejects(
+    call({ action: "outline", source: reference, key, out: file("bad.png") }),
+    /SHEET_LAYOUT_MISMATCH/,
+  );
+});
+
+test("an animated item reports a grid problem once, not once per frame", async (t) => {
+  const { inspect, cwd, png, reference } = await fixture(t, "process");
+  const input = decodePng(png(12, 24));
+  for (let n = 0; n < 2; n++) {
+    if (n) input.rgba[12 * 4 * 12 * n] = 41 + n;
+    input.rgba.fill(0, (12 * n + 10) * 12 * 4, (12 * n + 12) * 12 * 4);
+  }
+  writeFileSync(join(cwd, reference), encodePng(input));
+  const result = await inspect({ type: "animated_item", source: reference, frames: 2, duration: 0.5 });
+  const text = result.content.map((c) => c.text).join(" ");
+  assert.doesNotMatch(text, /PASS|Logical pixel grid mismatch/);
+  assert.equal(text.match(/WARN:/g)?.length, 1);
+  assert.ok(result.details.card);
 });

@@ -188,7 +188,7 @@ test(
       writeFileSync(join(cwd, source[slot]), encodePng(image));
     }
     const first = await render(cwd, { head: source.head });
-    assert.match(first.content[0].text, /PASS\nOffline character preview\./);
+    assert.match(first.content[0].text, /WARN\nOffline character preview\./);
     assert.match(first.content[0].text, /Image 1.*7×.*head v1.png.*40 × 56/s);
     assert.deepEqual(
       first.content.map((c) => c.type),
@@ -257,7 +257,7 @@ test(
     assert.match(card, /86 × 248/);
     assert.match(all.content.at(-1).text, /\[Wings PNG\]/);
     assert.match(all.content.at(-1).text, /\[Body PNG\]/);
-    assert.match(all.content.at(-1).text, /WARN: .*head v1\.png.*pixelate/);
+    assert.match(all.content.at(-1).text, /WARN: .*head v1\.png.*pixelate/s);
     assert.match(all.content.at(-1).text, /WARN: .*wings v1\.png/);
     assert.doesNotMatch(all.content.at(-1).text, /WARN: .*legs v1\.png/);
     const balloon = dir + "/balloon.png";

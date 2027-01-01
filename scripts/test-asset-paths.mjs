@@ -57,6 +57,7 @@ for (const [name, assemblyPath, contentPath] of [
     for (const file of [
       "tools/find-game-asset-worker.ts",
       "tools/asset-image.ts",
+      ".pi/lib/asset-frames.ts",
       ".pi/lib/asset-search.ts",
       ".pi/lib/asset-worker.ts",
       ".pi/lib/game-paths.ts",

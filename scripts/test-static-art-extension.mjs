@@ -76,8 +76,10 @@ test("desktop TypeBox exposes only the generation and offline editing schemas", 
     "frames",
     "duration",
   ]);
+  assert.equal(local.key.type, "string");
   assert.deepEqual(Object.keys(local), [
     "action",
+    "key",
     "outline",
     "type",
     "source",

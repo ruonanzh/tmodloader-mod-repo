@@ -515,21 +515,28 @@ function inspectGrid(
   return { mixed, visible, partial, samples };
 }
 
-function mixedBlocks(image: PngImage) {
-  return inspectGrid(image, 2, visibleOrigin(image, 2)).mixed;
+export function gridWarning(path: string, original = false) {
+  return original
+    ? `WARN: ${path} has inconsistent pixel blocks. The original uses a 2 × 2 grid.\nTry process_2d_asset with action=pixelate on a copy.`
+    : `WARN: ${path} has an inconsistent 2 × 2 pixel grid.\nIf the design uses 2 × 2 pixels, try process_2d_asset with action=pixelate on a copy.`;
+}
+
+export function pixelGrid(image: PngImage) {
+  return inspectGrid(image, 2, visibleOrigin(image, 2));
 }
 
 export function gridNotes(path: string, source: Buffer | PngImage): string[] {
   const image = Buffer.isBuffer(source) ? decodePng(source) : source;
-  if (!mixedBlocks(image)) return [];
-  return [
-    `WARN: ${path} has an inconsistent 2 × 2 pixel grid. Use process_2d_asset with action=pixelate to restore the pixel grid. Compare both versions and select the better result.`,
-  ];
+  return pixelGrid(image).mixed ? [gridWarning(path)] : [];
 }
 
 export async function pixelatePng(bytes: Buffer, signal?: AbortSignal) {
   const source = decodePng(bytes);
-  if (!mixedBlocks(source)) return bytes;
+  if (!pixelGrid(source).mixed) return bytes;
+  return encodePng(await pixelateFrame(source, signal));
+}
+
+export async function pixelateFrame(source: PngImage, signal?: AbortSignal) {
   const { width, height } = source;
   // Pad only the right and bottom for odd sizes. Never fit or move the subject.
   const padded =
@@ -572,9 +579,7 @@ export async function pixelatePng(bytes: Buffer, signal?: AbortSignal) {
     }
   }
   blitNearest(padded, grid, 0, 0, 2);
-  return encodePng(
-    padded === source ? source : cropPixels(padded, [0, 0, width, height]),
-  );
+  return padded === source ? source : cropPixels(padded, [0, 0, width, height]);
 }
 
 export function measureGrid(png: Buffer, requested?: number) {

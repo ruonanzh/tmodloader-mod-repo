@@ -81,7 +81,8 @@ test('Image examples cover optional comparison and ordinary previews', () => {
     const images = examples(read(skill)).filter(p => p.type === 'image' && !p.action)
     assert.ok(images.some(p => p.compareKey?.startsWith('Images/') && p.source))
     assert.ok(images.some(p => !p.compareKey && p.source))
-    assert.ok(images.every(p => !p.key))
+    assert.ok(images.some(p => !p.key && !p.compareKey))
+    for (const p of images.filter(p => p.key)) assert.match(p.key, /^Images\//)
   }
 })
 
@@ -207,7 +208,7 @@ test('All examples use public tool parameters',()=>{
  const tools={}
  for(const load of [register,processArt,previewArt,findAsset])load({registerTool(t){tools[t.name]=t.parameters.properties??t.parameters}})
  for(const call of ['art', ...pages].flatMap(name=>examples(read('2d-'+name)))){
-  const fields=tools[!call.action?'preview_2d_asset':['search','extract','batch','preview'].includes(call.action)?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
+  const fields=tools[!call.action?'preview_2d_asset':['search','info','extract','batch','preview'].includes(call.action)?'find_game_asset':['generate','finish','resume'].includes(call.action)?'generate_2d_asset':'process_2d_asset']
   for(const key of Object.keys(call))assert.ok(Object.hasOwn(fields,key),key)
   if(call.action==='generate'){
     assert.ok(call.prompt&&call.out)
@@ -290,7 +291,7 @@ test('each art JSON example names its tool directly above the block', () => {
       const p = JSON.parse(match[1])
       if (p.target) continue // game inspection
       const tool = !p.action ? 'preview_2d_asset'
-        : ['search', 'extract', 'batch', 'preview'].includes(p.action) ? 'find_game_asset'
+        : ['search', 'info', 'extract', 'batch', 'preview'].includes(p.action) ? 'find_game_asset'
         : ['generate', 'finish', 'resume'].includes(p.action) ? 'generate_2d_asset'
         : 'process_2d_asset'
       assert.equal(doc.slice(0, match.index).trimEnd().split('\n').at(-1).trim(), '`' + tool + '`', name + ' ' + match[1])

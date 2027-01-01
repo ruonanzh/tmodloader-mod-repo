@@ -249,6 +249,46 @@ to check the position and visible shape on the character.
 For a tile, check the visible area and frame spacing.
 For an animation, apply the change to each relevant pose.
 
+### Inspect one frame
+
+Use a frame or a grid only when you need exact drawing coordinates.
+
+Example: extract the Fallen Star sheet.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/Item_75"}
+```
+
+Example: locate a highlight on frame 2. Use the returned `item.png` path.
+
+`preview_2d_asset`
+
+```json
+{"type":"image","source":"<item_75_png>","key":"Images/Item_75","frame":2,"grid":true}
+```
+
+The source rectangle is `[0, 52, 22, 24]`. On this 2 × 2 grid, cell (5, 7) starts at PNG pixel (10, 66).
+
+Example: change one cell in that frame.
+
+```python
+from PIL import Image
+
+image = Image.open("<item_75_png>").convert("RGBA")
+image.paste((156, 235, 223, 255), (10, 66, 12, 68))
+image.save("your_mods/star/.preview/star_sheet_v1.png")
+```
+
+Example: compare the edited frame with the original.
+
+`preview_2d_asset`
+
+```json
+{"type":"image","source":"your_mods/star/.preview/star_sheet_v1.png","key":"Images/Item_75","compareKey":"Images/Item_75","frame":2}
+```
+
 ## Repair the pixel grid
 
 If the preview reports a grid warning and the reference uses
@@ -283,12 +323,30 @@ Compare both versions at native size. Check thin lines and small details.
 Repair gaps on the logical grid and preview the result again.
 Use the version that best matches the game and the player's request.
 
+Example: if a Fallen Star sheet needs repair, use the original layout to preserve the two gap rows.
+
+`process_2d_asset`
+
+```json
+{"action":"pixelate","source":"your_mods/star/.preview/star_sheet_v1.png","key":"Images/Item_75","out":"your_mods/star/.preview/star_sheet_v2.png"}
+```
+
+Example: if a generated four-frame item needs repair, use its finished PNG and frame count.
+
+`process_2d_asset`
+
+```json
+{"action":"pixelate","type":"animated_item","source":"your_mods/book/.preview/book_v1.png","frames":4,"out":"your_mods/book/.preview/book_v2.png"}
+```
+
+Review a repaired copy with the [matching preview](../2d-art/SKILL.md#choose-a-tool). Keep the original if it looks better.
+
 ## Check the result
 
 Use `preview_2d_asset` with `image` to check the pixel grid and see the whole PNG.
-The tool returns the preview in the session. It does not create an Art Card.
-The grid check uses the original PNG. The preview uses integer zoom to target at least 256 pixels on the shorter side when possible.
-If the original exceeds 1600 pixels on either side, the tool reduces the preview to fit.
+The tool returns one preview with its zoom level. It does not create an Art Card.
+The tool checks the input pixels before scaling the preview.
+Use the original PNG coordinates when the preview wraps into rows.
 Some vanilla textures use a different grid. Compare the reference before you apply `pixelate`.
 
 Example: check a buff icon.

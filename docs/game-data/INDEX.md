@@ -28,7 +28,7 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
 | [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
 | [Walls](walls.tsv) | WallID and housing flag |
-| [Asset frames](asset-frames.tsv) | Representative preview rectangles in PNG pixels by texture key |
+| [Asset frames](asset-frames.tsv) | Representative rectangles and known vertical frame layouts in PNG pixels |
 | [Asset links](asset-links.tsv) | Shared names for mount layers, NPC variants, boss icons and additional equipment parts |
 | [Asset groups](asset-groups.tsv) | English and Simplified Chinese search labels for texture families and individual assets |
 
@@ -40,6 +40,8 @@ Power Glove uses both `handOnSlot` and `handOffSlot`.
 Asset search uses the tables above to match item names to worn textures, placed tiles and walls, and related projectiles.
 Several names can refer to one sheet. The resource key identifies the file. A category and number can identify an unnamed texture.
 Asset groups and asset links are maintained separately. The exporter builds asset frames from the installed Terraria and tModLoader textures.
+
+`frameCount` gives the number of cells. `frameWidth` and `frameHeight` give the sampled size. `strideY` is the distance between row starts. Blank layout fields mean that only the representative rectangle is available.
 `animationFrameCount` and `projFrames` record the item and projectile frame counts. The manifest records `hairCount` for the loader. The installed textures can include more styles.
 When upgrading tModLoader, check the links against Mount, TownNPCProfiles, NPC.GetBossHeadTextureIndex and ArmorIDs.
 

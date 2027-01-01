@@ -28,8 +28,8 @@ test("the exported index selects visible frames and leaves special layouts intac
       .split(/\r?\n/)
       .slice(1)
       .map((line) => {
-        const [key, ...rect] = line.split("\t");
-        return [key, rect.map(Number)];
+        const [key, x, y, width, height] = line.split("\t");
+        return [key, [x, y, width, height].map(Number)];
       }),
   );
   for (const [key, rect] of Object.entries({
@@ -38,6 +38,7 @@ test("the exported index selects visible frames and leaves special layouts intac
     Item_75: [0, 0, 22, 24],
     NPC_3: [0, 0, 38, 48],
     Projectile_334: [0, 0, 62, 40],
+    Projectile_836: [0, 0, 14, 20],
   }))
     assert.deepEqual(index.get("Images/" + key), rect, key);
   for (const k of [
@@ -50,6 +51,128 @@ test("the exported index selects visible frames and leaves special layouts intac
   ])
     assert.ok(!index.has("Images/" + k), k);
 });
+test("known vertical layouts use tML counts and sampled frame sizes", async () => {
+  const { readAssetFrames } = await import("../.pi/lib/asset-frames.ts");
+  const index = readAssetFrames(process.cwd());
+  for (const [key, frameCount, frameWidth, frameHeight, strideY] of [
+    ["Item_75", 8, 22, 24, 26],
+    ["NPC_32", 3, 40, 56, 56],
+    ["TownNPCs/Guide_Default", 26, 40, 56, 56],
+    ["TownNPCs/Shimmered/Guide_Default", 26, 40, 56, 56],
+    ["TownNPCs/Angler_Default_Party", 23, 40, 58, 58],
+    ["Projectile_602", 4, 18, 48, 50],
+    ["Projectile_703", 8, 32, 54, 56],
+  ]) {
+    assert.deepEqual(
+      index.get("Images/" + key)?.layout,
+      { frameCount, frameWidth, frameHeight, strideY },
+      key,
+    );
+  }
+  for (const key of ["Acc_Back_24", "NPC_127", "Projectile_836"]) {
+    const frame = index.get("Images/" + key);
+    assert.ok(frame.rect, key);
+    assert.equal(frame.layout, undefined, key);
+  }
+  assert.ok(!index.has("Images/TownNPCs/Portraits/Portrait_Guide"));
+});
+
+test("legacy rectangles and unambiguous extracted filenames remain usable", async (t) => {
+  const { readAssetFrames, extractedKey } =
+    await import("../.pi/lib/asset-frames.ts");
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } =
+    await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "legacy-frames-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, "docs/game-data"),
+    cache = ".preview/terraria-assets-v1/";
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "asset-frames.tsv"),
+    [
+      "key\tx\ty\twidth\theight",
+      "Images/NPC_1\t0\t0\t32\t26",
+      "Images/NPC_10\t0\t0\t32\t26",
+      "Images/TownNPCs/Guide_Default\t0\t0\t40\t56",
+      "Images/TownNPCs/Shimmered/Guide_Default\t0\t0\t40\t56",
+    ].join("\r\n"),
+  );
+  const row = readAssetFrames(root).get("Images/NPC_10");
+  assert.deepEqual(row.rect, [0, 0, 32, 26]);
+  assert.equal(row.layout, undefined);
+  assert.equal(
+    extractedKey(root, cache + "NPC_10_Bunny_1a2b3c4d.png"),
+    "Images/NPC_10",
+  );
+  assert.equal(
+    extractedKey(root, join(root, cache, "Tiles_18_1a2b3c4d.png")),
+    "Images/Tiles_18",
+  );
+  assert.equal(
+    extractedKey(root, cache + "Guide_Default_TownNPC_1a2b3c4d.png"),
+    undefined,
+  );
+  assert.equal(
+    extractedKey(root, "your_mods/star/NPC_10_Bunny_1a2b3c4d.png"),
+    undefined,
+  );
+  mkdirSync(join(root, cache), { recursive: true });
+  const meta = join(root, cache, "NPC_10_Bunny_1a2b3c4d.json");
+  writeFileSync(
+    meta,
+    JSON.stringify({ key: "Images/NPC_10", source: "12345" }),
+  );
+  assert.equal(
+    extractedKey(root, cache + "NPC_10_Bunny_1a2b3c4d.png"),
+    undefined,
+  );
+});
+
+test(
+  "info and extract expose known layouts without changing the PNG",
+  {
+    skip: process.env.TERRARIA_ASSET_LIVE !== "1",
+  },
+  async () => {
+    let api;
+    register({
+      registerTool(tool) {
+        api = tool;
+      },
+    });
+    const cwd = process.cwd(),
+      key = "Images/TownNPCs/Guide_Default";
+    const call = (action, params = { key }) =>
+      api.execute("test", { action, ...params }, undefined, undefined, { cwd });
+    const info = await call("info"),
+      extract = await call("extract");
+    const { extractedKey } = await import("../.pi/lib/asset-frames.ts");
+    for (const result of [info, extract]) {
+      assert.deepEqual(result.details.item.layout, {
+        frameCount: 26,
+        frameWidth: 40,
+        frameHeight: 56,
+        strideY: 56,
+      });
+      assert.equal(extractedKey(cwd, result.details.item.png), key);
+      assert.match(result.content[0].text, /"frameCount":26/);
+      assert.equal(
+        decodePng(readFileSync(result.details.item.png)).height,
+        1456,
+      );
+    }
+    assert.equal(info.details.item.png, extract.details.item.png);
+    assert.equal(
+      (await call("info", { key: "Images/Acc_Back_24" })).details.item.layout,
+      undefined,
+    );
+    const preview = await call("preview", { keys: [key], singleFrame: true });
+    assert.deepEqual(preview.details.items[0].previewRect, [0, 0, 40, 56]);
+    assert.equal(preview.details.items[0].layout, undefined);
+  },
+);
 test(
   "live comparison crops only on request, pages in order and preserves full PNGs",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },

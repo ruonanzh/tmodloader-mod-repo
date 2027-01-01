@@ -36,7 +36,36 @@ spacing, layers and draw position.
 Use `inspect_game_api` and `inspect_game_code`
 when the layout or drawing behavior is unclear.
 
+Cells can be poses, states, styles or layers.
 Do not infer the frame count from the aspect ratio alone.
+
+Example: extract the Guide sheet. Use `item.layout` when available.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/TownNPCs/Guide_Default"}
+```
+
+`singleFrame` shows a representative pose. It does not define the complete layout.
+
+Example: inspect a recolor that keeps the original layout.
+
+`preview_2d_asset`
+
+```json
+{"type":"image","source":"your_mods/forest/.preview/guide_v1.png","key":"Images/TownNPCs/Guide_Default"}
+```
+
+For a custom vertical sheet, use the finished frame count. For other layouts, inspect the full PNG and use the draw code to locate each part.
+
+Example: inspect the third pose from the [walking cycle](../2d-animation/SKILL.md#select-a-walking-cycle). Video frame 30 is frame 2 in this eight-frame PNG.
+
+`preview_2d_asset`
+
+```json
+{"type":"image","source":"your_mods/assassin/.preview/walk_v1.png","frames":8,"frame":2}
+```
 
 For vanilla NPCs, check `npcFrameCount` in
 [NPCs](../../../docs/game-data/npcs.tsv),

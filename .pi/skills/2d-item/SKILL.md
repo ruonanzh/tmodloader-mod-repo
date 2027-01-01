@@ -60,19 +60,19 @@ Use a single PNG for an item whose icon stays the same, such as a sword or penda
 If the reference contains several frames, select the frame you want to use as the icon.
 
 Use `process_2d_asset` for recoloring.
-For a single icon from a sheet, crop the verified frame before changing its hue.
+For a static icon, crop the visible part of the frame. The Fallen Star uses 24 of the 26 rows in each cell.
 Replace the example input paths with the selected PNG paths. Save outputs in the bound project.
 
 `process_2d_asset`
 
 ```json
-{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#3366FF","out":"your_mods/star/.preview/star_v1.png"}
+{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,24],"mode":"hue","targetColor":"#3366FF","out":"your_mods/star/.preview/star_v1.png"}
 ```
 
 `process_2d_asset`
 
 ```json
-{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,26],"mode":"hue","targetColor":"#9933FF","out":"your_mods/star/.preview/star_v2.png"}
+{"action":"recolor","type":"item","source":"your_mods/star/.preview/original.png","crop":[0,0,22,24],"mode":"hue","targetColor":"#9933FF","out":"your_mods/star/.preview/star_v2.png"}
 ```
 
 ## Item with an animated icon

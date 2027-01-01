@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "find_game_asset",
     label: "Find game asset",
     description:
-      "Find, compare and extract Terraria images from vanilla files and Workshop resource packs. Search by name, game ID, key or type. Search returns up to 10 matches ranked by relevance. Higher scores (0 to 100) indicate closer matches. Preview compares selected textures or browses a texture type. It returns a numbered comparison sheet. Use singleFrame to compare one representative frame from each sprite sheet. Info returns dimensions and source details. Extract saves an original-size PNG. Batch returns a manifest of extracted images. Use `item.png` for editing or generation. `item.path` is the original game or Workshop file.",
+      "Find, compare and extract Terraria images from vanilla files and Workshop resource packs. Search by name, game ID, key or type. Search returns up to 10 matches ranked by relevance. Higher scores (0 to 100) indicate closer matches. Preview compares selected textures or browses a texture type. It returns a numbered comparison sheet. Use singleFrame to compare one representative frame from each sprite sheet. Info and extract return the original-size PNG path, dimensions, source and known frame layout. Batch returns a manifest of extracted images. Use `item.png` for editing or generation. `item.path` is the original game or Workshop file.",
     promptSnippet:
       "Compare and extract original Terraria and Workshop textures",
     promptGuidelines: [
@@ -52,7 +52,7 @@ export default function register(pi: ExtensionAPI) {
       singleFrame: Type.Optional(
         Type.Boolean({
           description:
-            "Optional. Defaults to false. Show one representative frame from each sprite sheet. Show the complete image when frame information is unavailable.",
+            "Optional. For preview only. Show one representative frame per sheet. If no representative frame is available, show the full image. Defaults to false.",
         }),
       ),
       offset: Type.Optional(

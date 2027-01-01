@@ -10,7 +10,7 @@ export default function register(pi: ExtensionAPI) {
     name: "process_2d_asset",
     label: "Process Terraria artwork",
     description:
-      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet. For video animation, trim transparent margins across all selected frames. The horizontal center and pixel scale stay the same.\n\nPixelate and outline keep the original canvas dimensions. Recolor preserves the original sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
+      "Process PNGs and sprite sheets offline. Recolor artwork, restore a consistent 2 × 2 pixel grid with pixelate, or add a colored inner outline. Animate static item icons or convert an MP4 into a vertical sprite sheet. For video animation, trim transparent margins across all selected frames. The horizontal center and pixel scale stay the same.\n\nPixelate and outline keep the canvas size. Use key for a matching vanilla layout or frames for a custom vertical sheet. The tool processes each known frame separately and preserves the gaps. Recolor keeps the sheet layout.\n\nUse preview_2d_asset to preview existing artwork.",
     promptSnippet:
       "Recolor, pixelate or outline PNGs, animate item icons and convert videos to sprite sheets offline.",
     promptGuidelines: [
@@ -23,6 +23,12 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("outline"),
         Type.Literal("animate"),
       ]),
+      key: Type.Optional(
+        Type.String({
+          description:
+            "For pixelate and outline only. Use the frame layout of this vanilla sprite sheet. The input must have the same layout.",
+        }),
+      ),
       outline: Type.Optional(
         Type.Union([Type.Literal("adaptive"), Type.Literal("uniform")], {
           description:
@@ -149,7 +155,7 @@ export default function register(pi: ExtensionAPI) {
           ],
           {
             description:
-              "For video, supply a frame count for uniform sampling or an array of zero-based source frame indices in playback order. Defaults to 8 frames. For item animations, supply the frame count from 2 to 64.",
+              "For pixelate and outline, use an integer for the number of equal rows in a custom vertical PNG. This count takes priority over key. With animated_item, each row includes a 2-pixel gap at the bottom.\nFor video, supply a frame count for uniform sampling or an array of zero-based source frame indices in playback order. Defaults to 8 frames. To animate an item, supply the frame count from 2 to 64.",
           },
         ),
       ),

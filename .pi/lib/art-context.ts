@@ -1,10 +1,57 @@
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { blitNearest, newImage, resizeNearest } from "./static-art.ts";
+import { bitmapLabel } from "../../tools/asset-image.ts";
 import type { ItemScenes } from "./item-scenes.ts";
 
 export type ArtView = { caption: string; image: Buffer };
 
 const previewEdge = 1600;
+export const imageEdge = 2000;
+
+// One native frame, optionally paired with the same frame from the original.
+export function frameRow(parts: PngImage[], maxWidth: number, maxHeight: number, maxZoom = Infinity) {
+  const { width, height } = parts[0];
+  const gap = parts.length > 1 ? 12 : 0;
+  const scale = Math.min(maxZoom, previewScale(width, height, (maxWidth - gap) / parts.length, maxHeight));
+  const w = Math.max(1, Math.floor(width * scale)), h = Math.max(1, Math.floor(height * scale));
+  const canvas = newImage(parts.length * w + gap, h);
+  parts.forEach((frame, i) => {
+    const src = scale < 1 ? resizeNearest(frame, w, h) : frame;
+    blitNearest(canvas, src, i * (w + gap), 0, Math.max(1, scale));
+  });
+  return { canvas, scale };
+}
+
+export function coordinateGrid(image: PngImage, block: number) {
+  const { width, height } = image;
+  const columns = width / block, rows = height / block;
+  const left = Math.max(28, String(rows - 1).length * 8 + 10), top = 25;
+  const scale = previewScale(width, height, imageEdge - left - 7, imageEdge - top - 7, 24 / block);
+  const w = Math.max(1, Math.floor(width * scale)), h = Math.max(1, Math.floor(height * scale));
+  const canvas = newImage(left + w + 7, top + h + 7);
+  canvas.rgba.fill(Buffer.from([23, 35, 48, 255]));
+  const pixels = resizeNearest(image, w, h).rgba;
+  // Thin out the guides on large images so they do not cover the artwork.
+  const step = Math.max(1, Math.ceil(5 / (scale * block)));
+  const spacing = step * block * scale;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let color = pixels[i + 3] ? pixels.readUInt32BE(i) : 0x2a4255ff;
+      if (x % spacing < 1 || y % spacing < 1) color = 0x516478ff;
+      canvas.rgba.writeUInt32BE(color, 4 * ((top + y) * canvas.width + left + x));
+    }
+  }
+  const label = bitmapLabel(canvas.rgba, canvas.width);
+  const stride = step * Math.ceil(Math.max(24, String(columns - 1).length * 8 + 2) / spacing);
+  for (let x = 0; x < columns; x += stride) {
+    const center = left + (x + 0.5) * block * scale;
+    label(Math.floor(center - String(x).length * 4) + 1, 8, String(x));
+  }
+  for (let y = 0; y < rows; y += stride)
+    label(left - 6 - String(y).length * 8, top + Math.floor((y + 0.5) * block * scale - 5), String(y));
+  return { canvas, scale, logicalGrid: { columns, rows, block } };
+}
 
 // Scale the complete layout, never the individual sprites in it.
 export function previewScale(
@@ -12,32 +59,51 @@ export function previewScale(
   height: number,
   maxWidth = previewEdge,
   maxHeight = maxWidth,
+  minZoom = 1,
 ) {
   const fit = Math.min(maxWidth / width, maxHeight / height);
   return fit < 1
     ? fit
-    : Math.min(Math.floor(fit), Math.ceil(256 / Math.min(width, height)));
+    : Math.min(Math.floor(fit), Math.max(minZoom, Math.ceil(256 / Math.min(width, height))));
 }
 
 // Both complete PNGs use the same scale. Reduce large inputs before allocating the strip.
-export function imagePair(left: PngImage, right: PngImage) {
+export function imagePair(left: PngImage, right: PngImage, autoLayout = false) {
   const gap = 8;
-  const scale = previewScale(
-    left.width + right.width, Math.max(left.height, right.height),
-    previewEdge - gap, previewEdge,
+  const limit = autoLayout ? imageEdge : previewEdge;
+  const across = previewScale(
+    left.width + right.width,
+    Math.max(left.height, right.height),
+    limit - gap,
+    limit,
   );
-  const fit = (image: PngImage) => scale < 1
-    ? resizeNearest(image, Math.max(1, Math.floor(image.width * scale)),
-        Math.max(1, Math.floor(image.height * scale)))
-    : image;
-  const a = fit(left), b = fit(right);
+  const down = autoLayout
+    ? previewScale(Math.max(left.width, right.width), left.height + right.height, limit, limit - gap)
+    : 0;
+  const stacked = down > across;
+  const scale = Math.max(across, down);
+  const fit = (image: PngImage) =>
+    scale < 1
+      ? resizeNearest(
+          image,
+          Math.max(1, Math.floor(image.width * scale)),
+          Math.max(1, Math.floor(image.height * scale)),
+        )
+      : image;
+  const a = fit(left),
+    b = fit(right);
   const zoom = Math.max(1, scale);
-  const previewWidth = (a.width + b.width) * zoom + gap;
-  const previewHeight = Math.max(a.height, b.height) * zoom;
+  const previewWidth = stacked ? Math.max(a.width, b.width) * zoom : (a.width + b.width) * zoom + gap;
+  const previewHeight = stacked ? (a.height + b.height) * zoom + gap : Math.max(a.height, b.height) * zoom;
   const strip = newImage(previewWidth, previewHeight);
-  for (const [part, x] of [[a, 0], [b, a.width * zoom + gap]] as const)
-    blitNearest(strip, part, x, Math.floor((previewHeight - part.height * zoom) / 2), zoom);
-  return { scale, previewWidth, previewHeight, imagePreview: encodePng(strip) };
+  let offset = 0;
+  for (const part of [a, b]) {
+    const x = stacked ? Math.floor((previewWidth - part.width * zoom) / 2) : offset;
+    const y = stacked ? offset : Math.floor((previewHeight - part.height * zoom) / 2);
+    blitNearest(strip, part, x, y, zoom);
+    offset += (stacked ? part.height : part.width) * zoom + gap;
+  }
+  return { scale, stacked, previewWidth, previewHeight, imagePreview: encodePng(strip) };
 }
 
 export function zoomLabel(scale: number) {

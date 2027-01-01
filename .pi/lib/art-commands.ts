@@ -1,5 +1,5 @@
 import { frameSheetIndices } from "./battle-video-decode.ts";
-import { animationMargins, previewGrid, itemPreview, imagePair, previewScale, zoomLabel, type ArtView } from "./art-context.ts";
+import { animationMargins, previewGrid, itemPreview, zoomLabel, type ArtView } from "./art-context.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
 import {
@@ -14,9 +14,9 @@ import {
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { previewWearable, type MountOptions, type Appearance, type WornTextures } from "./wearable.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
-import { outlinePng } from "./art-unfake.ts";
+import { finishPng, previewImage } from "./art-image.ts";
 import { guideScene, loadItemStage } from "./item-stage.ts";
-import { cropPixels, gridNotes, pixelatePng, resizeNearest, subjectBounds } from "./static-art.ts";
+import { cropPixels, gridNotes, subjectBounds } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
 import { finishFurniture, previewFurniture } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
@@ -38,7 +38,6 @@ import {
   portablePath,
   publishArtOutput,
   readArtReference,
-  vanillaTexture,
   readRequired,
   readChecked,
   type ArtSettingsSource,
@@ -121,6 +120,8 @@ export async function previewArtwork(
       | "wearable"
       | "mount";
     source: string | WornTextures;
+    key?: string;
+    grid?: boolean;
     compareKey?: string;
     appearance?: Appearance;
     frame?: number;
@@ -157,40 +158,7 @@ export async function previewArtwork(
       return groundPreview(ctx, root, image, input.frames, input.frame, signal);
     const { width, height } = image;
     const path = isAbsolute(source) ? source : portablePath(root, resolve(root, source));
-    const notes = gridNotes(path, image);
-    if (
-      !notes.length &&
-      !image.rgba.some((value, i) => i % 4 === 3 && value !== 0)
-    )
-      notes.push("NOTE: This PNG has no visible pixels.");
-    const compareKey = input.compareKey;
-    let comparison;
-    if (compareKey) {
-      try {
-        comparison = decodePng(await vanillaTexture(root, () => findBoundMod(ctx, root, {}), compareKey, signal));
-      } catch (error) {
-        signal?.throwIfAborted();
-        if (!(error instanceof Error) || error.message !== "INPUT_NOT_FOUND") throw error;
-      }
-    }
-    let preview;
-    if (comparison) {
-      preview = {
-        ...imagePair(comparison, image),
-        compareKey,
-        comparisonWidth: comparison.width,
-        comparisonHeight: comparison.height,
-      };
-    } else {
-      const scale = previewScale(width, height);
-      const previewWidth = Math.max(1, Math.round(width * scale));
-      const previewHeight = Math.max(1, Math.round(height * scale));
-      const imagePreview = scale === 1
-        ? bytes
-        : encodePng(resizeNearest(image, previewWidth, previewHeight));
-      preview = { scale, previewWidth, previewHeight, imagePreview,
-        ...(compareKey ? { missingComparison: true } : {}) };
-    }
+    const preview = await previewImage(root, () => findBoundMod(ctx, root, {}), path, bytes, image, input, signal);
     signal?.throwIfAborted();
     return {
       ok: true,
@@ -199,7 +167,6 @@ export async function previewArtwork(
       width,
       height,
       ...preview,
-      notes,
     };
   }
   const { root, mod, modDir } = binding(ctx);
@@ -377,6 +344,7 @@ export async function processArtwork(
   input: {
     action: string;
     source: string;
+    key?: string;
     outline?: "adaptive" | "uniform";
     out: string;
     type?:
@@ -431,10 +399,7 @@ export async function processArtwork(
     const target = modFile(root, mod, out, ".png");
     signal?.throwIfAborted();
     const bytes = readArtReference(root, mod, source);
-    const png =
-      action === "pixelate"
-        ? await pixelatePng(bytes, signal)
-        : outlinePng(bytes, input.outline);
+    const png = await finishPng(root, bytes, input, signal);
     return { ok: true, path: publishArtOutput(root, target, png) };
   }
   if (typeof source !== "string") throw Error("INVALID_PATH");
@@ -810,7 +775,10 @@ export async function artReply(
     details.ok && typeof output === "string" && /\.png$/i.test(output);
   const views = png ? details.artPreview as ArtView[] | undefined : undefined;
   delete details.artPreview;
-  const info = [status];
+  const gridNote = Array.isArray(details.notes) && details.notes.some(n => n.startsWith("WARN:"));
+  const info = [typeof details.gridWarning === "string"
+    ? details.gridWarning
+    : gridNote && status === "PASS" ? "WARN" : status];
   // With inline images, keep the file links and warnings after the last image.
   const lines: string[] = views?.length ? [] : info;
   if (Array.isArray(details.groundInfo)) {
@@ -820,22 +788,37 @@ export async function artReply(
     const size = `${details.previewWidth} × ${details.previewHeight} px`;
     const scale = Number(details.scale);
     const source = details.source ?? output;
-    if (details.compareKey)
+    const wrap = details.wrap as { count: number; columns: number; unit: string } | undefined;
+    if (Array.isArray(details.rect))
+      lines.push(`Frame index: ${details.frame}`, `Source rectangle: [${details.rect.join(", ")}]`);
+    if (details.logicalGrid) {
+      const {columns, rows, block} = details.logicalGrid as {columns:number; rows:number; block:number};
       lines.push(
-        `Left: Comparison texture (${details.compareKey})`,
-        "Right: " + source,
-        `Comparison size: ${details.comparisonWidth} × ${details.comparisonHeight} px`,
+        `Input only. Logical grid: ${columns} columns × ${rows} rows.`,
+        `Each cell represents ${block} × ${block} PNG pixels.`,
+        "Coordinates start at (0, 0) in the top left of " + (details.rect ? "this frame." : "the image."),
       );
-    else lines.push("Image: " + source);
-    lines.push(
-      `Input size: ${details.width} × ${details.height} px`,
-      `Preview: ${zoomLabel(scale)} nearest-neighbor (${size})`,
-    );
-    if (Array.isArray(details.notes) && !details.notes.length)
+    } else if (details.compareKey) {
+      const position = wrap ? "" : details.stacked ? "Top: " : "Left: ";
+      lines.push(
+        wrap ? `Comparison texture: ${details.compareKey}` : `${position}Comparison texture (${details.compareKey})`,
+        (wrap ? "Input: " : details.stacked ? "Bottom: " : "Right: ") + source,
+      );
+      if (!details.rect) lines.push(`Comparison size: ${details.comparisonWidth} × ${details.comparisonHeight} px`);
+    } else lines.push("Image: " + source);
+    if (!details.rect && !details.logicalGrid) lines.push(`Input size: ${details.width} × ${details.height} px`);
+    if (wrap) {
+      if (details.compareKey) lines.push("Each pair shows the comparison above the input.");
+      lines.push(
+        "Read from left to right, then top to bottom.",
+        `${wrap.count} ${wrap.unit}, ${wrap.columns} per row.`,
+      );
+    }
+    lines.push(`Preview: ${zoomLabel(scale)} nearest-neighbor (${size})`);
+    if (wrap) lines.push("The preview is rearranged. Use the original PNG for coordinates.");
+    if (details.consistentGrid && !details.rect && !details.logicalGrid)
       lines.push(details.compareKey ? "Input pixel grid: Consistent 2 × 2" : "Pixel grid: Consistent 2 × 2");
     if (out !== undefined) lines.push("Saved original PNG: " + output);
-    if (details.missingComparison)
-      lines.push("NOTE: Vanilla texture unavailable. Showing the input PNG only.");
   } else if (
     details.ok &&
     typeof output === "string" &&
@@ -984,7 +967,11 @@ export async function artReply(
       info.push("Frames: " + frames, "Ticks per frame: " + ticksPerFrame);
     }
     if (details.warning) lines.push(String(details.warning));
-    if (Array.isArray(details.issues)) lines.push(...details.issues);
+    if (Array.isArray(details.issues)) {
+      // Keep per-frame diagnostics in details when the preview already explains the grid.
+      for (const issue of details.issues)
+        if (!gridNote || !String(issue).startsWith("Logical pixel grid mismatch in frame ")) lines.push(issue);
+    }
   } else {
     lines[0] += " " + truncate(JSON.stringify(details), 120, 32000);
   }

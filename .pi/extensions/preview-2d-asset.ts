@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Check the pixel grid without changing the source PNG. Use image to inspect a PNG or a complete sprite sheet. Use compareKey to display another texture alongside the input PNG at the same scale. The images can have different dimensions. It returns one inline preview with a target short side of 256 pixels. The longest side is at most 1600 pixels. The grid check uses the original PNG. Use out to save an exact copy of the original PNG in the bound project.\n\nUse on_ground to compare a PNG or one sprite sheet frame with the vanilla Guide NPC at the same pixel scale. It returns one inline image, the visible size and the bottom transparent margin. It creates no Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. The first image shows all frames. The second compares frame 0 with the vanilla Guide NPC at the same pixel scale when game textures are available. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
+      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Use out to save the complete original PNG in the bound project.\n\nUse on_ground to compare a PNG or one sprite sheet frame with the vanilla Guide NPC at the same pixel scale. It returns one inline image, the visible size and the bottom transparent margin. It creates no Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. The first image shows all frames. The second compares frame 0 with the vanilla Guide NPC at the same pixel scale when game textures are available. Use animated_item for animated inventory icons.\n\nFurniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels and save a separate character PNG.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
     promptSnippet:
       "Check and save original PNGs, compare sprites with the Guide, play sprite sheets, preview character appearance and mounts, and create Art Cards offline.",
     promptGuidelines: [
@@ -28,10 +28,16 @@ export default function register(pi: ExtensionAPI) {
         Type.Literal("wearable"),
         Type.Literal("mount"),
       ]),
+      key: Type.Optional(
+        Type.String({
+          description:
+            "For image only. Use the layout and pixel grid of this vanilla texture when the input follows its layout.",
+        }),
+      ),
       compareKey: Type.Optional(
         Type.String({
           description:
-            "Optional. For image only. Resource key of the texture to compare with the input PNG.",
+            "Optional. For image only. Show this texture next to the input for visual comparison. This key does not set the input layout. With grid enabled, show only the input.",
         }),
       ),
       source: Type.Union(
@@ -118,7 +124,7 @@ export default function register(pi: ExtensionAPI) {
       out: Type.Optional(
         Type.String({
           description:
-            "For image only. Workspace-relative path in the bound project. Save the original PNG without resizing or re-encoding it. Use the returned path.",
+            "For image only. Save an exact copy of the complete input PNG in the bound project, even when previewing one frame or a grid. Use the returned path.",
         }),
       ),
       tileSize: Type.Optional(
@@ -139,14 +145,20 @@ export default function register(pi: ExtensionAPI) {
           minimum: 1,
           maximum: 64,
           description:
-            "Total frame count in the sprite sheet. Required for animation and uncached animated items. For on_ground, the default is 1. For mounts, include the frame gaps in the sheet height.",
+            "Total frame count in the sprite sheet. For image, supply the row count of a custom vertical sheet with equal cells. This count takes priority over key. Required for animation and uncached animated items. For on_ground, the default is 1. For mounts, include the frame gaps in the sheet height.",
         }),
       ),
       frame: Type.Optional(
         Type.Integer({
           minimum: 0,
           description:
-            "For on_ground, select a frame by its zero-based index. The default is 0.",
+            "Optional. Zero-based frame index. For image, the default is the complete PNG. For on_ground, the default is frame 0.",
+        }),
+      ),
+      grid: Type.Optional(
+        Type.Boolean({
+          description:
+            "For image only. Show the input or selected frame with zero-based grid coordinates. Defaults to false.",
         }),
       ),
       heightBoost: Type.Optional(Type.Integer()),

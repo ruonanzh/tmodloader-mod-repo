@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   readPaths,
@@ -38,6 +38,19 @@ export async function assetFrames(data, tmlDir) {
   const names = new Set(
     roots.filter(existsSync).flatMap((root) => readdirSync(root)),
   );
+  // Town NPC variants share the base NPC's animation, not its head icon or portrait.
+  const links = readFileSync(
+    new URL("../docs/game-data/asset-links.tsv", import.meta.url),
+    "utf8",
+  );
+  for (const line of links.trimEnd().split(/\r?\n/).slice(1)) {
+    const [source, targets] = line.split("\t");
+    for (const target of targets.split(" ")) {
+      if (!/^TownNPCs\/(?!Portraits\/)/.test(target)) continue;
+      counts.set(target, counts.get(source));
+      names.add(target + ".xnb");
+    }
+  }
   const reader = openTextureReader(
     process.env.PI_DESKTOP_DOTNET || loaderDotnet(tmlDir),
   );
@@ -52,7 +65,9 @@ export async function assetFrames(data, tmlDir) {
           name,
         );
       if (!player && !(count > 1)) continue;
-      const image = await reader.read(vanillaImagePath(dirs, name), name);
+      const path = vanillaImagePath(dirs, name);
+      if (!path) continue;
+      const image = await reader.read(path, name);
       const { width, height, rgba } = image;
       if (
         player &&
@@ -60,9 +75,18 @@ export async function assetFrames(data, tmlDir) {
         !(name.startsWith("Acc_Balloon_") && height === 224)
       )
         continue;
-      const stride = player ? 56 : Math.floor(height / count);
-      const sample = stride - (name.startsWith("Item_") ? 2 : 0);
+      // DrawAnimationVertical and these two Main.DrawProj cases skip two pixel rows.
+      const gap =
+        name.startsWith("Item_") || /^Projectile_(602|703)$/.test(name);
+      const horizontal = name === "Projectile_836"; // DrawProj uses four columns.
+      const stride = player
+        ? 56
+        : horizontal
+          ? height
+          : Math.floor(height / count);
+      const sample = stride - (gap ? 2 : 0);
       if (sample <= 0) continue;
+      const vertical = !player && !horizontal && stride * count === height;
       // A transparent idle frame can hide a perfectly usable accessory.
       for (let y = 0; y < height; y += stride) {
         const h = Math.min(sample, height - y);
@@ -70,7 +94,17 @@ export async function assetFrames(data, tmlDir) {
         let pixel = y * width * 4 + 3;
         while (pixel < end && !rgba[pixel]) pixel += 4;
         if (pixel < end) {
-          rows.push({ key: "Images/" + name, x: 0, y, width, height: h });
+          rows.push({
+            key: "Images/" + name,
+            x: 0,
+            y,
+            width: horizontal ? width / count : width,
+            height: h,
+            frameCount: vertical ? count : "",
+            frameWidth: vertical ? width : "",
+            frameHeight: vertical ? sample : "",
+            strideY: vertical ? stride : "",
+          });
           break;
         }
       }
