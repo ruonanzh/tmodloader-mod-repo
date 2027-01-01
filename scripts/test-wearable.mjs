@@ -309,7 +309,8 @@ test(
     assert.match(first.content.at(-1).text, /\[Animation preview\].*head%20v1\.preview\.apng/);
     const loop = readFileSync(join(cwd, first.details.animationPreview));
     assert.equal(loop.readUInt32BE(loop.indexOf("acTL") + 4), 1 + 13 + 3 + 1);
-    assert.ok(decodePng(loop).width > 2 * decodePng(loop).height);
+    const sideBySide = decodePng(loop);
+    assert.deepEqual([sideBySide.width, sideBySide.height], [2 * 80 * 4 + 12, 72 * 4]);
     const saved = readFileSync(join(cwd, first.details.character));
     const single = decodePng(saved);
     assert.deepEqual([single.width, single.height], [320, 288]);

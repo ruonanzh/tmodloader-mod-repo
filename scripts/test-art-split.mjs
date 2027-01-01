@@ -2679,7 +2679,7 @@ test("animation exports the first moving action with repeated poses, timing and 
   const apng = bytes(r.details.animationPreview);
   const { encodeApng } = await import("../.pi/lib/art-png.ts");
   const expected = (indexes, delay) => encodeApng(indexes.map(i => ({
-    image: { width: 16, height: 16, rgba: sheet.rgba.subarray(i * 1024, (i + 1) * 1024) },
+    image: { width: 256, height: 256, rgba: Buffer.alloc(256 * 256 * 4, Buffer.from([40 * i, 0, 0, 255])) },
     delay,
   })), true);
   assert.deepEqual(apng, expected(order, [1, 5]));

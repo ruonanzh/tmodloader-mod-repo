@@ -5,7 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { generateArtwork, previewArtwork, processArtwork } from "../.pi/lib/art-commands.ts";
 import { decodePng, encodeApng, encodePng } from "../.pi/lib/art-png.ts";
-import { cropPixels, newImage } from "../.pi/lib/static-art.ts";
+import { cropPixels, newImage, resizeNearest } from "../.pi/lib/static-art.ts";
+import { loopApng } from "../.pi/lib/art-apng.ts";
 import { arkPngResponse, useArkImageCredential } from "./fixtures/ark-image.mjs";
 
 function fixture(t) {
@@ -32,14 +33,30 @@ function fixture(t) {
     const offset = preview.indexOf("fcTL") + 24;
     const delay = [preview.readUInt16BE(offset), preview.readUInt16BE(offset + 2)];
     assert.equal(delay[0] / delay[1], ticks / 60);
+    const w = sheet.width, h = stride - gap;
+    const scale = Math.ceil(256 / Math.min(w, h));
     const expected = encodeApng(Array.from({ length: count }, (_, i) => ({
-      image: cropPixels(sheet, [0, i * stride, sheet.width, stride - gap]),
+      image: resizeNearest(cropPixels(sheet, [0, i * stride, w, h]), w * scale, h * scale),
       delay,
     })), true);
-    assert.deepEqual(preview, expected);
+    assert.ok(preview.equals(expected), "All frames must match the enlarged finished pixels and timing");
   }
   return { ctx, file, bytes, check };
 }
+
+test("standalone APNG zoom targets the short side of one frame and respects the preview edge", () => {
+  for (const [w, h, zoom] of [
+    [84, 56, 5], [32, 32, 8], [160, 94, 3], [94, 160, 3],
+    [256, 320, 1], [400, 300, 1], [500, 32, 3], [1000, 40, 1],
+  ]) {
+    const frame = newImage(w, h);
+    frame.rgba.writeUInt32BE(0x8040207f, 0);
+    const bytes = loopApng([frame, frame], 0.2);
+    const shown = decodePng(bytes);
+    assert.deepEqual([shown.width, shown.height], [w * zoom, h * zoom]);
+    assert.ok(shown.rgba.equals(resizeNearest(frame, w * zoom, h * zoom).rgba));
+  }
+});
 
 test("animated item generation and offline finishing export the finished loop with its own timing", async (t) => {
   const { ctx, file, check } = fixture(t);

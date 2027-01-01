@@ -126,7 +126,7 @@ function wearableAnimation(strip: Buffer, count: number, worn: Parameters<typeof
     frames.map(i => ({
       get image() {
         const pair = [0, h].map(y => cropPixels(film, [i * w, y, w, h]));
-        return frameRow(pair, 600, 300, 8).canvas;
+        return frameRow(pair).canvas;
       },
       delay: [ms, 1000] as const,
     })),

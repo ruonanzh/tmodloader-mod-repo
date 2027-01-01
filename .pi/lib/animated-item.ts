@@ -40,7 +40,7 @@ async function deliver(
   } = prepared;
   const file = p.out ?? p.source ?? "animation.png";
   const name = basename(file, extname(file));
-  const { html, loop } = await animationCard(
+  const { html, renderPreview } = await animationCard(
     root,
     mod,
     { ...p, name },
@@ -69,7 +69,7 @@ async function deliver(
     review: issues.length > 0,
     notes: p.action === "preview" ? gridNotes(file, png) : undefined,
   };
-  return withAnimationPreview(root, result, () => loop);
+  return withAnimationPreview(root, result, renderPreview);
 }
 
 export async function generateAnimatedItem(

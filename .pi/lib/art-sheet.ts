@@ -1,5 +1,5 @@
 import { animationPreview } from "./art-context.ts";
-import { withAnimationPreview } from "./art-apng.ts";
+import { previewApng, withAnimationPreview } from "./art-apng.ts";
 import { prepareAnimation, sheetDigest } from "./item-animation.ts";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { itemCardScenes, validateItemPreview } from "./art-item-preview.ts";
@@ -59,13 +59,8 @@ export async function animationCard(
       staticOriginal: !!ref && prepared.single,
     },
   );
-  const loop = encodeApng(
-    frames.map((frame) => ({
-      image: frame,
-      delay: [animation.ticksPerFrame, 60] as const,
-    })),
-    true,
-  );
+  const delay = [animation.ticksPerFrame, 60] as const;
+  const loop = encodeApng(frames.map(image => ({ image, delay })), true);
   const strip = newImage(
     animation.frameWidth * frames.length,
     animation.frameHeight,
@@ -91,7 +86,7 @@ export async function animationCard(
     },
     scenes,
   );
-  return { html, loop };
+  return { html, renderPreview: () => previewApng(frames, delay) };
 }
 
 export async function runArtSheet(
@@ -170,7 +165,7 @@ export async function runArtSheet(
       issues,
       review: issues.length > 0,
     };
-    return preview ? withAnimationPreview(root, result, () => preview.loop) : result;
+    return preview ? withAnimationPreview(root, result, preview.renderPreview) : result;
   }
   const design = compareDesign(original, png);
   const job = jobPath(root, mod, "sheet-", p.name ?? randomUUID());

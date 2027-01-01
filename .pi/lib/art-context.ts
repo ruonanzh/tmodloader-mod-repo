@@ -9,7 +9,7 @@ const previewEdge = 1600;
 export const imageEdge = 2000;
 
 // One native frame, optionally paired with the same frame from the original.
-export function frameRow(parts: PngImage[], maxWidth: number, maxHeight: number, maxZoom = Infinity) {
+export function frameRow(parts: PngImage[], maxWidth = previewEdge, maxHeight = previewEdge, maxZoom = Infinity) {
   const { width, height } = parts[0];
   const gap = parts.length > 1 ? 12 : 0;
   const scale = Math.min(maxZoom, previewScale(width, height, (maxWidth - gap) / parts.length, maxHeight));
