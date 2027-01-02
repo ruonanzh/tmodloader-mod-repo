@@ -16,6 +16,7 @@ Use the mod's C# code for custom behavior.
 ## View the world
 
 Use `view_world` to inspect the working world without starting the game.
+Save PNG previews in the bound project.
 
 The numbered `.txt` files in `view/` contain encoded map data
 for the World Editor. Do not read them as text.

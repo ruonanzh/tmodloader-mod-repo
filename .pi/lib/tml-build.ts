@@ -10,6 +10,7 @@ import {
   appendFileSync,
   openSync,
   readSync,
+  fstatSync,
   closeSync,
   constants,
   copyFileSync,
@@ -25,30 +26,43 @@ import {
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
-function tmodHeader(b: Buffer) {
+// .NET BinaryWriter prefixes strings with a 7-bit encoded UTF-8 byte count.
+function stringAt(bytes: Buffer, position: number, extend?: (end: number) => Buffer) {
+  if (extend && position + 5 > bytes.length) bytes = extend(position + 5);
+  let length = 0;
+  for (let shift = 0; shift <= 28; shift += 7) {
+    assert.ok(position < bytes.length, "Invalid tmod string length");
+    const byte = bytes[position++];
+    length += (byte & 127) * 2 ** shift;
+    if (byte & 128) continue;
+    const end = position + length;
+    assert.ok(length <= 0x7fffffff, "Invalid tmod string length");
+    if (extend && end > bytes.length) bytes = extend(end);
+    assert.ok(end <= bytes.length, "Invalid tmod string length");
+    return { value: bytes.toString("utf8", position, end), end };
+  }
+  assert.fail("Invalid tmod string length");
+}
+
+function tmodHeader(b: Buffer, extend?: (end: number) => Buffer) {
   assert.equal(b.toString("ascii", 0, 4), "TMOD");
-  const end = 5 + b[4],
-    start = end + 20 + 256 + 4;
-  const version = b.toString("utf8", 5, end);
+  const { value: version, end } = stringAt(b, 4, extend);
   assert.match(version, /^\d+(\.\d+){2,3}$/);
-  const length = b[start];
-  assert.ok(length > 0 && length < 128 && start + 1 + length <= b.length);
-  return {
-    name: b.toString("utf8", start + 1, start + 1 + length),
-    version,
-    start,
-    end,
-  };
+  const start = end + 20 + 256 + 4;
+  const { value: name, end: entries } = stringAt(b, start, extend);
+  assert.ok(name.length > 0);
+  return { name, version, start, end, entries };
 }
 
 // Workshop discovery needs only the identity, never the payload.
 export function readTmodName(path: string) {
   const fd = openSync(path, "r");
   try {
-    // Magic, version, hash, signature, size and length-prefixed name.
-    const prefix = Buffer.alloc(5 + 255 + 20 + 256 + 4 + 1 + 127);
-    const count = readSync(fd, prefix);
-    return tmodHeader(prefix.subarray(0, count)).name;
+    function prefix(size: number) {
+      const bytes = Buffer.alloc(size);
+      return bytes.subarray(0, readSync(fd, bytes, 0, size, 0));
+    }
+    return tmodHeader(prefix(512), end => prefix(Math.min(end, fstatSync(fd).size))).name;
   } catch (e) {
     if (e instanceof assert.AssertionError) return undefined;
     throw e;
@@ -63,7 +77,7 @@ export function readTmod(
   textureKeys?: Set<string>,
 ) {
   const b = readFileSync(artifact);
-  const { name, version, start, end } = tmodHeader(b);
+  const { name, version, start, end, entries } = tmodHeader(b);
   assert.equal(b.readUInt32LE(start - 4), b.length - start);
   assert.ok(
     createHash("sha1")
@@ -72,7 +86,7 @@ export function readTmod(
       .equals(b.subarray(end, end + 20)),
   );
   if (expectedPresets?.size || textureKeys)
-    readEntries(b, start + 1 + b[start], expectedPresets, textureKeys);
+    readEntries(b, entries, expectedPresets, textureKeys);
   return { name, version };
 }
 
@@ -89,23 +103,10 @@ function readEntries(
   expected?: ReadonlyMap<string, string>,
   textureKeys?: Set<string>,
 ) {
-  // .NET BinaryWriter strings start with their 7-bit encoded UTF-8 byte count.
   function readString() {
-    let length = 0;
-    for (let shift = 0; shift <= 28; shift += 7) {
-      const byte = bytes.readUInt8(position++);
-      length += (byte & 127) * 2 ** shift;
-      if (byte & 128) continue;
-      const end = position + length;
-      assert.ok(
-        length <= 0x7fffffff && end <= bytes.length,
-        "Invalid tmod string length",
-      );
-      const value = bytes.toString("utf8", position, end);
-      position = end;
-      return value;
-    }
-    throw Error("Invalid tmod string length");
+    const field = stringAt(bytes, position);
+    position = field.end;
+    return field.value;
   }
 
   readString(); // Mod version. The header version is the loader version.

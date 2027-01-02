@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
+import { tmodString as string } from "./fixtures/tmod.mjs";
 import * as tml from "../.pi/lib/tml-build.ts";
 
 function temporary(t) {
@@ -20,25 +21,13 @@ function temporary(t) {
   return root;
 }
 
-function string(value) {
-  const bytes = Buffer.from(value);
-  let length = bytes.length;
-  const prefix = [];
-  while (length >= 128) {
-    prefix.push((length & 127) | 128);
-    length >>>= 7;
-  }
-  prefix.push(length);
-  return Buffer.concat([Buffer.from(prefix), bytes]);
-}
-
 function integer(value) {
   const bytes = Buffer.alloc(4);
   bytes.writeInt32LE(value);
   return bytes;
 }
 
-function packageBytes(entries) {
+function packageBytes(entries, modName = "LabPresets") {
   const table = [],
     data = [];
   for (const [name, bytes, compress] of entries) {
@@ -47,7 +36,7 @@ function packageBytes(entries) {
     data.push(stored);
   }
   const payload = Buffer.concat([
-    string("LabPresets"),
+    string(modName),
     string("0.1"),
     integer(entries.length),
     ...table,
@@ -194,4 +183,37 @@ test("client texture checks use the built package, including converted images", 
     "Art.cs:3 Missing boss head texture: LabPresets/NPCs/Boar_Head_Boss",
   ]);
   assert.deepEqual(warnings, ["Art.cs:3 texture case mismatch LabPresets/NPCs/boar"]);
+});
+
+test("header and resource table use UTF-8 byte counts across the 7-bit boundary", t => {
+  const file = join(temporary(t), "long.tmod");
+  for (const name of ["A".repeat(127), "B".repeat(128), "C".repeat(129), "D".repeat(255), "\u754c".repeat(160)]) {
+    writeFileSync(file, packageBytes([[player, playerBytes, false]], name));
+    assert.equal(tml.readTmodName(file), name);
+    assert.equal(tml.readTmod(file, new Map([[player, expected.get(player)]])).name, name);
+  }
+  const prefix = packageBytes([]).subarray(0, 5 + "2026.1.0".length + 280);
+  for (const bytes of [[128], [255,255,255,255,255], [128,1,65]]) {
+    writeFileSync(file, Buffer.concat([prefix, Buffer.from(bytes)]));
+    assert.equal(tml.readTmodName(file), undefined);
+    assert.throws(() => tml.readTmod(file));
+  }
+});
+
+test("a long Workshop identity keeps its full stem in a conflict suggestion", async t => {
+  const { newModNameConflict } = await import("../.pi/lib/mod-installation.ts");
+  const root = temporary(t);
+  const mod = join(root, "your_mods", "test");
+  const name = "Long" + "A".repeat(124);
+  const tmlRoot = join(root, "Mods");
+  const tmlWorkshopDir = join(root, "Workshop");
+  mkdirSync(join(mod, "src", name), { recursive: true });
+  mkdirSync(tmlRoot);
+  mkdirSync(tmlWorkshopDir);
+  writeFileSync(join(root, "tModLoader.dll"), "fixture");
+  writeFileSync(join(root, ".gamer-agent.local.json"), JSON.stringify({
+    tmlDir: root, tmlAssembly: join(root, "tModLoader.dll"), tmlRoot, tmlWorkshopDir, tmlBranch: "stable",
+  }));
+  writeFileSync(join(tmlWorkshopDir, "other.tmod"), packageBytes([], name));
+  assert.equal(newModNameConflict(mod)?.suggestedName, name + "_pimod");
 });

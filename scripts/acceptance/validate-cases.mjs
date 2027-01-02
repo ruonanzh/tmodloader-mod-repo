@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { treeHash } from "../../.pi/lib/mod-artifacts.ts";
 import register from "../../.pi/extensions/mod-lint.ts";
+import { boundSession } from "../fixtures/bound-session.mjs";
 import { makeCases } from "../fixtures/diagnostics.mjs";
 const [loader, fixtures, output] = process.argv.slice(2);
 assert(
@@ -43,9 +44,7 @@ for (const name of [
     dir = join(cwd, modDir, "src/LabClay");
   cpSync(resolve(cases, name, "LabClay"), dir, { recursive: true });
   const before = treeHash(dir);
-  const r = await tool.execute("case", { modDir }, undefined, undefined, {
-    cwd,
-  });
+  const r = await tool.execute("case", { modDir }, undefined, undefined, boundSession(cwd, modDir));
   assert.equal(before, treeHash(dir));
   const { ok, warnings, errors } = r.details;
   console.log(name, ok, warnings.length, errors[0]?.slice(-160));

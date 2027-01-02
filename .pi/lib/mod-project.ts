@@ -1,3 +1,4 @@
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -21,6 +22,32 @@ export function project(cwd: string, modDir: string) {
     throw Error("PROJECT: Expected your_mods/<project>");
   // Canonicalize only after rejecting linked projects and linked parents.
   return realpathSync.native(root);
+}
+
+export function boundProject(
+  ctx: Pick<ExtensionContext, "cwd" | "sessionManager">,
+  modDir?: string,
+) {
+  const entries = ctx.sessionManager.getEntries();
+  if (
+    entries.some(
+      (entry) => entry.type === "custom" && entry.customType === "game-helper",
+    )
+  ) {
+    throw new Error("HELPER_READ_ONLY");
+  }
+  const entry = entries.findLast(
+    (entry) => entry.type === "custom" && entry.customType === "mod",
+  );
+  const binding =
+    entry?.type === "custom"
+      ? (entry.data as { modPath?: string } | undefined)?.modPath
+      : undefined;
+  if (!binding) throw new Error("NO_BOUND_MOD");
+  const bound = project(ctx.cwd, binding);
+  if (modDir !== undefined && project(ctx.cwd, modDir) !== bound)
+    throw new Error("WRONG_MOD");
+  return bound;
 }
 
 export function sha(file: string) {

@@ -1,3 +1,4 @@
+import { boundSession } from "./fixtures/bound-session.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -245,7 +246,7 @@ test(
       { modDir },
       undefined,
       undefined,
-      { cwd },
+      boundSession(cwd, modDir),
     );
     assert.equal(details.ok, false);
     const text = content[0].text;

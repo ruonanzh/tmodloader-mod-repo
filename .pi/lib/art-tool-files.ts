@@ -20,7 +20,7 @@ import {
   webpDimensions,
 } from "./player-reference-format.ts";
 import { decodePng } from "./art-png.ts";
-import { project, requirePlain as pathStat } from "./mod-artifacts.ts";
+import { boundProject, project, requirePlain as pathStat } from "./mod-project.ts";
 import { relative, isAbsolute, basename, resolve } from "node:path";
 import {
   assetCacheDir,
@@ -320,23 +320,7 @@ export function findBoundMod(
   workspace: string,
   params: { modDir?: string },
 ): string {
-  const entries = ctx.sessionManager.getEntries();
-  if (
-    entries.some(
-      (entry) => entry.type === "custom" && entry.customType === "game-helper",
-    )
-  ) {
-    throw new Error("HELPER_READ_ONLY");
-  }
-  const entry = entries.findLast(
-    (entry) => entry.type === "custom" && entry.customType === "mod",
-  );
-  const binding =
-    entry?.type === "custom"
-      ? (entry.data as { modPath?: string } | undefined)?.modPath
-      : undefined;
-  if (!binding) throw new Error("NO_BOUND_MOD");
-  const bound = project(ctx.cwd, binding);
+  const bound = boundProject(ctx);
   if (params.modDir !== undefined) {
     const requested = project(workspace, join(...pathParts(params.modDir)));
     if (requested !== bound) throw new Error("WRONG_MOD");

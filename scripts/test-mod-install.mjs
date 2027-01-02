@@ -1,3 +1,4 @@
+import { boundSession } from "./fixtures/bound-session.mjs";
 import { test } from "node:test";
 import { syncBuiltinESMExports } from "node:module";
 import assert from "node:assert/strict";
@@ -262,9 +263,7 @@ function registered(t) {
     const params = action === undefined ? { modDir } : { modDir, action };
     const out = await tools
       .get(tool)
-      .execute("test", params, undefined, undefined, {
-        cwd: s.cwd,
-      });
+      .execute("test", params, undefined, undefined, boundSession(s.cwd, "your_mods/coast"));
     return { content: out.content[0].text, details: out.details };
   };
   return {
@@ -679,7 +678,7 @@ for (const name of ["Presets_coast", "Presets_" + "a".repeat(119)]) {
     const conflict = await s.install();
     assertFail(conflict);
     assert.equal(conflict.details.reason, "NAME_CONFLICT");
-    assert.equal(conflict.details.suggestedName, name.slice(0, 121) + "_pimod");
+    assert.equal(conflict.details.suggestedName, name + "_pimod");
     assert.ok(!existsSync(join(s.mod, ".pi-mod.json")));
     const suggested = conflict.details.suggestedName;
     writeFileSync(nameFile, suggested + "\n");
@@ -774,4 +773,20 @@ test("a renamed installation checks the new internal name", async (t) => {
     readFileSync(join(s.tmlRoot, name + ".tmod")),
     readFileSync(artifact),
   );
+});
+
+test("validation and installation check the session before writing", async t => {
+  const s = registered(t);
+  mkdirSync(join(s.cwd, "your_mods/other"));
+  for (const register of [registerLint, registerInstall]) {
+    let tool;
+    register({ registerTool(value) { tool = value; } });
+    const invoke = ctx => tool.execute("test", { modDir: s.mod }, undefined, undefined, ctx);
+    await assert.rejects(invoke(boundSession(s.cwd, "your_mods/other")), /WRONG_MOD/);
+    await assert.rejects(invoke(boundSession(s.cwd)), /NO_BOUND_MOD/);
+    await assert.rejects(invoke({cwd:s.cwd, sessionManager:{getEntries:()=>[
+      {type:"custom", customType:"game-helper"}]}}), /HELPER_READ_ONLY/);
+  }
+  assert.equal(existsSync(s.target), false);
+  assertPass(await s.install(s.mod));
 });

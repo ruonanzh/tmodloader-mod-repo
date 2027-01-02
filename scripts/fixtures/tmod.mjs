@@ -1,13 +1,19 @@
 import { createHash } from "node:crypto";
+export function tmodString(value) {
+  const bytes = Buffer.from(value);
+  let length = bytes.length;
+  const prefix = [];
+  while (length >= 128) {
+    prefix.push((length & 127) | 128);
+    length >>>= 7;
+  }
+  prefix.push(length);
+  return Buffer.concat([Buffer.from(prefix), bytes]);
+}
+
 export function tmodBytes(name, version = "1") {
-  const id = Buffer.from(name);
-  if (id.length > 127) throw Error("Fixture requires a short name");
   // Header-only fixture for readTmod. No compiler or game process.
-  const body = Buffer.concat([
-    Buffer.from([id.length]),
-    id,
-    Buffer.from(version),
-  ]);
+  const body = Buffer.concat([tmodString(name), Buffer.from(version)]);
   const size = Buffer.alloc(4);
   size.writeUInt32LE(body.length);
   const bytes = Buffer.concat([

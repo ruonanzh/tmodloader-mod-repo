@@ -1,3 +1,4 @@
+import { boundSession } from "./fixtures/bound-session.mjs";
 import assert from "node:assert/strict";
 import {
   cpSync,
@@ -97,7 +98,7 @@ function setup(t, installPaths = {}) {
       return src;
     },
     async validate() {
-      const result = await tool.execute("test", { modDir }, t.signal, undefined, { cwd });
+      const result = await tool.execute("test", { modDir }, t.signal, undefined, boundSession(cwd, modDir));
       assert.equal(result.details.text, result.content[0].text);
       return result.details;
     },

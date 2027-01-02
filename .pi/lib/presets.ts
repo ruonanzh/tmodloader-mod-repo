@@ -132,7 +132,7 @@ export function presetSnapshot(projectDir: string, signal?: AbortSignal) {
 
 function shellName(label: string) {
   const safe = label.replace(/[^a-z0-9_]+/gi, "_");
-  // Keep the generated C# identifier short enough for the archive name field.
+  // Keep generated names stable across rebuilds.
   if (safe === label && safe.length <= 100 && !safe.includes("__"))
     return "Presets_" + safe;
   return `Presets_${safe.slice(0, 100)}__${digest(label).slice(0, 12)}`;
@@ -149,10 +149,32 @@ export function presetModName(mod: string) {
   assert.ok(stat.isFile(), "Expected a regular file: preset-name.txt");
   const name = readFileSync(file, "utf8").trim();
   assert.ok(
-    safeId(name) && /^[A-Za-z][A-Za-z0-9_]{0,126}$/.test(name),
+    safeId(name) && /^[A-Za-z][A-Za-z0-9_]*$/.test(name),
     "Invalid internal name in preset-name.txt",
   );
   return name;
+}
+
+// Match tML BuildProperties for the one file added to mixed projects.
+function checkImporter(text: string) {
+  let ignored = "";
+  let noCompile = false;
+  for (const line of text.split(/\r?\n/)) {
+    const i = line.indexOf("=");
+    if (i < 0) continue;
+    const key = line.slice(0, i).trim(), value = line.slice(i + 1).trim();
+    if (!value) continue;
+    if (key === "noCompile") noCompile = value.toLowerCase() === "true";
+    if (key === "buildIgnore") ignored = value;
+  }
+  if (noCompile) throw Error("noCompile prevents the preset importer from compiling.");
+  for (const mask of ignored.split(",")) {
+    const pattern = mask.trim().split(/([*?])/).map(part =>
+      part === "*" ? ".*" : part === "?" ? "." : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    ).join("");
+    if (new RegExp("^" + pattern + "$", "i").test(importerName))
+      throw Error("buildIgnore excludes AutoPresetImport.cs.");
+  }
 }
 
 export async function buildPresetMod({
@@ -179,7 +201,10 @@ export async function buildPresetMod({
   const name = sourceDir ? basename(sourceDir) : presetModName(mod);
 
   function prepareSource(stage: string) {
-    if (!sourceDir) {
+    if (sourceDir) {
+      const build = join(stage, "build.txt");
+      if (requirePlain(build)) checkImporter(readFileSync(build, "utf8"));
+    } else {
       const title = presetDisplayName(mod, name);
       writeFileSync(
         join(stage, "build.txt"),

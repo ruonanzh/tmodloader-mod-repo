@@ -283,3 +283,19 @@ test("reject a case-insensitive collision with the generated importer", async (t
   await assert.rejects(pack(), /reserved preset importer/i);
   assert.equal(readFileSync(collision, "utf8"), "existing code");
 });
+
+test("only effective build settings that skip the preset importer stop packaging", async t => {
+  const { projectDir, pack } = setup(t);
+  pair(projectDir, "player", "scout");
+  const src = join(projectDir, "src", "Coast");
+  mkdirSync(src, {recursive:true});
+  const build = join(src, "build.txt");
+  for (const [i, rule] of ["AutoPresetImport.cs", "other, auto*.CS", "AutoPresetImport.c?"].entries()) {
+    writeFileSync(build, "buildIgnore = " + rule);
+    await assert.rejects(pack("excluded" + i), /buildIgnore excludes AutoPresetImport.cs/);
+  }
+  writeFileSync(build, "noCompile = TRUE");
+  await assert.rejects(pack("precompiled"), /noCompile prevents/);
+  writeFileSync(build, "noCompile = true\nnoCompile = false\nbuildIgnore = *.cs\nbuildIgnore = Other.cs, sub/*.cs");
+  await pack("fixed");
+});

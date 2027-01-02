@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { boundProject } from "../lib/mod-project.ts";
 import { worldPaths } from "../../tools/world/paths.ts";
 import {
   modFile,
@@ -44,7 +45,7 @@ export default function register(pi: ExtensionAPI) {
       out: Type.Optional(
         Type.String({
           description:
-            "Optional workspace-relative PNG output path. Save the rendered image for reuse in previews, Mod Pages or chat.",
+            "Optional workspace-relative PNG output path in the bound project. Save the rendered image for reuse in previews, Mod Pages or chat.",
         }),
       ),
       x: Type.Optional(
@@ -72,6 +73,7 @@ export default function register(pi: ExtensionAPI) {
         root,
         workspace,
       } = worldPaths(args.world, ctx.cwd);
+      if (args.out !== undefined) boundProject(ctx, root);
       const target =
         args.out === undefined
           ? undefined

@@ -1,3 +1,4 @@
+import { boundSession } from "./fixtures/bound-session.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, symlinkSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -84,7 +85,7 @@ test("returns visible PNG content through the registered Pi tool", async (t) => 
   let tool;
   register({ registerTool(value) { tool = value; } });
   assert.equal(tool.name, "view_world");
-  const result = await tool.execute("view", { world, x: 0, y: 0, width: 2, height: 1 }, undefined, undefined, { cwd: root });
+  const result = await tool.execute("view", { world, x: 0, y: 0, width: 2, height: 1 }, undefined, undefined, boundSession(root, "your_mods/test"));
   assert.deepEqual(result.details, { x: 0, y: 0, width: 2, height: 1 });
   assert.match(result.content[0].text, /^PASS/);
   assert.ok(result.content[0].text.includes(`[Open in World Editor](${world})`));
@@ -102,7 +103,7 @@ test("view_world saves exactly the displayed PNG and links the actual file on co
   let tool;
   register({ registerTool(value) { tool = value; } });
   assert.ok((tool.parameters.properties ?? tool.parameters).out);
-  const view = (out, x = 0) => tool.execute("view", { world, x, y: 0, width: 2, height: 1, out }, undefined, undefined, { cwd: root });
+  const view = (out, x = 0) => tool.execute("view", { world, x, y: 0, width: 2, height: 1, out }, undefined, undefined, boundSession(root, "your_mods/test"));
   const out = "your_mods/test/.preview/map (1).png";
   const first = await view(out);
   const original = Buffer.from(first.content[1].data, "base64");
@@ -127,7 +128,7 @@ test("a selected world can publish previews in the bound project without followi
   let tool;
   register({ registerTool(value) { tool = value; } });
   const args = { world: base + "/project.world.json", x: 0, y: 0, out: "your_mods/test/.preview/one.png" };
-  const result = await tool.execute("view", args, undefined, undefined, { cwd: root });
+  const result = await tool.execute("view", args, undefined, undefined, boundSession(root, "your_mods/test"));
   assert.equal(result.details.output, args.out);
   assert.ok(result.content[0].text.includes(`[Open in World Editor](${args.world})`));
   const linked = "your_mods/test/worlds/aba7f190-4225-4f49-a4a0-462e67a2fdef";
@@ -140,7 +141,7 @@ test("registered world previews preserve errors and never publish a cancelled re
   let tool;
   register({ registerTool(value) { tool = value; } });
   const out = "your_mods/test/.preview/invalid.png";
-  const view = (x, signal) => tool.execute("view", { world, x, y: 0, out }, signal, undefined, { cwd: root });
+  const view = (x, signal) => tool.execute("view", { world, x, y: 0, out }, signal, undefined, boundSession(root, "your_mods/test"));
   await assert.rejects(view(width), /out of world bounds/);
   await assert.rejects(view(0, AbortSignal.abort()), { name: "AbortError" });
   assert.deepEqual(readdirSync(join(root, "your_mods/test")), ["world"]);
@@ -150,7 +151,7 @@ test("texture defaults to spawn, returns its PNG and reports fallback textures",
   const { root } = await setup(t);
   let tool;
   register({ registerTool(v) { tool = v; } });
-  const execute = args => tool.execute("texture", { world, mode: "texture", ...args }, undefined, undefined, { cwd: root });
+  const execute = args => tool.execute("texture", { world, mode: "texture", ...args }, undefined, undefined, boundSession(root, "your_mods/test"));
   const out = "your_mods/test/.preview/spawn.png";
   const first = await execute({ out });
   assert.deepEqual(bounds(first.details), { x: 73, y: 291, width: 100, height: 60 });
@@ -255,7 +256,7 @@ test("one call saves native-resolution texture and sends only the downscaled pre
   register({ registerTool(value) { tool = value; } });
   const args = { world, x: 3292, y: 365, mode: "texture", width: 192, height: 88 };
   const out = "your_mods/test/.preview/castle.png";
-  const view = options => tool.execute("hd", options, undefined, undefined, { cwd: root });
+  const view = options => tool.execute("hd", options, undefined, undefined, boundSession(root, "your_mods/test"));
   const dimensions = png => [png.readUInt32BE(16), png.readUInt32BE(20)];
   const chat = result => dimensions(Buffer.from(result.content[1].data, "base64"));
   const result = await view({ ...args, out });
@@ -278,7 +279,7 @@ test("oversized texture exports respect the pixel budget without changing the re
   let tool;
   register({ registerTool(value) { tool = value; } });
   const out = "your_mods/test/.preview/large.png";
-  const r = await tool.execute("large", { world, mode:"texture", width:360, height:220, fullBright:true, out }, undefined, undefined, {cwd:root});
+  const r = await tool.execute("large", { world, mode:"texture", width:360, height:220, fullBright:true, out }, undefined, undefined, boundSession(root, "your_mods/test"));
   const b = readFileSync(join(root, out));
   const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
   assert.ok(w * h <= 16777216 && w * h > 16750000);
@@ -562,3 +563,15 @@ test("each registered furniture layout draws visible pixels from the installed t
     }
     t.diagnostic(total + " layouts across " + Object.keys(objects).length + " tile types");
   });
+
+test("another project can be viewed but cannot receive a PNG", async t => {
+  const { root } = await setup(t);
+  mkdirSync(join(root, "your_mods/other"));
+  let tool;
+  register({ registerTool(value) { tool = value; } });
+  const view = out => tool.execute("view", { world, out }, undefined, undefined,
+    boundSession(root, "your_mods/other"));
+  assert.equal((await view()).content[1].type, "image");
+  await assert.rejects(view("your_mods/test/map.png"), /WRONG_MOD/);
+  assert.ok(!readdirSync(join(root, "your_mods/test")).includes("map.png"));
+});

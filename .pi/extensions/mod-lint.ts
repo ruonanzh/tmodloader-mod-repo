@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { project, validate } from "../lib/mod-artifacts.ts";
+import { boundProject } from "../lib/mod-project.ts";
+import { validate } from "../lib/mod-artifacts.ts";
 import { newModNameConflict } from "../lib/mod-installation.ts";
 export default function register(pi: ExtensionAPI) {
   pi.registerTool({
@@ -16,11 +17,11 @@ export default function register(pi: ExtensionAPI) {
     parameters: Type.Object({
       modDir: Type.String({
         description:
-          "Player mod directory under your_mods/. Relative paths start at the workspace root.",
+          "The project bound to this session under your_mods/. Relative paths start at the workspace root.",
       }),
     }),
     async execute(_id, p, signal, _update, ctx) {
-      const mod = project(ctx.cwd, p.modDir);
+      const mod = boundProject(ctx, p.modDir);
       const result = await validate(mod, signal);
       const conflict = result.ok && newModNameConflict(mod);
       if (conflict) {

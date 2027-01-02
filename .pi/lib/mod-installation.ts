@@ -110,16 +110,7 @@ function* identities(
 function available(root: string, base: string, taken?: Set<string>) {
   for (let n = 0; ; n++) {
     const suffix = n ? "_pimod" + (n === 1 ? "" : n - 1) : "";
-    let stem = base;
-    // Only an internal name must fit the 127-byte name field.
-    if (taken) {
-      stem = "";
-      for (const char of base) {
-        if (Buffer.byteLength(stem + char + suffix) > 127) break;
-        stem += char;
-      }
-    }
-    const candidate = stem + suffix;
+    const candidate = base + suffix;
     if (taken?.has(candidate)) continue;
     if (!lstatSync(child(root, candidate + ".tmod"), { throwIfNoEntry: false }))
       return candidate;
