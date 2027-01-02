@@ -146,23 +146,31 @@ Crop the first pair of chair sprites, including both directions.
 }
 ```
 
+### Preview furniture
+
 Use the tile sheet as `source`. The tool assembles the furniture before the ground comparison.
-Use `itemId` to select a vanilla style. For a new tile that copies a vanilla layout, use `layoutKey`.
 
-Example: preview the recolored Wooden Chair.
+Choose the layout that the sprite uses.
+
+| Sprite layout | Preview parameter |
+|---|---|
+| A vanilla furniture style | `itemId` |
+| A new tile that copies a vanilla layout | `layoutKey` |
+| A generated or custom grid with 16 × 16 pixel cells and 2-pixel gaps | `tileSize` |
+
+#### Vanilla furniture
+
+Example: preview a recolored Wooden Chair. Its ItemID is 34. Its TileID is 15.
 
 `preview_2d_asset`
 
 ```json
-{"type":"furniture","source":"your_mods/home/.preview/chair_v1.png","itemId":34,"onGround":true}
-```
-
-Example: preview a new workbench with the vanilla Work Benches layout.
-
-`preview_2d_asset`
-
-```json
-{"type":"furniture","source":"your_mods/atlas/.preview/workbench_tile_v2.png","layoutKey":"Images/Tiles_18","onGround":true}
+{
+  "type": "furniture",
+  "source": "your_mods/home/.preview/chair_v1.png",
+  "itemId": 34,
+  "onGround": true
+}
 ```
 
 Example: select the Crystal Work Bench in a complete sheet.
@@ -170,8 +178,72 @@ Example: select the Crystal Work Bench in a complete sheet.
 `preview_2d_asset`
 
 ```json
-{"type":"furniture","source":"<recolored_Tiles_18_png>","itemId":3909,"onGround":true}
+{
+  "type": "furniture",
+  "source": "<recolored_Tiles_18_png>",
+  "itemId": 3909,
+  "onGround": true
+}
 ```
+
+#### New furniture with a vanilla layout
+
+Check the tile's `TileObjectData` and the sprite sheet.
+
+Example: a new crystal workbench uses the Work Benches layout.
+
+```csharp
+TileObjectData.newTile.CopyFrom(
+    TileObjectData.GetTileData(TileID.WorkBenches, 0)
+);
+```
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "furniture",
+  "source": "your_mods/atlas/src/Atlas/Content/Tiles/CrystalWorkbench.png",
+  "layoutKey": "Images/Tiles_18",
+  "onGround": true
+}
+```
+
+Example: a new crystal altar uses the Demon Altar layout.
+
+```csharp
+TileObjectData.newTile.CopyFrom(
+    TileObjectData.GetTileData(TileID.DemonAltar, 0)
+);
+```
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "furniture",
+  "source": "your_mods/atlas/src/Atlas/Content/Tiles/CrystalAltar.png",
+  "layoutKey": "Images/Tiles_26",
+  "onGround": true
+}
+```
+
+#### Generated and custom furniture
+
+Example: preview a generated workbench with a 2 × 1 footprint.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "furniture",
+  "source": "your_mods/crystal/.preview/workbench_v1.png",
+  "tileSize": [2, 1],
+  "onGround": true
+}
+```
+
+For multiple states, use the same `tileSize` and `states` as in the generated sheet.
 
 For a replacement, use a mask to recolor selected pixels
 or put the edited region back into the original sheet.

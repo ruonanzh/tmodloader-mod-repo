@@ -2920,6 +2920,18 @@ test("image preview reads a local attachment before binding and saves original b
   assert.deepEqual((await inspect({ type: "image", source: out })).content[1], view.content[1]);
 });
 
+test("specialized previews explain how to recover from image-only out without writing a file", async t => {
+  const { cwd, file, inspect, reference } = await fixture(t, "preview");
+  const before = readdirSync(cwd, { recursive: true });
+  for (const type of ["furniture", "block", "grass", "wall"]) {
+    await assert.rejects(
+      inspect({ type, source: reference, out: file("copy.png") }),
+      /^Error: INVALID_ACTION: .*type=image.*out.*Remove out and retry.*automatically save.*PNG/s,
+    );
+  }
+  assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
+});
+
 test("image out preserves existing files and stays in the bound project", async t => {
   const { cwd, inspect, file, bytes, reference, png } = await fixture(t, "preview");
   const out = file("taken.png");

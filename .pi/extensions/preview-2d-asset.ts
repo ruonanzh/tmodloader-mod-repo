@@ -7,11 +7,11 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Use out to save the complete original PNG in the bound project.\n\nUse onGround for a ground comparison in animation, furniture or mount previews. Use animation with frame to inspect one pose or a single PNG without creating an Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play a vertical sprite sheet. The first image shows all frames. With onGround, the second image compares frame 0 with the Guide at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For both types, the APNG shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse furniture for an assembled sprite. Use itemId for a vanilla style, layoutKey for a vanilla layout, or tileSize and optional states for a custom layout. Use block, grass or wall for connected terrain. Furniture and terrain previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
+      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Only image accepts out. It saves a copy of the original PNG in the bound project.\n\nUse onGround for a ground comparison in animation, furniture or mount previews. Use animation with frame to inspect one pose or a single PNG without creating an Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play a vertical sprite sheet. The first image shows all frames. With onGround, the second image compares frame 0 with the Guide at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For both types, the APNG shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse furniture to preview assembled furniture. Use block, grass or wall for connected terrain. These four types automatically save a preview PNG when they create an Art Card.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
     promptSnippet:
       "Check and save original PNGs, compare sprites with the Guide, play sprite sheets, preview character appearance and mounts, and create Art Cards offline.",
     promptGuidelines: [
-      "Use preview_2d_asset with image to inspect a PNG or sprite sheet. Use out to keep a copy of a player attachment. Use the matching art type for an Art Card. Set onGround to true to compare the sprite with the ground.",
+      "Use preview_2d_asset with image to inspect a PNG or sprite sheet. Use image with out to keep a copy of a player attachment. Use the matching art type for an Art Card. Set onGround to true to compare the sprite with the ground.",
     ],
     parameters: Type.Object({
       type: Type.Union([
@@ -36,13 +36,13 @@ export default function register(pi: ExtensionAPI) {
       layoutKey: Type.Optional(
         Type.String({
           description:
-            "Optional. For furniture, block, grass and wall. Use the layout of a vanilla texture such as Images/Tiles_18. For furniture, the style defaults to 0 unless itemId selects a style.",
+            "Optional. For furniture, block, grass and wall. Use the vanilla texture layout that the sprite follows, including new mod content that copies a vanilla layout. Furniture defaults to style 0 unless itemId selects a style.",
         }),
       ),
       itemId: Type.Optional(
         Type.Integer({
           description:
-            "Optional. For furniture only. Use a vanilla item ID to select its tile and style. If you also supply layoutKey, use that layout with the selected style.",
+            "Optional. For furniture only. Use the placing item's ItemID to select its vanilla tile and style. Do not supply a TileID. With layoutKey, use the item's style in the specified layout.",
         }),
       ),
       onGround: Type.Optional(
@@ -141,7 +141,7 @@ export default function register(pi: ExtensionAPI) {
       out: Type.Optional(
         Type.String({
           description:
-            "For image only. Save an exact copy of the complete input PNG in the bound project, even when previewing one frame or a grid. Use the returned path.",
+            "Optional. For image only. Save an exact copy of the complete input PNG in the bound project, even when previewing one frame or a grid. Use the returned path.",
         }),
       ),
       tileSize: Type.Optional(
@@ -149,7 +149,7 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Optional. For furniture only. Required for a custom grid. Supply the width and height of one state in world tiles.",
+            "Optional. For furniture only. Use the width and height of one state in world tiles for a custom grid with 16 × 16 pixel cells and 2-pixel gaps. This overrides itemId and layoutKey.",
         }),
       ),
       states: Type.Optional(

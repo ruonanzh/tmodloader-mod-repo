@@ -190,6 +190,22 @@ test('Edited terrain previews use project PNGs without processing actions',()=>{
    for(const preview of previews) assert.match(preview.source,/^your_mods\/[^/]+\/\.preview\/.+\.png$/,type)
  }
 })
+test('furniture examples use the copied TileID for the layout and reserve out for image previews', () => {
+  const text = read('2d-tile')
+  const tiles = readFileSync(new URL('../docs/game-data/tiles.tsv', import.meta.url), 'utf8')
+  const keys = new Map(tiles.split(/\r?\n/).map(row => row.split('\t')).map(([id, name]) => [name, 'Images/Tiles_' + id]))
+  const copies = [...text.matchAll(/TileObjectData\.GetTileData\(TileID\.(\w+), 0\)/g)]
+  assert.ok(copies.length)
+  for (const [call, tile] of copies) {
+    const [preview] = examples(text.slice(text.indexOf(call)))
+    assert.equal(preview.type, 'furniture')
+    assert.ok(keys.has(tile))
+    assert.equal(preview.layoutKey, keys.get(tile))
+    assert.equal(preview.tileSize, undefined)
+  }
+  for (const p of examples(text)) if (!p.action && p.type !== 'image') assert.equal(p.out, undefined)
+})
+
 test('Tile and chair layouts retain their distinct strides and heights',()=>{
  const text=read('2d-tile')
  assert.match(text,/16 columns and 15 rows/)

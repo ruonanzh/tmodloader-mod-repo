@@ -139,7 +139,11 @@ export async function previewArtwork(
   signal?: AbortSignal,
 ): Promise<Result> {
   const { type, out } = input;
-  if (out !== undefined && type !== "image") throw Error("INVALID_ACTION");
+  if (out !== undefined && type !== "image")
+    throw Error(
+      "INVALID_ACTION: Only type=image accepts out. Remove out and retry. " +
+      "Furniture, block, grass and wall previews automatically save a PNG when they create an Art Card.",
+    );
   // The workspace and extracted PNG can use different aliases of the same Mac directory.
   const source =
     (type === "image" || type === "on_ground" || type === "animation" || type === "furniture" ||
