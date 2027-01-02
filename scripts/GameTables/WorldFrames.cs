@@ -72,6 +72,6 @@ internal static class WorldFrames
             }
             furniture[id] = new { offsets, index = index.ToArray() };
         }
-        return new { tracks, furniture };
+        return TerrainFrames.Export(furniture, tracks);
     }
 }

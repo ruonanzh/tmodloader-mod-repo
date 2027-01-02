@@ -1458,6 +1458,108 @@ test("a wide furniture canvas keeps an oversized style reference and equal state
   assert.deepEqual([style.width, style.height], [w, h]);
 });
 
+test("vanilla terrain layouts preview the project pixels with no game installation", async (t) => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "process");
+  for (const [type, key, w, h, soil] of [
+    ["block", "Tiles_8", 288, 270],
+    ["block", "Tiles_38", 288, 270],
+    ["block", "Tiles_385", 324, 90],
+    ["block", "Tiles_357", 234, 180],
+    ["block", "Tiles_409", 234, 180],
+    ["grass", "Tiles_23", 288, 396, "Dirt"],
+    ["grass", "Tiles_179", 288, 396, "Stone"],
+    ["grass", "Tiles_2", 288, 1980, "Dirt"],
+    ["wall", "Wall_186", 468, 180],
+    ["wall", "Wall_179", 468, 252],
+    ["wall", "Wall_224", 468, 252],
+  ]) {
+    const source = file(key + ".png"), layoutKey = "Images/" + key, original = png(w, h);
+    writeFileSync(join(cwd, source), original);
+    const { content, details } = await inspect({ type, source, layoutKey });
+    assert.equal(details.ok, true);
+    assert.deepEqual(content.map(c => c.type), ["text", "image", "text"]);
+    assert.ok(content[0].text.includes(layoutKey));
+    assert.ok(content[0].text.includes(w + " × " + h));
+    if (soil) assert.ok(content[0].text.includes("Base material: " + soil));
+    assert.deepEqual(Buffer.from(content[1].data, "base64"), bytes(details.preview));
+    assert.match(content[2].text, /Preview PNG.*Art Card.*PNG/s);
+    const html = bytes(details.card).toString();
+    assert.doesNotMatch(html, /page 1 of 16|4 × 4 repeat/);
+    assert.ok(html.includes(type === "wall" ? "Window opening" : (soil || "Dirt") + " transition"));
+    assert.deepEqual(bytes(source), original);
+  }
+});
+
+test("extracted terrain uses its original layout and only publishes in the bound project", async (t) => {
+  const { cwd, png, inspect, bytes } = await fixture(t, "preview");
+  const cache = ".preview/terraria-assets-v1";
+  mkdirSync(join(cwd, cache), { recursive: true });
+  for (const [type, key, w, h] of [
+    ["block", "Tiles_357", 234, 180],
+    ["grass", "Tiles_179", 288, 396],
+    ["wall", "Wall_179", 468, 252],
+  ]) {
+    const stem = cache + "/" + key + "_12345678", source = stem + ".png";
+    const texture = decodePng(png(w, h));
+    // Some original terrain sheets use single-pixel detail.
+    texture.rgba[0] = 234;
+    const original = encodePng(texture);
+    writeFileSync(join(cwd, source), original);
+    writeFileSync(join(cwd, stem + ".json"), JSON.stringify({ key: "Images/" + key, source: "vanilla" }));
+    const files = readdirSync(join(cwd, cache));
+    const {details} = await inspect({type, source: type === "wall" ? join(cwd, source) : source});
+    assert.equal(details.layoutKey, "Images/" + key);
+    assert.equal(details.path, source);
+    assert.deepEqual(details.notes, []);
+    assert.match(details.card, /^your_mods\/Star\/\.preview\//);
+    assert.match(details.preview, /^your_mods\/Star\/\.preview\//);
+    assert.deepEqual(readdirSync(join(cwd, cache)), files);
+    assert.deepEqual(bytes(source), original);
+    if (type === "wall") {
+      assert.match(bytes(details.card).toString(), /3 × 4 repeat/);
+      const other = await inspect({type, source, layoutKey:"Images/Wall_224"});
+      assert.match(bytes(other.details.card).toString(), /2 × 2 repeat/);
+    }
+  }
+  await assert.rejects(inspect({ type:"block", source:"your_mods/Other/other.png" }), /WRONG_MOD|INVALID_PATH/);
+});
+
+test("terrain selection uses layoutKey for equal-sized sheets and recognizes ordinary sizes", async (t) => {
+  const { cwd, file, png, inspect, bytes } = await fixture(t, "process");
+  for (const [type, width, height] of [["wall",468,180],["block",288,270],["grass",288,396]]) {
+    const source = file(type + ".png");
+    writeFileSync(join(cwd, source), png(width, height));
+    const {details} = await inspect({type, source});
+    assert.ok(details.preview && details.card);
+  }
+  // Encode the page's source coordinates in the marker pixels.
+  for (const [type, w, h, keys] of [
+    ["wall", 468, 252, ["Wall_179", "Wall_224"]],
+    ["block", 234, 180, ["Tiles_357", "Tiles_409"]],
+  ]) {
+    const source = file("marker.png"), sheet = decodePng(png(w,h));
+    for (let i = 0; i < w*h; i++) sheet.rgba[i*4] = Math.floor(i/w/18);
+    writeFileSync(join(cwd, source), encodePng(sheet));
+    const show = async key => (await inspect({ type, source, layoutKey: "Images/" + key })).details;
+    const a = await show(keys[0]), b = await show(keys[1]);
+    assert.notDeepEqual(bytes(a.preview), bytes(b.preview));
+    assert.deepEqual(bytes((await show(keys[0])).preview), bytes(a.preview));
+    assert.match(bytes(a.card).toString(), /3 × 4 repeat/);
+    assert.match(bytes(b.card).toString(), /2 × 2 repeat/);
+  }
+});
+
+test("unknown terrain and unavailable frames return the sheet without invented connections", async (t) => {
+  const { reference, inspect } = await fixture(t, "process");
+  for (const layoutKey of [undefined, "Images/Tiles_518", "Images/Tiles_385", "Images/Wall_5"]) {
+    const {content, details} = await inspect({type:"block",source:reference,layoutKey});
+    assert.equal(details.ok,true);
+    assert.equal(details.card,undefined);
+    assert.equal(content.filter(v=>v.type==="image").length,1);
+    assert.match(content[0].text,/NOTE: Showing the complete sheet\. The connection layout is unknown\./);
+  }
+});
+
 test("terrain block requires a complete template before paid confirmation", async (t) => {
   const { cwd, run, file, reference, ctx } = await fixture(t, "generate");
   useArkImageCredential(t, cwd);

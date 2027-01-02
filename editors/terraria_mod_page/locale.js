@@ -53,14 +53,16 @@ const translations = new Map([
   ["Tile connections", ["\u65b9\u5757\u8fde\u63a5", "\u65b9\u584a\u9023\u63a5"]],
   ["Wall connections", ["\u80cc\u666f\u5899\u8fde\u63a5", "\u80cc\u666f\u7246\u9023\u63a5"]],
   ["Continuous surface", ["\u8fde\u7eed\u94fa\u8bbe", "\u9023\u7e8c\u92ea\u8a2d"]],
+  ["Tile sheet", ["\u65b9\u5757\u56fe\u96c6", "\u65b9\u584a\u5716\u96c6"]],
+  ["Stone transition", ["\u4e0e\u77f3\u5934\u7684\u8854\u63a5", "\u8207\u77f3\u982d\u7684\u929c\u63a5"]],
+  ["Gray Brick transition", ["\u4e0e\u7070\u7816\u7684\u8854\u63a5", "\u8207\u7070\u78da\u7684\u929c\u63a5"]],
+  ["Mud transition", ["\u4e0e\u6ce5\u5757\u7684\u8854\u63a5", "\u8207\u6ce5\u584a\u7684\u929c\u63a5"]],
+  ["Ash transition", ["\u4e0e\u7070\u70ec\u7684\u8854\u63a5", "\u8207\u7070\u71fc\u7684\u929c\u63a5"]],
   ["Dirt transition", ["\u4e0e\u6ce5\u571f\u7684\u8854\u63a5", "\u8207\u6ce5\u571f\u7684\u929c\u63a5"]],
   ["Window opening", ["\u7a97\u6d1e\u8fb9\u7f18", "\u7a97\u6d1e\u908a\u7de3"]],
   ["Reference", ["\u53c2\u8003\u56fe", "\u53c3\u8003\u5716"]],
   ["Generated texture", ["\u751f\u6210\u7684\u8d34\u56fe", "\u7522\u751f\u7684\u8cbc\u5716"]],
   ["Tile sheet \u00b7 page 1 of 16", ["\u65b9\u5757\u56fe\u96c6 \u00b7 \u7b2c 1 \u9875\uff0c\u5171 16 \u9875", "\u65b9\u584a\u5716\u96c6 \u00b7 \u7b2c 1 \u9801\uff0c\u5171 16 \u9801"]],
-  ["Wall sheet \u00b7 468 \u00d7 252", ["\u80cc\u666f\u5899\u56fe\u96c6 \u00b7 468 \u00d7 252", "\u80cc\u666f\u7246\u5716\u96c6 \u00b7 468 \u00d7 252"]],
-  ["4 \u00d7 4 repeat \u00b7 16 \u00d7 16 px per tile \u00b7 Offline preview", ["4 \u00d7 4 \u5faa\u73af\u94fa\u8bbe \u00b7 \u6bcf\u683c 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u79bb\u7ebf\u9884\u89c8", "4 \u00d7 4 \u5faa\u74b0\u92ea\u8a2d \u00b7 \u6bcf\u683c 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u96e2\u7dda\u9810\u89bd"]],
-  ["2 \u00d7 2 repeat \u00b7 16 \u00d7 16 px per wall cell \u00b7 Offline preview", ["2 \u00d7 2 \u5faa\u73af\u94fa\u8bbe \u00b7 \u6bcf\u683c\u80cc\u666f\u5899 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u79bb\u7ebf\u9884\u89c8", "2 \u00d7 2 \u5faa\u74b0\u92ea\u8a2d \u00b7 \u6bcf\u683c\u80cc\u666f\u7246 16 \u00d7 16 \u50cf\u7d20 \u00b7 \u96e2\u7dda\u9810\u89bd"]],
   ["Single block / Row / Corner / Cluster", ["\u5355\u5757 / \u6a2a\u6392 / \u8f6c\u89d2 / \u6210\u7247", "\u55ae\u584a / \u6a6b\u6392 / \u8f49\u89d2 / \u6210\u7247"]],
   ["First Frame", ["\u9996\u5e27", "\u9996\u5e40"]],
   ["Source", ["\u539f\u56fe", "\u539f\u5716"]],
@@ -188,6 +190,14 @@ function cardLabel(text, locale = language) {
   const t = key => translate(key, locale);
   const tw = locale === "zh-TW";
   const frame = t("frames");
+  const wallSheet = /^Wall sheet \u00b7 (\d+ \u00d7 \d+)$/.exec(text);
+  if (wallSheet) return (tw ? "\u80cc\u666f\u7246\u5716\u96c6 \u00b7 " : "\u80cc\u666f\u5899\u56fe\u96c6 \u00b7 ") + wallSheet[1];
+  const terrain = /^(?:(\d+ \u00d7 \d+) repeat \u00b7 )?16 \u00d7 16 px per (tile|wall cell) \u00b7 Offline preview$/.exec(text);
+  if (terrain) {
+    const repeat = terrain[1] ? terrain[1] + (tw ? " \u5faa\u74b0\u92ea\u8a2d \u00b7 " : " \u5faa\u73af\u94fa\u8bbe \u00b7 ") : "";
+    const cell = terrain[2] === "tile" ? "\u6bcf\u683c" : (tw ? "\u6bcf\u683c\u80cc\u666f\u7246" : "\u6bcf\u683c\u80cc\u666f\u5899");
+    return repeat + cell + " 16 \u00d7 16 " + (tw ? "\u50cf\u7d20 \u00b7 \u96e2\u7dda\u9810\u89bd" : "\u50cf\u7d20 \u00b7 \u79bb\u7ebf\u9884\u89c8");
+  }
   const placed = /^Placed furniture \u00b7 (\d+ \u00d7 \d+) tiles$/.exec(text);
   if (placed) return `${tw ? "\u5bb6\u5177\u64fa\u653e" : "\u5bb6\u5177\u6446\u653e"} \u00b7 ${placed[1]} \u683c`;
   const state = /^State (\d+)$/.exec(text);

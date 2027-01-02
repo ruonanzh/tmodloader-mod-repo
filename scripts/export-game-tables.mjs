@@ -148,7 +148,10 @@ export function renderTables(data) {
   const frames = JSON.stringify(data.terrainFrames) + "\n";
   files.set("terrain-frames.json", frames);
   manifest.tables["terrain-frames"] = {
-    rows: data.terrainFrames.tracks.length + Object.keys(data.terrainFrames.furniture).length,
+    rows: ["tiles", "walls", "furniture"].reduce(
+      (sum, key) => sum + Object.keys(data.terrainFrames[key]).length,
+      data.terrainFrames.tracks.length,
+    ),
     sha256: digest(frames),
   };
   files.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");

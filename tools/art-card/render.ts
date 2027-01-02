@@ -105,6 +105,7 @@ ${rules}
 }
 
 type Terrain = {
+  layout?: { repeat?: string; base?: string };
   wall?: boolean;
   icon?: Buffer;
   surface: Buffer;
@@ -114,7 +115,7 @@ type Terrain = {
 };
 
 function terrainViews(
-  { icon, surface, shapes, dirt, reference, wall }: Terrain,
+  { icon, surface, shapes, dirt, reference, wall, layout }: Terrain,
   raw: Buffer | undefined,
   page: Buffer,
 ) {
@@ -122,6 +123,12 @@ function terrainViews(
     const size = readPngSize(bytes);
     return `<section><h2>${title}</h2>${img(bytes, width, Math.round((width * size.height) / size.width), title)}</section>`;
   }
+  const { width, height } = readPngSize(page);
+  const repeat = layout ? layout.repeat : wall ? "2 × 2" : "4 × 4";
+  const sheetLabel = wall
+    ? `Wall sheet · ${width} × ${height}`
+    : layout ? "Tile sheet" : "Tile sheet · page 1 of 16";
+  const transition = wall ? "Window opening" : (layout?.base ?? "Dirt") + " transition";
   return `<style>
 .art-card{max-width:980px;overflow-wrap:anywhere}
 .art-card h1,.art-card h2{font-family:inherit;margin:0}.art-card h1{font-size:25px}.art-card h2{font-size:17px;margin-bottom:12px}
@@ -134,11 +141,11 @@ function terrainViews(
 .art-card .block-sources img{image-rendering:auto}
 @container(max-width:610px){.art-card .block-top{grid-template-columns:1fr}}
 </style>
-<p class="block-info">${wall ? "2 × 2 repeat · 16 × 16 px per wall cell" : "4 × 4 repeat · 16 × 16 px per tile"} · Offline preview</p>
+<p class="block-info">${repeat ? escape(repeat) + " repeat · " : ""}16 × 16 px per ${wall ? "wall cell" : "tile"} · Offline preview</p>
 <main class="${icon ? "block-top" : ""}">${icon ? `<section><h2>Inventory icon</h2>${img(icon, 96, 96, "Inventory icon")}<p>${img(icon, wall ? 32 : 16, wall ? 32 : 16, "Inventory icon at native size")}1×</p></section>` : ""}
 ${panel(wall ? "Wall connections" : "Tile connections", shapes, 416)}</main>
-<main>${panel("Continuous surface", surface, 416)}${panel(wall ? "Window opening" : "Dirt transition", dirt, 416)}</main>
-<main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel(wall ? "Wall sheet · 468 × 252" : "Tile sheet · page 1 of 16", page, 192)}</main>`;
+<main>${panel("Continuous surface", surface, 416)}${panel(escape(transition), dirt, 416)}</main>
+<main class="block-sources">${reference ? panel("Reference", reference, 192) : ""}${raw ? panel("Generated texture", raw, 192) : ""}${panel(sheetLabel, page, 192)}</main>`;
 }
 
 type FirstFrame = {

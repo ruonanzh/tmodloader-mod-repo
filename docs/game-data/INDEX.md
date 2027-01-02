@@ -27,6 +27,7 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Buffs](buffs.tsv) | BuffID, debuffs, pets and light pets |
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
 | [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
+| [Terrain frames](terrain-frames.json) | Connected tile and wall frames, surface materials, furniture drawing offsets and minecart frames |
 | [Walls](walls.tsv) | WallID and housing flag from Main.wallHouse |
 | [Mechanisms](mechanisms.tsv) | Trap directions, timers, wire junctions and cooldowns |
 | [Statues](statues.tsv) | Statue effects, possible targets and cooldowns |
@@ -55,6 +56,42 @@ A false pickup flag alone does not guarantee that a player can collect an item.
 The `deprecated` column in items, equipment and foods comes from `ItemID.Sets.Deprecated`.
 The game clears deprecated items during initialization, even if `food` is true.
 For example, use Apple Pie (4011) instead of the deprecated Apple Pie Slice (4010).
+
+## Terrain framing
+
+Use [terrain-frames.json](terrain-frames.json) for the
+vanilla connection patterns in this tModLoader build.
+
+| Field | Contents |
+|---|---|
+| `tiles` | TileID to framing pattern |
+| `walls` | WallID to framing pattern |
+| `patterns` | Neighbor combinations and frame variants |
+| `soils` | Surface TileID to base material TileID |
+| `truncatesWalls` | Tiles that count as neighboring walls |
+
+Example — look up the frame pattern for a Crystal Block.
+
+```js
+import { readFileSync } from "node:fs";
+
+const data = JSON.parse(
+  readFileSync("docs/game-data/terrain-frames.json", "utf8")
+);
+const pattern = data.patterns[data.tiles[385]];
+console.log(pattern.width, pattern.height);
+```
+
+Example — find the base material of Green Moss.
+
+```js
+console.log(data.soils[179]); // 1, Stone
+```
+
+Use the [tile guide](../../.pi/skills/tile/SKILL.md#terrain-framing)
+for new tiles and walls.
+Use `preview_2d_asset` with `layoutKey` to preview
+a PNG that follows a vanilla layout.
 
 ## Reading furniture placement data
 

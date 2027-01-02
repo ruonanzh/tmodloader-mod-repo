@@ -309,10 +309,49 @@ test("track IDs identify routes, pressure plates, ends and boost directions", ()
   assert.ok(!tracks.has(36)); // Decoration, not a track.
 });
 
+test("terrain samples cover solid unframed tiles and walls from the current loader", () => {
+  const { tiles, walls, patterns, soils, truncatesWalls } = JSON.parse(read("terrain-frames.json"));
+  const terrain = rows("tiles").filter(t => t.solid === "true" && t.frameImportant === "false");
+  assert.deepEqual(Object.keys(tiles), terrain.map(t => t.id));
+  assert.deepEqual(Object.keys(walls), rows("walls").map(w => w.id));
+  assert.deepEqual([soils[2], soils[60], soils[633], soils[512]], [0, 59, 57, 38]);
+  assert.deepEqual(truncatesWalls, [54]); // tML uses WallsMergeWith.
+  for (const [ids, neighbors] of [[tiles, 8], [walls, 4]]) {
+    for (const id of new Set(Object.values(ids))) {
+      const { width, height, radix, index, variants } = patterns[id];
+      const codes = Buffer.from(index, "base64");
+      assert.equal(codes.length, width * height * radix ** neighbors);
+      assert.ok(codes.every(code => variants[code]?.length === 3));
+      for (const choices of variants)
+        for (const [x, y] of choices) assert.ok(x >= 0 && y >= 0);
+    }
+  }
+  assert.equal(patterns[tiles[2]].radix, 3);
+  assert.equal(patterns[tiles[0]].radix, 3);
+  for (const [id, w, h] of [[1, 3, 3], [146, 3, 12], [224, 6, 6]]) {
+    const p = patterns[walls[id]];
+    assert.deepEqual([p.width, p.height], [w, h]);
+  }
+});
+
+test("tML frame lookup respects diagonal neighbors, glass, and coordinate phase", async () => {
+  const { frameChoices } = await import("../.pi/lib/terrain-frames.ts");
+  const corner = (diagonal) => (x, y) => ({
+    blockId: (x === 20 && y === 19) || (x === 21 && y === 20) ||
+      (diagonal && x === 21 && y === 19) ? 385 : undefined,
+  });
+  assert.deepEqual(frameChoices("tiles", 385, 20, 20, corner(false))[0], [234, 36]);
+  assert.deepEqual(frameChoices("tiles", 385, 20, 20, corner(true))[0], [0, 72]);
+  const wall = (x) => x === 67 ? { blockId: 54 } : { wallId: 5 };
+  assert.deepEqual(frameChoices("walls", 5, 66, 66, wall)[0], [216, 72]);
+  assert.deepEqual(frameChoices("walls", 5, 67, 66, () => ({wallId: 5}))[0], [36, 36]);
+  assert.equal(frameChoices("tiles", 518, 20, 20, corner(false)), undefined);
+});
+
 test("static drawing data follows the loader's layouts and uses a single cage pose", () => {
-  const { tracks, furniture } = JSON.parse(read("terrain-frames.json"));
+  const { tracks, furniture, tiles, walls } = JSON.parse(read("terrain-frames.json"));
   const meta = JSON.parse(read("manifest.json")).tables["terrain-frames"];
-  assert.equal(meta.rows, tracks.length + Object.keys(furniture).length);
+  assert.equal(meta.rows, tracks.length + Object.keys(furniture).length + Object.keys(tiles).length + Object.keys(walls).length);
   assert.equal(meta.sha256, createHash("sha256").update(read("terrain-frames.json")).digest("hex"));
   for (const { frame } of rows("tracks")) assert.ok(tracks[frame]);
   for (const obj of Object.values(JSON.parse(read("tile-objects.json")))) {

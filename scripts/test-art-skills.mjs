@@ -174,16 +174,18 @@ test('Sheet scripts preserve gaps and check real sampling',()=>{
 })
 test('Terrain block example extracts a vanilla tile sheet by key',()=>{
  const calls=examples(read('2d-tile'))
- const sample=calls.find(p=>p.action==='extract')
- assert.equal(sample?.source,'vanilla')
- assert.match(sample.key,/^Images\/Tiles_\d+$/)
- assert.ok(calls.some(p=>p.reference==='<'+sample.key.slice(7)+'_png>'))
+ const sources=calls.filter(p=>p.action==='extract'&&p.source==='vanilla')
+ assert.ok(sources.some(p=>/^Images\/Tiles_\d+$/.test(p.key)&&
+   calls.some(q=>q.action==='generate'&&q.type==='block'&&q.reference==='<'+p.key.slice(7)+'_png>')))
 })
 test('Edited terrain previews use project PNGs without processing actions',()=>{
  const calls=examples(read('2d-tile'))
- for(const type of ['block','grass']){
-   const preview=calls.find(p=>p.type===type && !p.action)
-   assert.match(preview?.source ?? '',/^your_mods\/[^/]+\/\.preview\/.+\.png$/,type)
+ for(const type of ['block','grass','wall']){
+   const previews=calls.filter(p=>p.type===type && !p.action)
+   assert.ok(previews.some(p=>!p.layoutKey),type)
+   const recolor=previews.find(p=>p.layoutKey && calls.some(q=>q.action==='recolor' && q.out===p.source))
+   assert.match(recolor?.layoutKey ?? '',type==='wall'?/^Images\/Wall_\d+$/:/^Images\/Tiles_\d+$/)
+   for(const preview of previews) assert.match(preview.source,/^your_mods\/[^/]+\/\.preview\/.+\.png$/,type)
  }
 })
 test('Tile and chair layouts retain their distinct strides and heights',()=>{

@@ -283,14 +283,16 @@ export function previewStrip(parts: PngImage[], gap = 0) {
 export function terrainPreview(
   views: { shapes: Buffer; surface: Buffer; dirt: Buffer },
   kind: "block" | "grass" | "wall",
+  base?: string,
 ): ArtView[] {
   const { shapes, surface, dirt } = views;
   const { image, zoom } = strip([shapes, surface, dirt]);
   const caption = {
     block:
       "Left to right: block connections, continuous surface, contact with dirt.\nCheck for gaps at corners and seams between tiles.",
-    grass:
-      "Left to right: grass edges, flat ground, a hill.\nCheck that the grass follows the surface around corners.",
+    grass: base
+      ? `Left to right: surface edges, flat ground, a hill.\nBase material: ${base}.`
+      : "Left to right: grass edges, flat ground, a hill.\nCheck that the grass follows the surface around corners.",
     wall: "Left to right: wall connections, continuous surface, window opening.\nCheck the seams and the edges around the opening.",
   }[kind];
   return [

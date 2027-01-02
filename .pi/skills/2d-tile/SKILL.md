@@ -28,6 +28,17 @@ The material and colors can differ from the requested design.
 
 For furniture without a suitable reference, generate from the prompt.
 
+## Choose a terrain layout
+
+For a new block, grass surface or wall, choose a vanilla
+texture with the connection pattern you need.
+Keep its layout when recoloring or drawing a new sheet.
+Use its resource key as `layoutKey` for the preview.
+
+For generated terrain, keep the generated layout.
+See [terrain framing](../tile/SKILL.md#terrain-framing)
+for the matching C# settings.
+
 ## Replace existing artwork
 
 Use [sheet mapping](../2d-sheet/SKILL.md) to assemble and check changes.
@@ -70,6 +81,49 @@ Replace the ore colors and keep the dirt transition colors unchanged.
     "#FFF9B7": "#D8FFE8"
   },
   "out": "your_mods/malachite/.preview/ore_v1.png"
+}
+```
+
+Example — preview the recolored ore with the Gold Ore layout.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "block",
+  "source": "your_mods/malachite/.preview/ore_v1.png",
+  "layoutKey": "Images/Tiles_8"
+}
+```
+
+Example — recolor a Crystal Block and keep its eight-way connections.
+
+`find_game_asset`
+
+```json
+{"action":"extract","key":"Images/Tiles_385"}
+```
+
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "block",
+  "source": "<Tiles_385_png>",
+  "mode": "hue",
+  "targetColor": "#36C9EC",
+  "out": "your_mods/frost/.preview/crystal_v1.png"
+}
+```
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "block",
+  "source": "your_mods/frost/.preview/crystal_v1.png",
+  "layoutKey": "Images/Tiles_385"
 }
 ```
 
@@ -206,9 +260,38 @@ Example: cherry blossom grass on dirt.
 
 See [grass on dirt](../tile/SKILL.md#grass-on-dirt) for the tile settings.
 
-### Preview edited terrain
+Example — change the color of Corrupt Grass.
 
-Use `preview_2d_asset` for completed 4 × 4 terrain sheets.
+`process_2d_asset`
+
+```json
+{
+  "action": "recolor",
+  "type": "grass",
+  "source": "<Tiles_23_png>",
+  "mode": "hue",
+  "targetColor": "#DE75AE",
+  "out": "your_mods/rose/.preview/grass_v1.png"
+}
+```
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "grass",
+  "source": "your_mods/rose/.preview/grass_v1.png",
+  "layoutKey": "Images/Tiles_23"
+}
+```
+
+Use a mask or a color map to preserve the base material
+when changing only the surface.
+
+### Preview generated terrain
+
+Keep the generated layout when editing the PNG.
+Use `preview_2d_asset` without `layoutKey`.
 
 Example: an edited crystal ore block.
 
@@ -294,7 +377,23 @@ Example: recolor a [Gray Brick Wall](../../../docs/game-data/walls.tsv) offline.
 {"action":"recolor","type":"wall","source":"<Wall_5_png>","mode":"gradient","gradient":["#10091C","#8855CC","#F1DCFF"],"out":"your_mods/crystal/.preview/brick_v1.png"}
 ```
 
-Example: preview an edited wall sheet with `preview_2d_asset`.
+Example — preview the recolored Gray Brick Wall.
+
+`preview_2d_asset`
+
+```json
+{"type":"wall","source":"your_mods/crystal/.preview/brick_v1.png","layoutKey":"Images/Wall_5"}
+```
+
+Example — preview a new wall with the Smooth Marble Wall layout.
+
+`preview_2d_asset`
+
+```json
+{"type":"wall","source":"your_mods/marble/.preview/wall_v1.png","layoutKey":"Images/Wall_179"}
+```
+
+Example — preview an edited AI-generated wall.
 
 `preview_2d_asset`
 

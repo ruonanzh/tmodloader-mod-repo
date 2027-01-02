@@ -72,8 +72,8 @@
       "sha256": "c703482dfed306d76da27887d03d0c9bb8bc954ef57b41af3661c203d3dc6f76"
     },
     "terrain-frames": {
-      "rows": 373,
-      "sha256": "d03a0c206001ad6953b34b101ab922e9aff31f2e31ad8dfc1c97584cfe503a5e"
+      "rows": 990,
+      "sha256": "2a60f040c6a76705444f21d8ac2437016f31ebb29ad4f2c014717a91695dc53e"
     }
   }
 }

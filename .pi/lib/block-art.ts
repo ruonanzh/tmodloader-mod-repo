@@ -1,5 +1,8 @@
 import { terrainPreview } from "./art-context.ts";
-import { basename, dirname, extname, join } from "node:path";
+import { previewImage } from "./art-image.ts";
+import { extractedKey } from "./asset-frames.ts";
+import { defaultLayout, terrainViews, type TerrainKind } from "./terrain-preview.ts";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
 import { loadWall, wallIcon, wallSheet, wallViews } from "./wall-art.ts";
@@ -381,31 +384,47 @@ export async function finishBlock(
   );
 }
 
-export function previewBlock(
+export async function previewBlock(
   root: string,
   mod: string,
   source: string,
-  wall = false,
+  type: TerrainKind,
+  layoutKey?: string,
+  signal?: AbortSignal,
 ) {
-  const path = modFile(root, mod, source, ".png"),
-    name = basename(path, extname(path));
+  const bytes = readArtReference(root, mod, source);
+  const path = resolve(root, source.replaceAll("\\", "/"));
+  const name = basename(path, extname(path));
+  const sheet = decodePng(bytes);
+  const { width, height } = sheet;
+  const wall = type === "wall";
+  const original = extractedKey(root, path);
+  const key = layoutKey ?? original ?? defaultLayout(type, sheet);
+  const generated = !key && (wall
+    ? width === 468 && height === 252
+    : width === 4 * W && height === 4 * (type === "grass" ? 396 : H));
+  const views = key && await terrainViews(root, mod, sheet, type, key, signal);
+  if (!views && !generated) {
+    const image = await previewImage(root, () => mod, source, bytes, sheet, {}, signal);
+    return {
+      ...image, ok: true, path: portablePath(root, path), width, height,
+      notes: [...image.notes, "NOTE: Showing the complete sheet. The connection layout is unknown."],
+    };
+  }
   const sibling = join(dirname(path), name + ".item.png");
-  const icon = readChecked(root, sibling);
-  const sheet = decodePng(readRequired(root, path));
-  const { html, artPreview } = card(
-    name,
-    sheet,
-    icon,
-    undefined,
-    undefined,
-    wall,
-  );
+  const icon = original ? undefined : readChecked(root, sibling);
+  const { html, artPreview } = views ? {
+    html: renderArtCard(name, undefined, bytes, 1, undefined, undefined, { ...views, icon }),
+    artPreview: terrainPreview(views, type, views.layout.base),
+  } : card(name, sheet, icon, undefined, undefined, wall);
+  signal?.throwIfAborted();
   return withTilePreview(root, {
     ok: true,
-    notes: gridNotes(source, sheet),
+    notes: original ? [] : gridNotes(source, sheet),
     terrain: true,
     artPreview,
-    ...(wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
+    ...(views ? { layoutKey: key, width, height, wall }
+      : wall ? { wall: true } : { pageHeight: sheet.height / 4 }),
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,
     card: publishArtOutput(

@@ -122,6 +122,7 @@ export async function previewArtwork(
       | "mount";
     source: string | WornTextures;
     key?: string;
+    layoutKey?: string;
     grid?: boolean;
     compareKey?: string;
     appearance?: Appearance;
@@ -138,7 +139,8 @@ export async function previewArtwork(
   if (out !== undefined && type !== "image") throw Error("INVALID_ACTION");
   // The workspace and extracted PNG can use different aliases of the same Mac directory.
   const source =
-    (type === "image" || type === "on_ground" || type === "animation") &&
+    (type === "image" || type === "on_ground" || type === "animation" ||
+      type === "block" || type === "grass" || type === "wall") &&
     typeof input.source === "string" &&
     isAbsolute(input.source) &&
     input.source.startsWith(resolve(ctx.cwd) + sep)
@@ -305,7 +307,7 @@ export async function previewArtwork(
     );
   }
   if (type === "block" || type === "grass" || type === "wall")
-    return previewBlock(root, mod, source, type === "wall");
+    return previewBlock(root, mod, source, type, input.layoutKey, signal);
   if (type === "furniture")
     return previewFurniture(root, mod, { ...input, source });
   if (type !== "item" && type !== "food") throw Error("INVALID_PREVIEW");
@@ -928,7 +930,13 @@ export async function artReply(
         "[Raw PNG](" + markdownPath(String(details.raw)) + ")",
       );
     } else if (details.furniture || details.terrain) {
-      if (details.wall) {
+      if (details.layoutKey) {
+        info.push(
+          "Layout: " + details.layoutKey,
+          `Sheet size: ${details.width} × ${details.height} px`,
+          details.wall ? "Wall cell size: 16 × 16 px" : "Tile size: 16 × 16 px",
+        );
+      } else if (details.wall) {
         info.push(
           "Texture repeat: 2 × 2 wall cells",
           "Wall sheet: 468 × 252 pixels",

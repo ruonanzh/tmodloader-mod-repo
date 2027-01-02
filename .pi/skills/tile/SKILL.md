@@ -136,10 +136,104 @@ contains multiple random variants.
 See [furniture art](../2d-tile/SKILL.md#furniture-art-generation)
 for the tile sheet and inventory icon.
 
+## Terrain framing
+
+Match the tile or wall settings to the sprite sheet layout.
+A new ModTile or ModWall has its own type.
+Reusing a texture does not copy its framing behavior.
+
+Use the [terrain data](../../../docs/game-data/INDEX.md#terrain-framing)
+to identify the vanilla layout.
+Adapt the following examples to your tile.
+
+Example — a new solid block with the Gray Brick layout.
+
+```csharp
+using Terraria;
+using Terraria.ModLoader;
+
+namespace MyMod.Tiles;
+
+public sealed class CrystalBrick : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileSolid[Type] = true;
+        Main.tileBlockLight[Type] = true;
+    }
+}
+```
+
+Terraria selects the frames from neighboring tiles.
+Set merge rules according to the requested behavior.
+
+Example — use the Smooth Marble Block layout.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.tileSolid[Type] = true;
+    Main.tileBlockLight[Type] = true;
+    Main.tileLargeFrames[Type] = Main.tileLargeFrames[TileID.MarbleBlock];
+}
+```
+
+Use the matching vanilla TileID for the frame pattern.
+This setting controls texture variants.
+Configure connections to other materials separately.
+
+Example — connect a new crystal block to other blocks of the same type.
+
+```csharp
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+namespace MyMod.Tiles;
+
+public sealed class FrostCrystal : ModTile
+{
+    public override void SetStaticDefaults()
+    {
+        Main.tileSolid[Type] = true;
+        Main.tileBlockLight[Type] = true;
+        TileID.Sets.GemsparkFramingTypes[Type] = Type;
+    }
+
+    public override bool TileFrame(
+        int i, int j, ref bool resetFrame, ref bool noBreak)
+    {
+        Framing.SelfFrame8Way(i, j, Main.tile[i, j], resetFrame);
+        return false;
+    }
+}
+```
+
+Use `Framing.SelfFrame8Way` for the Crystal Block or Gemspark Block layout.
+Return false after setting the frame to stop default framing.
+
+Example — a new grass tile on dirt with a single-page sheet.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.tileSolid[Type] = true;
+    Main.tileBlockLight[Type] = true;
+    TileID.Sets.Grass[Type] = true;
+    Main.tileMerge[TileID.Dirt][Type] = true;
+}
+```
+
+Use `GrassSpecial` for grass on mud.
+For another base material, check `NeedsGrassFraming` and `NeedsGrassFramingDirt`.
+Grass settings can also affect placement and mining.
+Implement spreading separately when requested.
+
 ## Continuous terrain textures
 
-For a tile sheet from [terrain block generation](../2d-tile/SKILL.md#terrain-block-generation),
+For a 4 × 4 sheet from [terrain block generation](../2d-tile/SKILL.md#terrain-block-generation),
 select the texture page using the world coordinates.
+Keep this page selection after recoloring the generated sheet.
 
 Terraria handles neighboring tiles and exposed edges.
 
@@ -246,6 +340,19 @@ public sealed class CrystalWallItem : ModItem
     {
         Item.DefaultToPlaceableWall(ModContent.WallType<CrystalWall>());
     }
+}
+```
+
+Use the default framing for a standard Gray Brick Wall layout.
+For a vanilla layout with a repeating pattern, use the matching wall setting.
+
+Example — use the Smooth Marble Wall layout.
+
+```csharp
+public override void SetStaticDefaults()
+{
+    Main.wallHouse[Type] = true;
+    Main.wallLargeFrames[Type] = Main.wallLargeFrames[WallID.MarbleBlock];
 }
 ```
 
