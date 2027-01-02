@@ -26,7 +26,7 @@ export default function register(pi: ExtensionAPI) {
       key: Type.Optional(
         Type.String({
           description:
-            "For pixelate and outline only. Use the frame layout of this vanilla sprite sheet. The input must have the same layout.",
+            "Optional. For pixelate and outline only. Use a matching vertical layout from docs/game-data/asset-frames.tsv (frameCount > 1). Leave key unset for block, grass and wall.",
         }),
       ),
       outline: Type.Optional(

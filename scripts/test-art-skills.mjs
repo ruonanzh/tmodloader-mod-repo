@@ -143,7 +143,11 @@ for (const name of ['mod-creator', '2d-art']) {
     assert.match(read(name), /^(?=.*\.\.\/2d-item\/SKILL\.md)(?=.*new or changed items)(?=.*reuse game art).*$/m)
   })
 }
-test('Static edits reuse the selected file',()=>assert.match(read('2d-art'),/same selected PNG/))
+test('Copying unchanged artwork to src preserves the existing preview', () => {
+  const text = read('2d-art').replace(/\s+/g, ' ')
+  assert.match(text, /Reuse the Art Card and preview PNG.*preview settings are unchanged/i)
+  assert.match(text, /Copying the PNG to `src\/` does not require a new preview/i)
+})
 test('Item generation shows only the paid generation step', () => {
   const sections = read('2d-item').split(/^## /m)
   const generation = sections.find(s => /^Item art generation\s*$/im.test(s))

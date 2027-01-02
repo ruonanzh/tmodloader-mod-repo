@@ -196,8 +196,8 @@ node tools/world/export-objects.ts your_mods/studio
 
 The command loads the validated package in an isolated tModLoader server.
 It replaces `your_mods/studio/.preview/tile-objects.json` with the mod's own
-tiles. Repeat after rebuilding. Use the full name across builds because numeric
-IDs can change.
+tiles. Repeat when tile registrations, layouts or placing items change.
+Use the full name across builds because numeric IDs can change.
 
 The `styles` array uses the [vanilla layout](../../docs/game-data/INDEX.md#reading-furniture-placement-data).
 It includes style zero and styles from the mod's placing items. A block without

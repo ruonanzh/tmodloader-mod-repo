@@ -199,8 +199,10 @@ Use `animation` to play a character sheet. Add `frame` to inspect one pose witho
 Use `onGround` for a ground comparison with `animation`, `furniture` or `mount`.
 Use the matching art type for an Art Card.
 
-Reuse the Art Card returned by an art tool when it already
-shows the selected artwork.
+Reuse the Art Card and preview PNG when the artwork and
+preview settings are unchanged.
+
+Copying the PNG to `src/` does not require a new preview.
 
 | Type | Artwork | Generate | Process | Preview |
 |---|---|:---:|:---:|:---:|
@@ -219,7 +221,6 @@ shows the selected artwork.
 | `video` | Character animation | Yes | Yes | No |
 
 For custom layouts, follow [sprite sheets](../2d-sheet/SKILL.md).
-Use the same selected PNG for scene previews and packaging.
 
 ## Agree on the design
 

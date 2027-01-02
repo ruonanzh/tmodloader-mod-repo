@@ -17,6 +17,9 @@ Use the mod's C# code for custom behavior.
 
 Use `view_world` to inspect the working world without starting the game.
 
+The numbered `.txt` files in `view/` contain encoded map data
+for the World Editor. Do not read them as text.
+
 ### Map
 
 View the whole world to find terrain and plan the layout.
@@ -224,7 +227,9 @@ Use `createTile` and `placeStyle` to find its placement data in
 [tile-objects.json](../../../docs/game-data/tile-objects.json).
 
 For furniture from the current mod, run `validate_mod` after source changes.
-Export its placement data from the workspace root.
+
+Export placement data when needed.
+Texture changes alone do not require a new export or world edit.
 
 ```sh
 node tools/world/export-objects.ts your_mods/<project>
