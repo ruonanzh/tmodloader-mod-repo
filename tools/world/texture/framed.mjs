@@ -34,7 +34,7 @@ function branchPaint(tiles, x, y, route, other) {
 
 // Draw in the normal tile pass so walls, foreground sprites and lighting
 // keep their order. Return false to use the original renderer.
-export function framedPainter(ctx, view, zoom, tiles, loadSheet) {
+export function framedPainter(ctx, view, zoom, tiles, loadSheet, furniture = []) {
   const cache = new Map();
   const px = zoom / 16;
   function draw(sheet, x, y, [sx, sy, w, h, top = 0]) {
@@ -61,6 +61,18 @@ export function framedPainter(ctx, view, zoom, tiles, loadSheet) {
       }
       if (front?.end === "Bumper") draw(base, x, y - 1, terrain.tracks[39]);
       if (front?.end === "Bouncy") draw(base, x, y - 1, terrain.tracks[38]);
+      return true;
+    }
+    const data = furniture[id];
+    if (data && fx >= 0 && fy >= 0) {
+      // TileLoader.SetDrawPositions uses the wrapped Y only to find the row height.
+      const { coordinateHeights: heights, coordinatePadding: padding } = data;
+      let offset = fy % data.coordinateFullHeight, row = 0;
+      while (row + 1 < heights.length && offset >= heights[row] + padding) {
+        offset -= heights[row] + padding;
+        row++;
+      }
+      draw(sheet, x, y, [fx, fy, data.coordinateWidth, heights[row], data.drawYOffset]);
       return true;
     }
     if (!terrain.furniture[id]) return false;

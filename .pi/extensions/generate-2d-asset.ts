@@ -149,7 +149,7 @@ export default function register(pi: ExtensionAPI) {
         (!("modDir" in params) &&
           (params.type === "item" || params.type === "food"))
       ) {
-        return artReply(params.out, () =>
+        return artReply(params, () =>
           generateArtwork(params, ctx, pi, signal),
         );
       }

@@ -63,7 +63,14 @@ test("Item card instructions close the item skill", () => {
       /next assistant message|before making further tool calls|before starting the next item/i,
     );
   const stem = "your_mods/star/.preview/star_v1";
-  assert.ok(delivery.includes(`[Art Card](${stem}.modpage.html)\n\n[Finished PNG](${stem}.png)`));
+  assert.ok(delivery.includes(`[Item Art Card](${stem}.modpage.html)\n\n[Finished PNG](${stem}.png)`));
+});
+
+test("separately created furniture and item previews share both cards", () => {
+  const delivery = section("2d-tile", "Deliver the design card");
+  const example = delivery.split("```md").find(block => block.includes("[Item Art Card]"));
+  assert.ok(example);
+  assert.match(example, /\[Furniture Art Card\].*\[Tile PNG\].*\[Item Art Card\].*\[Item PNG\]/s);
 });
 
 test("the item skill connects vanilla extraction, food and bound cards", () => {

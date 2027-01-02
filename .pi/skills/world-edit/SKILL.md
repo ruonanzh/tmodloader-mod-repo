@@ -47,6 +47,9 @@ Inspect a region around a selected location.
 ### Texture preview
 
 Use texture mode to inspect tracks, furniture and content from the current mod.
+
+The preview uses furniture layouts recorded during world
+generation or saving.
 Custom drawing code can change the result in the game.
 
 View the spawn area.
@@ -57,6 +60,21 @@ View the spawn area.
 {
   "world": "your_mods/star/worlds/<id>/project.world.json",
   "mode": "texture"
+}
+```
+
+Example: inspect two crystal altars and their surroundings.
+
+`view_world`
+
+```json
+{
+  "world": "your_mods/atlas/worlds/<id>/project.world.json",
+  "mode": "texture",
+  "x": 2130,
+  "y": 300,
+  "width": 24,
+  "height": 12
 }
 ```
 
@@ -156,6 +174,9 @@ Use the manifest and rectangle from the player's message.
 ```sh
 node tools/world/examples/inspect-area.mjs "your_mods/star/worlds/<id>/project.world.json" 100 50 2 2
 ```
+
+The same command accepts a candidate directory
+before world selection.
 
 For a natural enemy spawn area, check `housing` in the wall counts.
 A wall with `housing=true` usually prevents natural enemy spawns.

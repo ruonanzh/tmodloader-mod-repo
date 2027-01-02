@@ -279,21 +279,25 @@ function itemLayout(itemId: number) {
   return { key: "Images/Tiles_" + row[columns.indexOf("createTile")], style: Number(row[columns.indexOf("placeStyle")]) };
 }
 
+type Direction = "PlaceLeft" | "PlaceRight";
+
 // Place cells on the world grid, retaining overhangs such as workbench legs.
-function assembled(sheet: PngImage, key: string, style: number) {
+function assembled(sheet: PngImage, key: string, style: number, direction?: Direction) {
   const tile = /^Images\/Tiles_(\d+)$/.exec(key);
   if (!tile) return;
-  const pose = furniturePlacements(Number(tile[1])).find(p => p.style === style);
+  const poses = furniturePlacements(Number(tile[1])).filter(p => p.style === style);
+  const pose = direction === undefined ? poses[0] : poses.find(p => p.direction === direction);
   if (!pose) return;
   const parts = pose.cells.map(({ rect: [x, y, w, h, top] }, i) => ({
     x, y, w, h,
     left: i % pose.width * 16 - Math.floor((w - 16) / 2),
     top: Math.floor(i / pose.width) * 16 + top,
   }));
-  // A single style cropped from a long sheet has a new source origin.
+  // A cropped style keeps the relative offsets of all its alternates.
   const full = parts.every(p => p.x + p.w <= sheet.width && p.y + p.h <= sheet.height);
-  const x0 = full ? 0 : Math.min(...parts.map(p => p.x));
-  const y0 = full ? 0 : Math.min(...parts.map(p => p.y));
+  const cells = full ? [] : poses.flatMap(p => p.cells);
+  const x0 = full ? 0 : Math.min(...cells.map(c => c.rect[0]));
+  const y0 = full ? 0 : Math.min(...cells.map(c => c.rect[1]));
   if (parts.some(p => p.x - x0 < 0 || p.y - y0 < 0 ||
       p.x - x0 + p.w > sheet.width || p.y - y0 + p.h > sheet.height)) return;
   const left = Math.min(0, ...parts.map(p => p.left));
@@ -311,7 +315,7 @@ function assembled(sheet: PngImage, key: string, style: number) {
 export async function previewFurniture(
   root: string,
   mod: string,
-  p: Options & { source: string; layoutKey?: string; itemId?: number; onGround?: boolean },
+  p: Options & { source: string; layoutKey?: string; itemId?: number; direction?: Direction; onGround?: boolean },
   signal?: AbortSignal,
 ) {
   const png = readArtReference(root, mod, p.source);
@@ -326,7 +330,7 @@ export async function previewFurniture(
     const layout = furnitureLayout(p);
     result = { layout, frames: unpack(sheet, layout), label: stateLayout(layout.columns, layout.rows) };
   } else if (key && (p.itemId === undefined || item)) {
-    result = assembled(sheet, key, item?.style ?? 0);
+    result = assembled(sheet, key, item?.style ?? 0, p.direction);
   }
   if (!result) {
     const image = await previewImage(root, () => mod, p.source, png, sheet, {}, signal);

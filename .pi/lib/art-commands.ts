@@ -126,6 +126,7 @@ export async function previewArtwork(
     key?: string;
     layoutKey?: string;
     itemId?: number;
+    direction?: "PlaceLeft" | "PlaceRight";
     grid?: boolean;
     compareKey?: string;
     appearance?: Appearance;
@@ -756,8 +757,16 @@ function recovery(code: string, d: Result) {
   return "Check the bound project, file paths and action parameters.";
 }
 
+const cardLabels: Record<string, string> = {
+  item: "Item Art Card",
+  furniture: "Furniture Art Card",
+  block: "Block Art Card",
+  grass: "Grass Art Card",
+  wall: "Wall Art Card",
+};
+
 export async function artReply(
-  out: string | undefined,
+  { out, type }: { out?: string; type?: string },
   run: () => Promise<Result>,
 ) {
   let details: Result;
@@ -876,6 +885,7 @@ export async function artReply(
     lines[0] += ": " + code;
     if (details.taskId) lines.push("Task ID: " + details.taskId);
   } else if (png) {
+    const cardLabel = cardLabels[type ?? ""] ?? "Art Card";
     if (typeof details.animationPreview === "string") {
       if (details.apngAction) info.push("APNG action: " + details.apngAction);
       lines.push("[Animation preview](" + markdownPath(details.animationPreview) + ")", "");
@@ -970,7 +980,7 @@ export async function artReply(
         lines.push("[Preview PNG](" + markdownPath(details.preview) + ")");
       lines.push(
         "",
-        "[Art Card](" + markdownPath(String(details.card)) + ")",
+        `[${cardLabel}](` + markdownPath(String(details.card)) + ")",
         "",
         (details.wall ? "[Wall PNG](" : "[Tile PNG](") +
           markdownPath(output) +
@@ -980,7 +990,7 @@ export async function artReply(
         lines.push("", "[Item PNG](" + markdownPath(details.item) + ")");
     } else if (typeof details.card === "string") {
       lines.push(
-        "[Art Card](" + markdownPath(details.card) + ")",
+        `[${cardLabel}](` + markdownPath(details.card) + ")",
         "",
         "[Finished PNG](" + markdownPath(output) + ")",
       );

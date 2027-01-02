@@ -54,7 +54,7 @@ function typesForWorld() {
     solid[id] = s === "true";
     frameImportant[id] = f === "true";
   }
-  return { solid, frameImportant, glow: new Map(), tiles: [], walls: [], pageHeight: [] };
+  return { solid, frameImportant, glow: new Map(), tiles: [], walls: [], pageHeight: [], furniture: [] };
 }
 
 // One representative vanilla ID per shared tML frame pattern.
@@ -69,7 +69,10 @@ function applyTerrain(terrain, names, types, sheet) {
       types.walls[id] = [5, 179, 224][entry.largeFrames ?? 0];
       continue;
     }
-    if (types.frameImportant[id]) continue;
+    if (types.frameImportant[id]) {
+      if (entry.coordinateHeights?.length) types.furniture[id] = entry;
+      continue;
+    }
     if (entry.solid) types.solid[id] = true;
     if (entry.eightWay) types.tiles[id] = 385;
     else if (entry.soil !== undefined) types.tiles[id] = soilLayouts.get(entry.soil);
@@ -245,7 +248,7 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
     },
     {
       types, vanilla: true, chunk: chunks(tiles, cellAt, types, rect, zoom), sheet,
-      drawFramed: framedPainter(ctx, rect, zoom, tiles, sheet),
+      drawFramed: framedPainter(ctx, rect, zoom, tiles, sheet, types.furniture),
     },
   );
   drawDisplays(ctx, rect, zoom, wld, twld, names, sheet);

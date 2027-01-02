@@ -173,6 +173,23 @@ Example: preview a recolored Wooden Chair. Its ItemID is 34. Its TileID is 15.
 }
 ```
 
+Use the directions listed in `tile-objects.json`.
+Keep both directions in the source sheet.
+
+Example: inspect the right-facing Wooden Chair.
+
+`preview_2d_asset`
+
+```json
+{
+  "type": "furniture",
+  "source": "your_mods/home/.preview/chair_v1.png",
+  "itemId": 34,
+  "direction": "PlaceRight",
+  "onGround": true
+}
+```
+
 Example: select the Crystal Work Bench in a complete sheet.
 
 `preview_2d_asset`
@@ -723,14 +740,30 @@ For furniture, check each state.
 Use the preview PNG in chat and on the Mod Page.
 Use the tile or wall sheet and the inventory icon in the mod.
 
-Share the Art Card and the finished PNG links.
+Share the Furniture, Block, Grass or Wall Art Card
+with the finished tile or wall PNG.
+
+If the inventory icon has a separate Item Art Card,
+share both cards with their matching PNGs.
 
 ```md
 ![TV cabinet](your_mods/home/.preview/tv_v1.preview.png)
 
-[Art Card](your_mods/home/.preview/tv_v1.modpage.html)
+[Furniture Art Card](your_mods/home/.preview/tv_v1.modpage.html)
 
 [Tile PNG](your_mods/home/.preview/tv_v1.png)
 
 [Item PNG](your_mods/home/.preview/tv_v1.item.png)
+```
+
+Example: a crystal altar with a separate inventory icon.
+
+```md
+![Crystal altar](your_mods/atlas/.preview/CrystalAltar_v4.preview.png)
+
+[Furniture Art Card](your_mods/atlas/.preview/CrystalAltar_v4.modpage.html)
+[Tile PNG](your_mods/atlas/.preview/art/CrystalAltar_v4.png)
+
+[Item Art Card](your_mods/atlas/.preview/CrystalAltarItem_v5.modpage.html)
+[Item PNG](your_mods/atlas/.preview/art/CrystalAltarItem_v5.png)
 ```

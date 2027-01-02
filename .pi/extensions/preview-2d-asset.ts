@@ -7,7 +7,7 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Only image accepts out. It saves a copy of the original PNG in the bound project.\n\nUse onGround for a ground comparison in animation, furniture or mount previews. Use animation with frame to inspect one pose or a single PNG without creating an Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play a vertical sprite sheet. The first image shows all frames. With onGround, the second image compares frame 0 with the Guide at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For both types, the APNG shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse furniture to preview assembled furniture. Use block, grass or wall for connected terrain. These four types automatically save a preview PNG when they create an Art Card.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
+      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Only image accepts out. It saves a copy of the original PNG in the bound project.\n\nUse onGround for a ground comparison in animation, furniture or mount previews. Use animation with frame to inspect one pose or a single PNG without creating an Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play a vertical sprite sheet. The first image shows all frames. With onGround, the second image compares frame 0 with the Guide at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For both types, the APNG shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse furniture to preview assembled furniture. Use direction to select a placement direction when available. Use block, grass or wall for connected terrain. These four types automatically save a preview PNG when they create an Art Card.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
     promptSnippet:
       "Check and save original PNGs, compare sprites with the Guide, play sprite sheets, preview character appearance and mounts, and create Art Cards offline.",
     promptGuidelines: [
@@ -43,6 +43,12 @@ export default function register(pi: ExtensionAPI) {
         Type.Integer({
           description:
             "Optional. For furniture only. Use the placing item's ItemID to select its vanilla tile and style. Do not supply a TileID. With layoutKey, use the item's style in the specified layout.",
+        }),
+      ),
+      direction: Type.Optional(
+        Type.Union([Type.Literal("PlaceLeft"), Type.Literal("PlaceRight")], {
+          description:
+            "Optional. For furniture with a vanilla layout only. Select PlaceLeft or PlaceRight from the available placements. Defaults to the first placement for the selected style.",
         }),
       ),
       onGround: Type.Optional(
@@ -233,7 +239,7 @@ export default function register(pi: ExtensionAPI) {
     async execute(_id, params, signal, _update, ctx) {
       // TypeBox infers object for the player texture dictionary.
       const source = params.source as Parameters<typeof previewArtwork>[0]["source"];
-      return artReply(params.out, () => previewArtwork({ ...params, source }, ctx, signal));
+      return artReply(params, () => previewArtwork({ ...params, source }, ctx, signal));
     },
   });
 }

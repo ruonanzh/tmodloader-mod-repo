@@ -328,20 +328,78 @@ function terrainFixture(t) {
     for (const layer of ["tile","wall"]) {
       const entries = new Map();
       for (const [pos, cell] of Object.entries(cells))
-        if (cell[layer]) entries.set(pos, {name:"Studio/"+cell[layer]});
+        if (cell[layer]) entries.set(pos, {name:"Studio/"+cell[layer], frameX:cell.frameX, frameY:cell.frameY});
       writeModLayer(side, layer, entries, tiles.width, tiles.height);
     }
     const wld = { header:{worldSurface:100}, worldTiles:{tiles}, tileEntities:{entities:[]} };
     const { image, missing } = renderTexture(root, root, wld, {tiles:side},
       {x,y,width:size,height:size}, size*scale, true, terrain);
     assert.deepEqual(missing, []);
-    return (dx=0,dy=0) => {
-      const i = ((dy*scale + (scale>>1))*image.width + dx*scale + (scale>>1))*4;
+    const pixel = (u, v) => {
+      const i = (v * image.width + u) * 4;
       return [...image.rgba.subarray(i,i+4)];
     };
+    const center = (dx=0,dy=0) => pixel(dx*scale + (scale>>1), dy*scale + (scale>>1));
+    center.pixel = pixel;
+    return center;
   }
   return { draw, sprite, wall };
 }
+
+test("mod workbenches and altars retain their bottom pixels without extending 16 px grids", t => {
+  const { draw, sprite } = terrainFixture(t);
+  const color = (x, y) => [x, y, 72, 255];
+  const sky = [139, 194, 246, 255];
+  for (const [tile, cols, heights, height] of [
+    ["Bench", 2, [18], 18],
+    ["Altar", 3, [16, 18], 34],
+    ["Grid", 2, [16, 16], 32],
+  ]) {
+    const rows = heights.length;
+    // Remove the last column's padding. Keep opaque padding at the foot of the 16 px grid.
+    sprite(tile, cols * 18 - 2, rows * 18, color);
+    const cells = {};
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++)
+      cells[(63 + x) + "," + (63 + y)] = { tile, frameX: 18*x, frameY: 18*y };
+    const data = {
+      coordinateWidth: 16, coordinateHeights: heights, coordinatePadding: 2,
+      coordinateFullHeight: height + 2*rows, drawYOffset: 0,
+    };
+    const terrain = { tiles: { ["Studio/" + tile]: data } };
+    const { pixel } = draw(cells, terrain, 63, 63, 4);
+    for (let x = 0; x < cols * 16; x++) for (let y = 0; y < height; y++) {
+      const sx = x + 2 * Math.floor(x / 16);
+      const sy = y >= 16 && rows === 2 ? y + 2 : y;
+      assert.deepEqual(pixel(x, y), color(sx, sy), tile + " at " + x + "," + y);
+    }
+    assert.deepEqual(pixel(0, height), sky);
+    assert.deepEqual(pixel(cols * 16, 0), sky);
+    const cropped = draw(cells, terrain, 63, 63 + rows);
+    assert.deepEqual(cropped.pixel(0, 1), pixel(0, 16 * rows + 1));
+    assert.deepEqual(draw(cells, undefined, 63, 63 + rows).pixel(0, 1), sky);
+  }
+});
+
+test("mod furniture uses saved style frames, variable row heights and drawing offsets", t => {
+  const { draw, sprite } = terrainFixture(t);
+  const color = (x, y) => [x, y, 72, 255];
+  sprite("Lamp", 41, 98, color);
+  const data = {
+    coordinateWidth: 20, coordinateHeights: [10, 17, 19], coordinatePadding: 1,
+    coordinateFullHeight: 50, drawYOffset: -3,
+  };
+  // A vertical style with an extra pixel of padding after its last row.
+  const lamp = frameY => ({ tile: "Lamp", frameX: 21, frameY });
+  const cells = { "63,63": lamp(50), "63,64": lamp(61), "63,65": lamp(79) };
+  const terrain = { tiles: { "Studio/Lamp": data } };
+  const { pixel } = draw(cells, terrain, 62, 62, 5);
+  assert.deepEqual(pixel(14, 13), color(21, 50));
+  assert.deepEqual(pixel(33, 22), color(40, 59));
+  assert.deepEqual(pixel(33, 23), [139, 194, 246, 255]);
+  assert.deepEqual(pixel(16, 29), color(23, 61));
+  assert.deepEqual(pixel(33, 63), color(40, 97));
+  assert.deepEqual(draw(cells, terrain, 64, 65).pixel(1, 15), color(40, 97));
+});
 
 test("terrain reads diagonal neighbors across chunk and crop edges and keeps mod identities", t => {
   const {draw,sprite} = terrainFixture(t);

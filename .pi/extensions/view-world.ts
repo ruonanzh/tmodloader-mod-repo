@@ -20,7 +20,7 @@ export default function register(pi: ExtensionAPI) {
     name: "view_world",
     label: "View world",
     description:
-      "Render a Terraria world as a PNG without starting the game. Use map mode for terrain and layout. Use texture mode for tracks, furniture and buildings. It can also show tiles, walls and display items from the current mod. Supply x and y together to center the view.",
+      "Render a Terraria world as a PNG without starting the game. Use map mode for terrain and layout. Use texture mode for tracks, furniture and buildings. Texture mode uses available furniture layouts from the current mod. It can also show custom blocks, walls and display items. Supply x and y together to center the view.",
     promptSnippet: "View a world map or an offline game texture preview",
     promptGuidelines: [
       "Use view_world in map mode for terrain and layout. Use texture mode to check the appearance of vanilla and mod content.",

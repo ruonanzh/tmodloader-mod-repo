@@ -75,7 +75,8 @@ test("the trusted workspace exposes direct art tools without loading project art
     assert.ok(!local.properties.tileSize && !local.properties.states);
     const preview = definitions.find(t => t.name === "preview_2d_asset").parameters;
     assert.deepEqual(preview.required, ["type", "source"]);
-    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "appearance", "bodyFrame", "compareKey", "duration", "frame", "frames", "grid", "heightBoost", "itemId", "key", "layoutKey", "onGround", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
+    assert.deepEqual(Object.keys(preview.properties).sort(), ["actions", "appearance", "bodyFrame", "compareKey", "direction", "duration", "frame", "frames", "grid", "heightBoost", "itemId", "key", "layoutKey", "onGround", "out", "playerYOffsets", "source", "states", "tileSize", "type", "xOffset", "yOffset"]);
+    assert.deepEqual(preview.properties.direction.anyOf.map(v => v.const), ["PlaceLeft", "PlaceRight"]);
     assert.equal(preview.properties.itemId.type, "integer");
     assert.equal(preview.properties.onGround.type, "boolean");
     assert.equal(preview.properties.layoutKey.type, "string");

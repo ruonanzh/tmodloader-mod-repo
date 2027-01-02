@@ -25,9 +25,29 @@ Validate that package first.
 Compare the real maps and the matching survey or snapshot. Use the spawn preview for nearby details when available. Ground each comparison in observed facts such as distance from spawn or width of a dry surface. Treat survey biome ranges as estimates. Tell the player if the available evidence does not establish a requested feature.
 
 If the survey, snapshot and PNGs lack a measurement, adapt a [tile query example](../../../tools/world/README.md#measure-a-custom-condition).
-Use `loadWorld` for read-only tile queries. Keep any custom analysis script in the bound project's `.preview/`.
+Use `loadWorld` for vanilla world data. Keep any custom analysis script in the bound project's `.preview/`.
 Define the condition from the player's request. Check the same condition across candidates and return concise coordinates and measurements.
-The reader covers vanilla `.wld` data. If the check depends on modded tiles or items in `.twld`, use a matching runtime capture or report the condition as unverified.
+
+Use `inspect-area.mjs` to count blocks, walls and liquids.
+A candidate directory can include mod tiles and walls
+from `world.twld`.
+
+Check mod items separately.
+
+Example: inspect a candidate near its spawn point.
+
+```sh
+node tools/world/examples/inspect-area.mjs \
+  "your_mods/atlas/.preview/candidates/<candidate-id>"
+```
+
+Example: count blocks and walls in a planned building area.
+
+```sh
+node tools/world/examples/inspect-area.mjs \
+  "your_mods/atlas/.preview/candidates/<candidate-id>" \
+  2100 280 40 24
+```
 
 Use [Mod Page](../mod-page/SKILL.md) for the comparison. Embed each actual map as a PNG data URL. Add the spawn preview when it helps the player decide. Label options in the player's language. Keep the seed and candidate ID with each named radio choice. Summarize the relevant differences and leave space for comments. Present close matches with their tradeoffs if no candidate meets every preference.
 

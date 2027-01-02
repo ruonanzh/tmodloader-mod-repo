@@ -374,7 +374,7 @@ for (const action of ["recolor", "animate"]) {
       ["text", "image", "text"],
     );
     assert.ok(
-      item.content.at(-1).text.includes("[Art Card](" + item.details.card + ")"),
+      item.content.at(-1).text.includes("[Item Art Card](" + item.details.card + ")"),
     );
     assert.ok(item.content.at(-1).text.includes("[Finished PNG](" + png + ")"));
     assert.doesNotMatch(
@@ -437,7 +437,7 @@ test("preview publishes only the card and links the existing PNG", async (t) => 
   assert.deepEqual(content.slice(-1), [
     {
       type: "text",
-      text: "[Art Card](your_mods/Star/.preview/Red%20%28A%29%231.modpage.html)\n\n[Finished PNG](your_mods/Star/src/Star/Red%20%28A%29%231.png)",
+      text: "[Item Art Card](your_mods/Star/.preview/Red%20%28A%29%231.modpage.html)\n\n[Finished PNG](your_mods/Star/src/Star/Red%20%28A%29%231.png)",
     },
   ]);
   const html = bytes(details.card).toString();
@@ -1191,6 +1191,7 @@ test("furniture generates a tile sheet, matching icon and selectable states, the
   assert.notEqual(path, out);
   assert.equal(item, path.replace(/\.png$/, ".item.png"));
   assert.ok(bytes(item).length);
+  assert.ok(result.content.at(-1).text.includes("[Furniture Art Card](" + card + ")"));
   assert.match(result.content.at(-1).text, /\[Tile PNG\].*\n\n\[Item PNG\]/);
   assert.deepEqual(bytes(result.details.preview), Buffer.from(result.content[1].data,"base64"));
   const sheet = decodePng(bytes(path));
@@ -1475,6 +1476,8 @@ test("vanilla terrain layouts preview the project pixels with no game installati
     assert.ok(content[0].text.includes(w + " × " + h));
     if (soil) assert.ok(content[0].text.includes("Base material: " + soil));
     assert.deepEqual(Buffer.from(content[1].data, "base64"), bytes(details.preview));
+    const label = { block: "Block", grass: "Grass", wall: "Wall" }[type];
+    assert.ok(content[2].text.includes("[" + label + " Art Card](" + details.card + ")"));
     assert.match(content[2].text, /Preview PNG.*Art Card.*PNG/s);
     const html = bytes(details.card).toString();
     assert.doesNotMatch(html, /page 1 of 16|4 × 4 repeat/);
@@ -2873,7 +2876,7 @@ test("furniture saves the exact inline PNG outside src and preserves previous ou
   );
   assert.match(
     r.content[2].text,
-    /Preview PNG.*seat.preview.png.*Art Card.*Tile PNG/s,
+    /Preview PNG.*seat.preview.png.*Furniture Art Card.*Tile PNG/s,
   );
   const next = await inspect(request);
   assert.notEqual(r.details.preview, next.details.preview);
@@ -3017,6 +3020,43 @@ test("extracted chairs keep the extra bottom rows and unknown furniture shows th
   const fallback = await inspect({ type: "furniture", source, layoutKey: "Images/Tiles_99999" });
   assert.match(fallback.content[0].text, /Furniture layout unavailable/);
   assert.equal(fallback.details.card, undefined);
+});
+
+test("furniture direction selects the actual alternate on full and single-style sheets", async t => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  installGuideStage(cwd, png);
+  const source = ".preview/terraria-assets-v1/Tiles_15_12345678.png";
+  const sheet = decodePng(png(36, 120));
+  // Mark the right-facing chair's top left and the extra bottom row of style 2.
+  sheet.rgba.writeUInt32BE(0xff0055ff, 18 * 4);
+  sheet.rgba.writeUInt32BE(0x77bb11ff, (115 * 36 + 33) * 4);
+  writeFileSync(join(cwd, source), encodePng(sheet));
+  const req = { type: "furniture", source, onGround: true };
+  const left = await inspect({ ...req, direction: "PlaceLeft" });
+  const right = await inspect({ ...req, direction: "PlaceRight" });
+  const view = r => decodePng(bytes(r.details.preview)).rgba;
+  assert.equal(view(left).readUInt32BE(0), 0x204080ff);
+  assert.equal(view(right).readUInt32BE(0), 0xff0055ff);
+  assert.match(right.content[0].text, /PlaceRight.*16 × 34 px/s);
+  assert.notEqual(left.content[3].data, right.content[3].data);
+  assert.deepEqual((await inspect({ type: "furniture", source })).content[1], left.content[1]);
+
+  const styled = { type: "furniture", itemId: 628, direction: "PlaceRight" };
+  const full = await inspect({ ...styled, source });
+  const pixels = view(full);
+  assert.equal(pixels.readUInt32BE(pixels.length - 4), 0x77bb11ff);
+  const cut = file("chair.png");
+  writeFileSync(join(cwd, cut), encodePng({ width: 36, height: 40, rgba: sheet.rgba.subarray(80 * 36 * 4) }));
+  const cropped = await inspect({ ...styled, source: cut });
+  assert.deepEqual(cropped.content[1], full.content[1]);
+  const copy = { type: "furniture", source: cut, direction: "PlaceRight" };
+  assert.deepEqual((await inspect({ ...copy, layoutKey: "Images/Tiles_15" })).content[1], full.content[1]);
+  const unsupported = await inspect({ ...copy, layoutKey: "Images/Tiles_18" });
+  assert.match(unsupported.content[0].text, /Furniture layout unavailable/);
+  assert.equal(unsupported.details.card, undefined);
+  const custom = { type: "furniture", source: cut, tileSize: [1, 2], states: ["A", "B"] };
+  const states = await inspect(custom);
+  assert.deepEqual((await inspect({ ...custom, direction: "PlaceRight" })).content[1], states.content[1]);
 });
 
 test("custom furniture shares the assembled states between card and previews, keeping the standalone PNG clean", async t => {

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
-import { visitModLayer } from "../twld.mjs";
+import { readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { readTwld, visitModLayer } from "../twld.mjs";
 
 function names(table) {
   const text = readFileSync(new URL(`../../../docs/game-data/${table}.tsv`, import.meta.url), "utf8");
@@ -90,9 +90,16 @@ function mostCommon(counts, limit) {
 }
 
 async function readAreaSource(path) {
+  const coverage = { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false };
   if (basename(path) !== "project.world.json") {
     const { loadWorld } = await import("../world.mjs");
-    return loadWorld(path);
+    const world = await loadWorld(path);
+    if (!statSync(path).isDirectory()) return world;
+    const sidecar = join(path, "world.twld");
+    const info = statSync(sidecar, { throwIfNoEntry: false });
+    if (!info) return world;
+    if (!info.isFile()) throw new Error("Expected a regular .twld file");
+    return { ...world, twld: readTwld(readFileSync(sidecar)), coverage };
   }
   const { open } = await import("../edit.mjs");
   const { wld, twld } = await open(path);
@@ -100,8 +107,7 @@ async function readAreaSource(path) {
   return {
     width: tiles.width, height: tiles.height,
     spawn: { x: header.spawnTileX, y: header.spawnTileY },
-    getTile: tiles.getTile.bind(tiles), twld,
-    coverage: { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false },
+    getTile: tiles.getTile.bind(tiles), twld, coverage,
   };
 }
 

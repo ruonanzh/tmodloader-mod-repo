@@ -83,7 +83,7 @@ node tools/world/examples/inspect-area.mjs "your_mods/river_world/.preview/candi
 | [find-tree.mjs](examples/find-tree.mjs) | Matches vertical runs of the given tile types through the surface layer. Defaults to `Trees` and `PalmTree`. Returns run bounds ordered by distance from spawn to the bottom tile. Use `LivingWood` to look for living-tree material. Adjacent runs can belong to the same tree or structure. |
 | [find-cave.mjs](examples/find-cave.mjs) | Checks every dry, empty rectangle of the requested size from the surface to the rock layer. Returns top-left rectangle coordinates ordered by center distance from spawn. Results can overlap or lie in open air. Use the map and local ground profile to investigate the cave and its entrance. |
 | [find-biome.mjs](examples/find-biome.mjs) | Samples the named tiles in horizontal bands from the surface to the rock layer. Ranks bands by the fraction of sampled cells that match, including empty cells in the denominator. The result measures tile evidence. Biome activation requires a gameplay check. |
-| [inspect-area.mjs](examples/inspect-area.mjs) | Counts blocks, walls, empty foreground cells and liquids in a rectangle. Includes mod tiles and walls when given a project manifest. Defaults to the spawn area. |
+| [inspect-area.mjs](examples/inspect-area.mjs) | Counts blocks, walls, empty foreground cells and liquids in a rectangle. Includes mod tiles and walls when given a project manifest or a candidate directory that contains `world.twld`. A standalone `.wld` file supplies vanilla data only. Defaults to the spawn area. |
 
 For a different condition, keep the analysis script in the bound project's `.preview/`.
 If you copy an example there, change its reader import to `../../../tools/world/world.mjs`. You can also import its query function as shown below.
@@ -137,7 +137,10 @@ The World PNG link points to the saved file. For example, a 192 by 88 tile crop
 produces a 3072 by 1408 texture PNG and a 1024 by 469 chat preview.
 
 Texture mode draws tracks and furniture from the saved frames.
-It can use textures from the current mod for tiles, walls and display items.
+For furniture from the current mod, it uses the registered cell
+width, row heights, padding and drawing offset when available.
+
+World generation and saving refresh these layouts.
 The preview does not run custom draw hooks. The map shows vanilla terrain.
 
 In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cache of the working world. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.

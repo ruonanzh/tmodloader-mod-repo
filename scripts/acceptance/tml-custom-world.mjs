@@ -60,6 +60,10 @@ async function build() {
 }
 
 async function check(label, artifact, energy) {
+  assert.deepEqual(json(manifest).terrain.tiles["MyMod/CrystalAltar"], {
+    coordinateWidth: 16, coordinateHeights: [16, 16], coordinatePadding: 2,
+    coordinateFullHeight: 36, drawYOffset: 0,
+  });
   const ctx = prepare(tmlDir, join(root, label));
   cpSync(join(manifest, "../working"), join(ctx.save, "Worlds"), { recursive: true });
   copyFileSync(artifact, join(ctx.mods, "MyMod.tmod"));

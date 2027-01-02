@@ -185,7 +185,7 @@ export default function register(pi: ExtensionAPI) {
       ),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      return artReply(params.out, () => processArtwork(params, ctx, signal));
+      return artReply(params, () => processArtwork(params, ctx, signal));
     },
   });
 }

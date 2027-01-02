@@ -270,7 +270,13 @@ test("an existing unframed mapping accepts frames after rebuilding the tile", as
   assert.deepEqual(await readFile(stored), before);
 });
 
-test("inspect-area reads the selected pair without counting hidden layers twice", async t => {
+function inspectArea(input) {
+  return JSON.parse(execFileSync(process.execPath, [
+    "tools/world/examples/inspect-area.mjs", input, "0", "0", "2", "2",
+  ], { encoding: "utf8", stdio: "pipe" }));
+}
+
+test("inspect-area reads candidate and selected pairs without counting hidden layers twice", async t => {
   const { directory, manifest, path } = await setup(t, "0a00000a000574696c65730000");
   const world = await api.open(manifest, { tmlDir: directory });
   validate = () => receipt;
@@ -283,14 +289,11 @@ test("inspect-area reads the selected pair without counting hidden layers twice"
   const dir = join(path, "working");
   const pair = () => Promise.all([manifest, join(dir, "world.wld"), join(dir, "world.twld")].map(async p => hash(await readFile(p))));
   const before = await pair();
-  const run = input => JSON.parse(execFileSync(process.execPath, [
-    "tools/world/examples/inspect-area.mjs", input, "0", "0", "2", "2",
-  ], { encoding: "utf8" }));
-  const vanilla = run(dir);
-  assert.deepEqual(run(join(dir, "world.wld")), vanilla);
+  const vanilla = inspectArea(join(dir, "world.wld"));
   assert.equal(vanilla.coverage.moddedTiles, false);
   assert.equal(vanilla.emptyTiles, 2);
-  const mixed = run(manifest);
+  const mixed = inspectArea(manifest);
+  assert.deepEqual(inspectArea(dir), mixed);
   assert.deepEqual(mixed.coverage, { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false });
   assert.equal(mixed.emptyTiles, 1);
   assert.equal(mixed.distinctBlockIds, 3);
@@ -302,6 +305,15 @@ test("inspect-area reads the selected pair without counting hidden layers twice"
   ]);
   assert.deepEqual(mixed.liquids, vanilla.liquids);
   assert.deepEqual(await pair(), before);
+});
+
+test("inspect-area distinguishes a missing candidate sidecar from a corrupt one", async t => {
+  const { directory, files } = await setup(t);
+  const wld = join(directory, "world.wld");
+  await writeFile(wld, files.wld);
+  assert.deepEqual(inspectArea(directory), inspectArea(wld));
+  await writeFile(join(directory, "world.twld"), "invalid");
+  assert.throws(() => inspectArea(directory), /Invalid TWLD/);
 });
 
 test("furniture warnings reach the script and do not prevent publication", async t => {

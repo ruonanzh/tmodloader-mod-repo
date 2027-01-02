@@ -366,7 +366,7 @@ Share the returned Art Card and finished PNG links with the player.
 Use the actual returned paths and translate the labels into the player's language.
 
 ```md
-[Art Card](your_mods/star/.preview/star_v1.modpage.html)
+[Item Art Card](your_mods/star/.preview/star_v1.modpage.html)
 
 [Finished PNG](your_mods/star/.preview/star_v1.png)
 ```
