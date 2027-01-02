@@ -1,32 +1,18 @@
 ---
 name: 2d-tile
-description: Create terrain block textures, background walls and furniture artwork. Design multiple furniture states or replace Terraria tile sprites.
+description: Recolor, generate and preview terrain blocks, grass and background walls. Reuse or recolor plant and tree textures.
 ---
 
-# Terraria tiles and furniture
+# Terraria terrain and walls
 
 Follow [2D art](../2d-art/SKILL.md) for approval, integration and validation.
-See [tiles](../tile/SKILL.md) for placement and interaction.
+See [tiles](../tile/SKILL.md) for terrain framing and [furniture](../2d-furniture/SKILL.md) for furniture sprites.
 
 ## Find a reference
 
 Grass and wall generation use built-in references.
 
 For terrain blocks, see [terrain block generation](#terrain-block-generation).
-
-For furniture, check the placing item, tile registration, direction, anchor and style.
-
-Use [tile object data](../../../docs/game-data/tile-objects.json)
-to find a similar footprint and frame layout.
-
-For new furniture, prefer a vanilla sprite with a similar
-viewing angle and silhouette.
-
-Use the inventory icon or one complete furniture sprite.
-For the placing item, see [inventory icons](../2d-icon/SKILL.md#inventory-icons).
-The material and colors can differ from the requested design.
-
-For furniture without a suitable reference, generate from the prompt.
 
 ## Choose a terrain layout
 
@@ -48,17 +34,12 @@ Verify the layout against the PNG and draw calls.
 Tiles_59 has 16 columns and 15 rows.
 The stride is 18 by 18 and each sample is 16 by 16.
 
-For the first pair of chairs in Tiles_15, use the 36 by 40 region at the origin.
-The row heights are 16 and 18.
-
-## Recolor blocks and furniture
+## Recolor blocks
 
 Use `process_2d_asset` to recolor an existing tile sheet offline.
 Choose colors from the source PNG.
 
 Adapt these examples to the player's request.
-
-### Terrain blocks
 
 Example: change Gold Ore to green malachite.
 Replace the ore colors and keep the dirt transition colors unchanged.
@@ -127,145 +108,15 @@ Example — recolor a Crystal Block and keep its eight-way connections.
 }
 ```
 
-### Furniture
+## Deliver the design card
 
-Example: recolor the wooden chair to blue.
-Crop the first pair of chair sprites, including both directions.
+Check the inventory icon and the sprite in the world after placement.
+For blocks and grass, check edges, corners, repeated textures and dirt transitions.
+For walls, check the repeated pattern, corners and window openings.
 
-`process_2d_asset`
-
-```json
-{
-  "action": "recolor",
-  "type": "furniture",
-  "source": "<Tiles_15_png>",
-  "crop": [0, 0, 36, 40],
-  "mode": "hue",
-  "targetColor": "#397AD8",
-  "out": "your_mods/home/.preview/chair_v1.png"
-}
-```
-
-### Preview furniture
-
-Use the tile sheet as `source`. The tool assembles the furniture before the ground comparison.
-
-Choose the layout that the sprite uses.
-
-| Sprite layout | Preview parameter |
-|---|---|
-| A vanilla furniture style | `itemId` |
-| A new tile that copies a vanilla layout | `layoutKey` |
-| A generated or custom grid with 16 × 16 pixel cells and 2-pixel gaps | `tileSize` |
-
-#### Vanilla furniture
-
-Example: preview a recolored Wooden Chair. Its ItemID is 34. Its TileID is 15.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/home/.preview/chair_v1.png",
-  "itemId": 34,
-  "onGround": true
-}
-```
-
-Use the directions listed in `tile-objects.json`.
-Keep both directions in the source sheet.
-
-Example: inspect the right-facing Wooden Chair.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/home/.preview/chair_v1.png",
-  "itemId": 34,
-  "direction": "PlaceRight",
-  "onGround": true
-}
-```
-
-Example: select the Crystal Work Bench in a complete sheet.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "<recolored_Tiles_18_png>",
-  "itemId": 3909,
-  "onGround": true
-}
-```
-
-#### New furniture with a vanilla layout
-
-Check the tile's `TileObjectData` and the sprite sheet.
-
-Example: a new crystal workbench uses the Work Benches layout.
-
-```csharp
-TileObjectData.newTile.CopyFrom(
-    TileObjectData.GetTileData(TileID.WorkBenches, 0)
-);
-```
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/atlas/src/Atlas/Content/Tiles/CrystalWorkbench.png",
-  "layoutKey": "Images/Tiles_18",
-  "onGround": true
-}
-```
-
-Example: a new crystal altar uses the Demon Altar layout.
-
-```csharp
-TileObjectData.newTile.CopyFrom(
-    TileObjectData.GetTileData(TileID.DemonAltar, 0)
-);
-```
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/atlas/src/Atlas/Content/Tiles/CrystalAltar.png",
-  "layoutKey": "Images/Tiles_26",
-  "onGround": true
-}
-```
-
-#### Generated and custom furniture
-
-Example: preview a generated workbench with a 2 × 1 footprint.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/crystal/.preview/workbench_v1.png",
-  "tileSize": [2, 1],
-  "onGround": true
-}
-```
-
-For multiple states, use the same `tileSize` and `states` as in the generated sheet.
-
-For a replacement, use a mask to recolor selected pixels
-or put the edited region back into the original sheet.
-
-See [static images](../2d-static/SKILL.md) for other recolor examples.
+Use the preview PNG in chat and on the Mod Page.
+Share the Block, Grass or Wall Art Card with the finished Tile PNG or Wall PNG.
+If the inventory icon has a separate Item Art Card, share both cards with their matching PNGs.
 
 ## Terrain block generation
 
@@ -517,253 +368,13 @@ Example — preview an edited AI-generated wall.
 {"type":"wall","source":"your_mods/crystal/.preview/wall_v1.png"}
 ```
 
-## Furniture art generation
-
-Use AI generation only when the player explicitly requests it.
-
-Set `tileSize` to the furniture footprint in world tiles.
-Describe the complete piece of furniture as one object.
-Use `states` for distinct appearances.
-
-For small furniture, keep the silhouette simple and use a few large details.
-
-Adapt these examples to the player's request.
-
-### Static furniture
-
-Example: a crystal workbench with a vanilla reference.
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "generate",
-  "type": "furniture",
-  "reference": "<workbench_item_png>",
-  "tileSize": [2, 1],
-  "prompt": "A wooden workbench with blue crystals and silver tools. Side view.",
-  "out": "your_mods/crystal/.preview/workbench_v1.png"
-}
-```
-
-### Switchable furniture
-
-Example: a lamp based on the player's design.
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "generate",
-  "type": "furniture",
-  "playerRef": "<player_image>",
-  "tileSize": [2, 4],
-  "prompt": "A tall brass floor lamp with a blue glass shade.",
-  "states": [
-    "Lamp off",
-    "Lamp on with a warm yellow light"
-  ],
-  "out": "your_mods/home/.preview/lamp_v1.png"
-}
-```
-
-### Combined states
-
-Example: a television and a storage cabinet.
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "generate",
-  "type": "furniture",
-  "tileSize": [5, 4],
-  "prompt": "A widescreen black television on a walnut cabinet with brass knobs and two doors. Front view.",
-  "states": [
-    "TV off, cabinet closed",
-    "TV on, cabinet closed",
-    "TV off, cabinet open",
-    "TV on, cabinet open"
-  ],
-  "out": "your_mods/home/.preview/tv_v1.png"
-}
-```
-
-### States with different footprints
-
-When states occupy different numbers of tiles, generate the views
-together. Split the raw PNG and finish each view at its own tile size.
-
-Example: a dark wooden door with blue crystal trim.
-
-A closed Terraria door shows its narrow edge and occupies 1 × 3 tiles.
-An open door shows its front and occupies 2 × 3 tiles.
-
-Generate both views with `generate_2d_asset`.
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "generate",
-  "type": "furniture",
-  "tileSize": [2, 3],
-  "prompt": "Two orthographic views of ONE dark walnut door slab edged with bright sapphire blue crystal. Chunky Terraria pixel art, simple bold shapes, cyan highlights. A single brass knob halfway up. No frame, no wall, no floor, no cast shadow. Both views stand upright at exactly the same height and baseline. Only the viewing angle changes.",
-  "states": [
-    "Closed door in a side-scrolling world: exact edge-on profile. Show ONLY the very thin vertical blue-edged wooden strip with a brass knob sticking out on each side. Width one eighth of height. No front face visible.",
-    "Open door in a side-scrolling world: full flat front elevation of the same rectangular wooden slab, two thirds as wide as tall. Bright blue crystalline trim all around, a large blue diamond inset in upper half, dark timber panels. Brass knob at the RIGHT edge. No perspective."
-  ],
-  "out": "your_mods/lab/.preview/Sapphire.png"
-}
-```
-
-Split the returned raw PNG into two equal columns.
-Use the [PNG helpers](../2d-sheet/SKILL.md).
-
-```js
-import { cut } from "./.pi/lib/battle-art.ts";
-
-const w = Math.floor(raw.width / 2);
-const closed = cut(raw, [0, 0, w, raw.height]);
-const open = cut(raw, [w, 0, w, raw.height]);
-```
-
-Save each view as a PNG. Finish both views offline.
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "finish",
-  "type": "furniture",
-  "source": "<closed_raw_png>",
-  "tileSize": [1, 3],
-  "out": "your_mods/lab/.preview/Shut.png"
-}
-```
-
-`generate_2d_asset`
-
-```json
-{
-  "action": "finish",
-  "type": "furniture",
-  "source": "<open_raw_png>",
-  "tileSize": [2, 3],
-  "out": "your_mods/lab/.preview/Swing.png"
-}
-```
-
-For the vanilla door layout, repeat the closed sprite in three
-columns. Mirror the open sprite for the opposite direction.
-Use the open door icon for the placing item.
-
-See [tiles](../tile/SKILL.md) for placement and interaction.
-
-## Adjust individual states
-
-Switch between states in the Art Card.
-If a fixed part moves, reuse that part from one state.
-
-Example: keep the cabinet and replace only the screen.
-Use complete sprites without tile gaps.
-Adapt the rectangle to the artwork.
-
-```js
-import { cut } from "./.pi/lib/battle-art.ts";
-import { paste } from "./.pi/lib/static-pose-tool.ts";
-
-const screen = [18, 6, 44, 22];
-const result = {
-  ...off,
-  rgba: Buffer.from(off.rgba)
-};
-
-paste(result, screen, cut(on, screen));
-```
-
-See [sprite sheets](../2d-sheet/SKILL.md) for PNG helpers and assembly.
-
-Example: preview the edited TV cabinet. Use the same tile size and states as in the generated sheet.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "furniture",
-  "source": "your_mods/home/.preview/tv_v2.png",
-  "onGround": true,
-  "tileSize": [5, 4],
-  "states": [
-    "TV off, cabinet closed",
-    "TV on, cabinet closed",
-    "TV off, cabinet open",
-    "TV on, cabinet open"
-  ]
-}
-```
-
-The comparison shows the first state. Switch states in the Art Card.
-
-Example: preview a custom wall painting.
-
-`preview_2d_asset`
-
-```json
-{"type":"furniture","source":"your_mods/palace/.preview/portrait.png","tileSize":[5,3]}
-```
-
 ## Use the artwork in game
 
-Use the Item PNG for the placing item and the Tile PNG for the block, grass or furniture.
+Use the Item PNG for the placing item and the Tile PNG for the block or grass.
 
 Use the Wall PNG for the [background wall](../tile/SKILL.md#background-walls) and the Item PNG for the placing item.
 
 For generated blocks and grass, follow [continuous terrain textures](../tile/SKILL.md#continuous-terrain-textures).
 
-For furniture, match TileObjectData to the returned footprint and frame layout.
-Select the appropriate state in the tile drawing code.
-
-For opposite directions, mirror the complete sprite before splitting it into cells.
-
 Check placement, interaction, world reload and recovered items.
 For replacements, check the neighboring styles.
-
-## Deliver the design card
-
-Check the inventory icon and placed artwork against the player's request.
-
-For blocks and grass, check edges, corners, repeated textures and dirt transitions.
-For walls, check the repeated pattern, corners and window openings.
-For furniture, check each state.
-
-Use the preview PNG in chat and on the Mod Page.
-Use the tile or wall sheet and the inventory icon in the mod.
-
-Share the Furniture, Block, Grass or Wall Art Card
-with the finished tile or wall PNG.
-
-If the inventory icon has a separate Item Art Card,
-share both cards with their matching PNGs.
-
-```md
-![TV cabinet](your_mods/home/.preview/tv_v1.preview.png)
-
-[Furniture Art Card](your_mods/home/.preview/tv_v1.modpage.html)
-
-[Tile PNG](your_mods/home/.preview/tv_v1.png)
-
-[Item PNG](your_mods/home/.preview/tv_v1.item.png)
-```
-
-Example: a crystal altar with a separate inventory icon.
-
-```md
-![Crystal altar](your_mods/atlas/.preview/CrystalAltar_v4.preview.png)
-
-[Furniture Art Card](your_mods/atlas/.preview/CrystalAltar_v4.modpage.html)
-[Tile PNG](your_mods/atlas/.preview/art/CrystalAltar_v4.png)
-
-[Item Art Card](your_mods/atlas/.preview/CrystalAltarItem_v5.modpage.html)
-[Item PNG](your_mods/atlas/.preview/art/CrystalAltarItem_v5.png)
-```

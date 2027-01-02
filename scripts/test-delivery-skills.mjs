@@ -67,7 +67,7 @@ test("Item card instructions close the item skill", () => {
 });
 
 test("separately created furniture and item previews share both cards", () => {
-  const delivery = section("2d-tile", "Deliver the design card");
+  const delivery = section("2d-furniture", "Deliver the design card");
   const example = delivery.split("```md").find(block => block.includes("[Item Art Card]"));
   assert.ok(example);
   assert.match(example, /\[Furniture Art Card\].*\[Tile PNG\].*\[Item Art Card\].*\[Item PNG\]/s);

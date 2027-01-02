@@ -51,7 +51,7 @@ const routes = {
 }
 const examples = text => [...text.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)].map(m => JSON.parse(m[1]))
 const read = name => readFileSync(new URL('../' + name + '/SKILL.md', overview), 'utf8')
-const pages = ['animation', 'static', 'drawing', 'sheet', 'tile', 'item', 'icon', 'mount', ...Object.keys(routes)]
+const pages = ['animation', 'static', 'drawing', 'sheet', 'tile', 'furniture', 'item', 'icon', 'mount', ...Object.keys(routes)]
 function checkPage(name) {
   const text = read(name)
   assert.equal(text.match(/^---\r?\nname: ([\w-]+)\r?\ndescription: .+/)?.[1], name)
@@ -182,6 +182,7 @@ test('Terrain block example extracts a vanilla tile sheet by key',()=>{
 })
 test('Edited terrain previews use project PNGs without processing actions',()=>{
  const calls=examples(read('2d-tile'))
+ assert.ok(!calls.some(p=>p.type==='furniture'))
  for(const type of ['block','grass','wall']){
    const previews=calls.filter(p=>p.type===type && !p.action)
    assert.ok(previews.some(p=>!p.layoutKey),type)
@@ -191,7 +192,7 @@ test('Edited terrain previews use project PNGs without processing actions',()=>{
  }
 })
 test('furniture examples use the copied TileID for the layout and reserve out for image previews', () => {
-  const text = read('2d-tile')
+  const text = read('2d-furniture')
   const tiles = readFileSync(new URL('../docs/game-data/tiles.tsv', import.meta.url), 'utf8')
   const keys = new Map(tiles.split(/\r?\n/).map(row => row.split('\t')).map(([id, name]) => [name, 'Images/Tiles_' + id]))
   const copies = [...text.matchAll(/TileObjectData\.GetTileData\(TileID\.(\w+), 0\)/g)]
@@ -207,9 +208,8 @@ test('furniture examples use the copied TileID for the layout and reserve out fo
 })
 
 test('Tile and chair layouts retain their distinct strides and heights',()=>{
- const text=read('2d-tile')
- assert.match(text,/16 columns and 15 rows/)
- assert.match(text,/row heights are 16 and 18/)
+ assert.match(read('2d-tile'),/16 columns and 15 rows/)
+ assert.match(read('2d-furniture'),/row heights are 16 and 18/)
  assert.equal(layout('static',{template:'tile',columns:16,rows:15,step:[18,18],sample:[16,16]},288,270).cells.length,240)
 })
 for (const name of pages) {
@@ -321,12 +321,12 @@ test('each art JSON example names its tool directly above the block', () => {
 })
 
 test('ground comparisons use the layout of the previewed artwork', () => {
-  for (const name of ['art', 'sheet', 'npc', 'town-npc', 'mount', 'projectile', 'tile']) {
+  for (const name of ['art', 'sheet', 'npc', 'town-npc', 'mount', 'projectile', 'furniture']) {
     const calls = examples(read('2d-' + name)).filter(p => p.onGround)
     assert.ok(calls.length, name)
     for (const p of calls) {
       assert.ok(p.source && !p.out && !p.action)
-      assert.equal(p.type, name === 'tile' ? 'furniture' : name === 'mount' ? 'mount' : 'animation')
+      assert.equal(p.type, ['furniture', 'mount'].includes(name) ? name : 'animation')
       if (p.type === 'furniture') assert.ok(!p.frames && (p.itemId || p.layoutKey || p.tileSize))
       assert.ok((p.frame ?? 0) >= 0 && (p.frame ?? 0) < (p.frames ?? 1))
     }

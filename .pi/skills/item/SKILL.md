@@ -480,7 +480,7 @@ For custom furniture, use `ModItem` for the inventory item and `ModTile` for the
 
 Follow [tiles](../tile/SKILL.md) for furniture size, placement, interaction and drops.
 
-Follow [tile and furniture art](../2d-tile/SKILL.md) for the texture layout.
+For the texture layout, see [terrain and walls](../2d-tile/SKILL.md) or [furniture](../2d-furniture/SKILL.md).
 
 ## Other usable items
 

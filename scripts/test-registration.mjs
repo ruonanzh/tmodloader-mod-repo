@@ -50,6 +50,7 @@ test("fresh extension inventory, skill metadata and editor identity", () => {
     "2d-art",
     "2d-drawing",
     "2d-equipment",
+    "2d-furniture",
     "2d-hair",
     "2d-icon",
     "2d-item",

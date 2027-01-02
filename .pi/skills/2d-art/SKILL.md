@@ -76,7 +76,8 @@ keep its dimensions unless the player requests a different size.
 Choose by what the player sees. Check the drawing code if ownership is unclear.
 
 - [Items](../2d-item/SKILL.md) for new or changed items, including items that reuse game art.
-- [Tiles and furniture](../2d-tile/SKILL.md) for terrain blocks, grass, background walls and furniture. Generation also creates the inventory icon.
+- [Terrain and walls](../2d-tile/SKILL.md) for terrain blocks, grass and background walls. Generation also creates the inventory icon.
+- [Furniture](../2d-furniture/SKILL.md) for furniture sprites, directions and states. Generation also creates the inventory icon.
 - [Plants and trees](../2d-tile/SKILL.md#plants-and-trees) for existing plant sprites and tree textures.
 - [Enemies, critters and bosses](../2d-npc/SKILL.md) for sprite sheets, movement, body parts and boss phases.
 - [Town NPCs](../2d-town-npc/SKILL.md) for residents, town pets, variants, walk cycles and map heads.

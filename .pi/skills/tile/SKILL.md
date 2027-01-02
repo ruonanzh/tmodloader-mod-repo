@@ -25,7 +25,7 @@ Use `inspect_game_api` and `inspect_game_code` for behavior,
 interaction, drops and details that the tables do not cover.
 
 Check whether the requested change applies to all styles or just one style.
-For sprite changes and layout, follow [tile and furniture art](../2d-tile/SKILL.md).
+For sprite changes and layout, see [terrain and walls](../2d-tile/SKILL.md) or [furniture](../2d-furniture/SKILL.md).
 
 ## Create a tile and its placing item
 
@@ -145,7 +145,7 @@ random designs. The example uses one design.
 Use `RandomStyleRange` when the sprite sheet
 contains multiple random variants.
 
-See [furniture art](../2d-tile/SKILL.md#furniture-art-generation)
+See [furniture art](../2d-furniture/SKILL.md#furniture-art-generation)
 for the tile sheet and inventory icon.
 
 ## Terrain framing
