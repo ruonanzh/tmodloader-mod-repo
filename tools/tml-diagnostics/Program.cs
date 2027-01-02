@@ -60,12 +60,10 @@ void ItemBinding(ClassDeclarationSyntax cls, string key)
 }
 var errors = new List<string>();
 var requiredTextures = new List<ArtChecks.RequiredTexture>();
-var manifest = File.ReadAllText(Path.Combine(root, "build.txt"));
+var build = Path.Combine(root, "build.txt");
+var manifest = File.Exists(build) ? File.ReadAllText(build) : "";
 var customAssets = Regex.IsMatch(manifest, @"(?im)^\s*(side\s*=\s*server|noCompile\s*=\s*true)\s*$");
 var localization = new LocalizationChecks(mod, errors, warnings);
-var ignored = Regex.Matches(manifest, @"(?im)^\s*buildIgnore\s*=\s*(.+)$")
-    .SelectMany(match => match.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-    .Select(mask => mask.Replace('\\', '/')).ToArray();
 var textures = files.Where(f => Regex.IsMatch(f, @"\.(png|rawimg|xnb)$", RegexOptions.IgnoreCase))
     .Select(f => mod + "/" + f[..f.LastIndexOf('.')]).ToHashSet();
 
@@ -77,29 +75,45 @@ void Texture(string key, string at)
         warnings.Add($"{at} {(textures.Contains(key, StringComparer.OrdinalIgnoreCase) ? "texture case mismatch" : "missing texture")} {key}");
 }
 
+var sources = new List<(string Path, CompilationUnitSyntax Root)>();
+var localTypes = new HashSet<string>();
 foreach (var path in files)
 {
-    string At(SyntaxNode node) => $"{path}:{node.GetLocation().GetLineSpan().StartLinePosition.Line + 1}";
     if (path.EndsWith(".hjson", StringComparison.OrdinalIgnoreCase))
     {
         localization.Read(path, File.ReadAllText(Path.Combine(root, path)));
         continue;
     }
     if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) continue;
-    if (path.StartsWith('.') || ignored.Any(mask => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(mask, path))) continue;
-    var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, path))).GetRoot();
+    var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, path))).GetCompilationUnitRoot();
     localization.AddSource(tree.SyntaxTree);
+    sources.Add((path, tree));
+    localTypes.UnionWith(tree.DescendantNodes().OfType<BaseTypeDeclarationSyntax>().Select(t => t.Identifier.ValueText));
+    localTypes.UnionWith(tree.DescendantNodes().OfType<UsingDirectiveSyntax>()
+        .Where(u => u.Alias != null && u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword))
+        .Select(u => u.Alias.Name.Identifier.ValueText));
+}
+
+foreach (var (path, tree) in sources)
+{
+    string At(SyntaxNode node) => $"{path}:{node.GetLocation().GetLineSpan().StartLinePosition.Line + 1}";
+    var imports = tree.DescendantNodes().OfType<UsingDirectiveSyntax>().ToArray();
     // A conditional override can change which texture the compiled class uses.
     var conditional = tree.ContainsDirectives && tree.DescendantTrivia().Any(t => t.IsKind(SyntaxKind.IfDirectiveTrivia));
     foreach (var cls in tree.DescendantNodes().OfType<ClassDeclarationSyntax>())
     {
-        var type = cls.BaseList?.Types.FirstOrDefault()?.Type.ToString().Split('.').Last();
+        var baseName = cls.BaseList?.Types.FirstOrDefault()?.Type.ToString();
+        var type = baseName?.Split('.').Last();
+        var qualified = baseName == "Terraria.ModLoader." + type || baseName == "global::Terraria.ModLoader." + type;
+        if (!qualified && (baseName != type || localTypes.Contains(type) ||
+            imports.Any(u => u.Alias?.Name.Identifier.ValueText == type))) type = null;
         localization.Content(cls, type, At(cls));
         if (type == "Mod" && cls.Members.Any(m =>
             m is MethodDeclarationSyntax method && method.Identifier.ValueText == "CreateDefaultContentSource" ||
             m.DescendantTokens().Any(t => t.ValueText == "ContentAutoloadingEnabled")))
             customAssets = true;
-        if (!customAssets && !conditional) ArtChecks.RequireTextures(cls, type, mod, At(cls), requiredTextures);
+        if (!customAssets && !conditional && (qualified || imports.Any(u => u.Alias == null && u.Name?.ToString() == "Terraria.ModLoader")))
+            ArtChecks.RequireTextures(cls, type, mod, At(cls), requiredTextures);
         if (type != "ModItem")
         {
             ArtChecks.Drawing(cls, type, At(cls), warnings);

@@ -78,7 +78,7 @@ check(
 );
 
 check(
-  "reject a missing local key with its C# location, skip dynamic and external lookups",
+  "warn about a missing local key with its C# location, skip dynamic and external lookups",
   {
     "Call.cs": `class A {
     string Bad() => Terraria.Localization.Language.GetTextValue("Mods.Example.Bad");
@@ -93,9 +93,9 @@ check(
   }`,
     "Localization/de-DE.hjson": translations,
   },
-  ({ errors }) => {
-    assert.equal(errors.length, 1);
-    assert.match(errors[0], /Call.cs:2.*Mods\.Example\.Bad/);
+  ({ errors, warnings }) => {
+    assert.deepEqual(errors, []);
+    assert.match(warnings[0], /Call.cs:2.*Mods\.Example\.Bad/);
   },
 );
 
@@ -156,7 +156,10 @@ check(
     "Data/config.hjson": translations,
     "Read.cs": `class A { string Get() => Language.GetTextValue("${key}"); }`,
   },
-  ({ errors }) => assert.equal(errors.length, 1),
+  ({ errors, warnings }) => {
+    assert.deepEqual(errors, []);
+    assert.match(warnings.join(" "), /Could not find localization key/);
+  },
 );
 
 check(
@@ -169,9 +172,9 @@ check(
     string Dynamic(string id) => Language.GetTextValue("Mods.Example." + id);
   }`,
   },
-  ({ errors }) => {
-    assert.equal(errors.length, 1);
-    assert.match(errors[0], /Read.cs:2.*Mods\.Example\.Missing/);
+  ({ errors, warnings }) => {
+    assert.deepEqual(errors, []);
+    assert.match(warnings[0], /Read.cs:2.*Mods\.Example\.Missing/);
   },
 );
 
@@ -253,10 +256,17 @@ test(
     assert.match(text, /^FAIL:/);
     assert.match(text, /en_US.hjson/);
     assert.match(text, /duplicate localization prefix/);
-    assert.match(text, /Read.cs:1.*Mods.Example.Missing/);
+    assert.match(details.warnings.join(" "), /Read.cs:1.*Mods.Example.Missing/);
     const current = JSON.parse(readFileSync(receipt, "utf8"));
     assert.equal(current.ok, false);
     assert.equal(current.artifact, undefined);
     assert.deepEqual(readdirSync(dir), ["current.json"]);
   },
 );
+
+check("direct LanguageManager registration supplies a local key", {
+  "Messages.cs": `class Messages {
+    void Register() => LanguageManager.Instance.GetOrRegister("${key}", () => "Hello");
+    string Read() => Language.GetTextValue("${key}");
+  }`,
+}, clean);

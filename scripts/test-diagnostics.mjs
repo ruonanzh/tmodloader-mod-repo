@@ -162,7 +162,7 @@ test("required client textures follow namespace, Name, Texture and head attribut
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const mod = basename(root);
   writeFileSync(join(root, "build.txt"), "version = 1.0");
-  const source = `namespace ${mod} { namespace NPCs {
+  const source = `using Terraria.ModLoader; namespace ${mod} { namespace NPCs {
 [AutoloadBossHead] class BoarBoss : ModNPC { public override bool PreDraw() => false; }
 [AutoloadHead] class Guide : ModNPC { public override string Texture => "${mod}/Art/Guide"; }
 [AutoloadHead] class Elder : ModNPC { public override string Texture => GetPath(); public override string HeadTexture => "${mod}/Icons/Elder"; }
@@ -213,4 +213,31 @@ class Options : GlobalNPC {}
   writeFileSync(join(root, "build.txt"), "version = 1.0");
   writeFileSync(join(root, "Different.cs"), source + "\nclass Custom : Mod { public override IContentSource CreateDefaultContentSource() => CustomAssets(); }");
   assert.deepEqual(await check(), []);
+});
+
+test("ignored files, user-defined base types and aliases do not require tML assets", {skip: !tml}, async t => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "Types"));
+  t.after(() => rmSync(root, {recursive:true,force:true}));
+  const mod = basename(root);
+  const files = {
+    "Types.cs": `namespace ${mod}; class Helper : ModItem {} class Foreign : Other.ModNPC {} class Boss : Terraria.ModLoader.ModNPC {}`,
+    "Local.cs": `namespace ${mod}; class ModItem {}`,
+    "Alias.cs": `using ModTile = Other.Custom; namespace ${mod}; class HelperTile : ModTile {}`,
+    "Real.cs": `using Terraria.ModLoader; namespace ${mod}; class Shot : ModProjectile {}`,
+  };
+  for (const [file, value] of Object.entries(files)) writeFileSync(join(root,file),value);
+  const check = async () => {
+    const r = await diagnose(root, readdirSync(root), tml);
+    assert.deepEqual(r.errors, []);
+    assert.deepEqual(r.requiredTextures.map(t => t.key).sort(), [mod + "/Boss", mod + "/Shot"]);
+    assert.doesNotMatch(r.warnings.join(" "), /Helper|Foreign/);
+  };
+  writeFileSync(join(root,"build.txt"),"buildIgnore = *.cs\nbuildIgnore = en-US.hjson");
+  writeFileSync(join(root,"en-US.hjson"),"{broken");
+  await check();
+  rmSync(join(root,"build.txt"));
+  rmSync(join(root,"en-US.hjson"));
+  await check();
 });

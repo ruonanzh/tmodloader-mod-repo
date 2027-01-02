@@ -11,6 +11,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { modSource, project, requirePlain, sha } from "./mod-project.ts";
+import { buildSettings } from "./build-settings.ts";
 import { buildTml } from "./tml-build.ts";
 
 const importerName = "AutoPresetImport.cs";
@@ -155,28 +156,6 @@ export function presetModName(mod: string) {
   return name;
 }
 
-// Match tML BuildProperties for the one file added to mixed projects.
-function checkImporter(text: string) {
-  let ignored = "";
-  let noCompile = false;
-  for (const line of text.split(/\r?\n/)) {
-    const i = line.indexOf("=");
-    if (i < 0) continue;
-    const key = line.slice(0, i).trim(), value = line.slice(i + 1).trim();
-    if (!value) continue;
-    if (key === "noCompile") noCompile = value.toLowerCase() === "true";
-    if (key === "buildIgnore") ignored = value;
-  }
-  if (noCompile) throw Error("noCompile prevents the preset importer from compiling.");
-  for (const mask of ignored.split(",")) {
-    const pattern = mask.trim().split(/([*?])/).map(part =>
-      part === "*" ? ".*" : part === "?" ? "." : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    ).join("");
-    if (new RegExp("^" + pattern + "$", "i").test(importerName))
-      throw Error("buildIgnore excludes AutoPresetImport.cs.");
-  }
-}
-
 export async function buildPresetMod({
   projectDir,
   tmlDir,
@@ -202,8 +181,9 @@ export async function buildPresetMod({
 
   function prepareSource(stage: string) {
     if (sourceDir) {
-      const build = join(stage, "build.txt");
-      if (requirePlain(build)) checkImporter(readFileSync(build, "utf8"));
+      const { noCompile, ignores } = buildSettings(stage);
+      if (noCompile) throw Error("noCompile prevents the preset importer from compiling.");
+      if (ignores(importerName)) throw Error("buildIgnore excludes AutoPresetImport.cs.");
     } else {
       const title = presetDisplayName(mod, name);
       writeFileSync(

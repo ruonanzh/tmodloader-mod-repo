@@ -8,7 +8,8 @@ import { promisify } from "node:util";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { buildInputs } from "./build-settings.ts";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 
 export function checkManifest(text: string) {
   const warnings: string[] = [];
@@ -66,7 +67,7 @@ export type RequiredTexture = { at: string; kind: string; key: string };
 
 export async function diagnose(
   root: string,
-  list: string[],
+  inputs: string[] | ReturnType<typeof buildInputs>,
   tmlDir: string,
 ): Promise<{
   warnings: string[];
@@ -74,9 +75,8 @@ export async function diagnose(
   itemBindings: ItemBinding[];
   requiredTextures: RequiredTexture[];
 }> {
-  const warnings = checkManifest(
-    await readFile(join(root, "build.txt"), "utf8"),
-  );
+  const { text, list } = Array.isArray(inputs) ? buildInputs(root, inputs) : inputs;
+  const warnings = checkManifest(text);
   if (!list.some((f) => /\.(cs|hjson)$/i.test(f)))
     return { warnings, errors: [], itemBindings: [], requiredTextures: [] };
   const dotnet = desktopDotnet();
@@ -88,7 +88,7 @@ export async function diagnose(
   try {
     await writeFile(
       join(cwd, "files.json"),
-      JSON.stringify(list.map((f) => f.replaceAll("\\", "/"))),
+      JSON.stringify(list),
     );
     const { stdout } = await run(
       dotnet,

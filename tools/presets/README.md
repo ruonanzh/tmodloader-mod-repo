@@ -10,7 +10,7 @@ Run `validate_mod` to build the `.tmod` for preset-only and mixed projects. Run 
 | `worlds/<id>/project.world.json` | `Presets/Worlds/<id>.wld` and `Presets/Worlds/<id>.twld` |
 | Legacy `world/project.world.json` | The same world paths under its candidate ID, or under `world` when the manifest has no candidate ID. |
 
-Provide at least one complete working save pair. The build uses the current `working/` files, including saved editor changes. For a preset-only project, the builder creates a minimal C# mod in temporary source. A project with one `src/<InternalName>/` directory uses that source and its `build.txt`. The compiled package must contain the expected preset paths and bytes. The builder adds `AutoPresetImport.cs` to the temporary source for both project types. Keep that filename available and outside your `buildIgnore` rules. Use a source build to compile the importer. A `buildIgnore` rule that excludes a preset resource causes the build to fail verification.
+Provide at least one complete working save pair. The build uses the current `working/` files, including saved editor changes. For a preset-only project, the builder creates a minimal C# mod in temporary source. A project with one `src/<InternalName>/` directory uses that source and reads `build.txt` when present. The compiled package must contain the expected preset paths and bytes. The builder adds `AutoPresetImport.cs` to the temporary source for both project types. Keep that filename available and outside your `buildIgnore` rules. Use a source build to compile the importer. A `buildIgnore` rule that excludes a preset resource causes the build to fail verification.
 
 ## In-game import
 

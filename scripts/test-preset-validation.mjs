@@ -97,8 +97,8 @@ function setup(t, installPaths = {}) {
       writeFileSync(join(src, "build.txt"), "version = 1.0\n");
       return src;
     },
-    async validate() {
-      const result = await tool.execute("test", { modDir }, t.signal, undefined, boundSession(cwd, modDir));
+    async validate(signal = t.signal) {
+      const result = await tool.execute("test", { modDir }, signal, undefined, boundSession(cwd, modDir));
       assert.equal(result.details.text, result.content[0].text);
       return result.details;
     },
@@ -318,4 +318,60 @@ test("validate_mod invalidates a previous build when the next package loses a re
   assert.equal(repaired.ok, true);
   assert.match(repaired.text, /WARN: .*texture case mismatch/);
   assert.equal((await installArtifact()).name, "CoastMod");
+});
+
+test("tML defaults apply without build.txt and unrelated pack files stay outside the build", async t => {
+  const { mod, source, validate, installArtifact } = setup(t);
+  const src = source();
+  rmSync(join(src, "build.txt"));
+  writeFileSync(join(src, "Code.cs"), "class Helper {}");
+  assert.ok((await validate()).ok);
+  mkdirSync(join(mod, "pack"));
+  writeFileSync(join(mod, "pack", "Broken.png"), "broken");
+  onBuild = ({stage}) => assert.ok(!existsSync(join(stage, "pack")));
+  assert.ok((await validate()).ok);
+  assert.ok(existsSync((await installArtifact()).artifact));
+});
+
+test("only active PNGs are checked and unsupported transparency is reported once", async t => {
+  const { source, validate } = setup(t);
+  const src = source();
+  mkdirSync(join(src, "Drafts"));
+  writeFileSync(join(src, "Drafts", "Bad.png"), "truncated");
+  writeFileSync(join(src, "build.txt"), "buildIgnore = other.cs\nbuildIgnore = DRAFTS\\*.p?g, other.cs");
+  assert.ok((await validate()).ok);
+  const gray = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAQAAADYv8WvAAAAEElEQVR4nGOo+P/hPwOIAAAggAbN5hO7FgAAAABJRU5ErkJggg==", "base64");
+  for (const file of ["A.png", "B.png"]) writeFileSync(join(src, file), gray);
+  const result = await validate();
+  assert.ok(result.ok, result.text);
+  assert.match(result.text, /NOTE: Skipped the transparency check for A.png, B.png\./);
+  assert.deepEqual(result.warnings, []);
+  writeFileSync(join(src, "build.txt"), "buildIgnore = other.cs");
+  assert.match((await validate()).text, /FAIL: .*Bad.png/);
+});
+
+test("validation removes only its own scratch files after success, failure and cancellation", async t => {
+  const { mod, source, validate, installArtifact } = setup(t);
+  source();
+  const previous = join(mod, "obj/validation/previous/loader");
+  mkdirSync(previous, {recursive:true});
+  for (const outcome of ["success", "failure", "cancel"]) {
+    let dir;
+    const controller = new AbortController();
+    onBuild = ({stage}) => {
+      dir = dirname(dirname(stage));
+      mkdirSync(join(dir, "loader"));
+      writeFileSync(join(dir, "out.log"), outcome);
+      if (outcome === "failure") throw Error("fixture build failed");
+      if (outcome === "cancel") controller.abort();
+    };
+    if (outcome === "cancel") await assert.rejects(validate(controller.signal), /abort/i);
+    else assert.equal((await validate()).ok, outcome === "success");
+    assert.equal(existsSync(join(dir, "loader")), false);
+    assert.equal(existsSync(join(dir, "src")), false);
+    assert.equal(readFileSync(join(dir, "out.log"), "utf8"), outcome);
+    assert.ok(existsSync(previous));
+    if (outcome === "success") assert.ok(existsSync((await installArtifact()).artifact));
+    else assert.ok(!existsSync(join(dir, "save")));
+  }
 });

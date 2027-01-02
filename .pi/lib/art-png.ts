@@ -123,6 +123,8 @@ function paeth(a: number, b: number, c: number): number {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
+export class UnsupportedPng extends Error {}
+
 export function decodePng(buf: Buffer): DecodedPng {
   if (!buf.subarray(0, 8).equals(PNG_SIG)) throw new Error("not a PNG");
   let at = 8;
@@ -152,14 +154,19 @@ export function decodePng(buf: Buffer): DecodedPng {
   if (!ihdr) throw new Error("no IHDR");
   const { width, height, bitDepth, colorType, interlace } = ihdr;
   checkDimensions(width, height);
-  if (interlace) throw new Error("interlaced PNG is not supported");
+  if (idat.length === 0) throw new Error("no IDAT");
+  const depths: Record<number, number[]> = {
+    0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16],
+  };
+  if (interlace > 1 || !depths[colorType]?.includes(bitDepth))
+    throw new Error("invalid IHDR");
+  if (interlace) throw new UnsupportedPng("interlaced PNG is not supported");
   if (colorType !== 6 && colorType !== 2 && colorType !== 3) {
-    throw new Error(`only RGB, RGBA and indexed PNG are supported, got colorType ${colorType}`);
+    throw new UnsupportedPng(`only RGB, RGBA and indexed PNG are supported, got colorType ${colorType}`);
   }
   if (colorType === 3 ? ![1, 2, 4, 8].includes(bitDepth) : bitDepth !== 8) {
-    throw new Error(`unsupported bit depth ${bitDepth} for PNG colorType ${colorType}`);
+    throw new UnsupportedPng(`unsupported bit depth ${bitDepth} for PNG colorType ${colorType}`);
   }
-  if (idat.length === 0) throw new Error("no IDAT");
 
   const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
   const bpp = Math.ceil(channels * bitDepth / 8);

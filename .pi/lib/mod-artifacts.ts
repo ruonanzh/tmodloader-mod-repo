@@ -6,11 +6,13 @@ import {
   mkdirSync,
   writeFileSync,
   renameSync,
+  rmSync,
 } from "node:fs";
 import { readPaths } from "./game-paths.ts";
 import { buildTml, readTmod, readTmodName, isExcludedInput } from "./tml-build.ts";
 import { diagnose, type ItemBinding, type RequiredTexture } from "./tml-diagnostics.ts";
-import { decodePng } from "./art-png.ts";
+import { buildInputs } from "./build-settings.ts";
+import { decodePng, UnsupportedPng } from "./art-png.ts";
 import { buildPresetMod, presetModName, presetSnapshot } from "./presets.ts";
 import { modSource, project, requirePlain, sha } from "./mod-project.ts";
 
@@ -52,20 +54,16 @@ export function treeHash(dir: string, list = files(dir)) {
     .digest("hex");
 }
 function input(mod: string) {
-  if (requirePlain(join(mod, "pack")))
-    throw Error(
-      "Expected one tModLoader project under src/<name>/.",
-    );
   const root = modSource(mod);
   if (!root)
     return { kind: "tml" as const, name: presetModName(mod) };
-  const list = files(root, true);
+  const inputs = buildInputs(root, files(root, true));
   return {
     kind: "tml" as const,
     name: basename(root),
     root,
-    list,
-    inputHash: treeHash(root, list),
+    inputs,
+    inputHash: treeHash(root, inputs.list),
   };
 }
 function state(path: string) {
@@ -114,24 +112,27 @@ export async function validate(path: string, signal?: AbortSignal) {
   mkdirSync(dirname(record), { recursive: true });
   write(record, { id, ok: false });
   const paths = readPaths(cwd);
+  const run = join(dirname(record), id);
+  let started = false, passed = false;
   try {
     signal?.throwIfAborted();
-    const { kind, name, root, list, inputHash } = input(mod);
+    const { kind, name, root, inputs, inputHash } = input(mod);
     const presets = presetSnapshot(mod, signal);
     if (!root && !presets.presetsHash)
       throw Error("Expected source under src/<name>/ or a player or world preset.");
     const { tmlDir, tmlBuild: build } = paths;
+    const skipped: string[] = [];
     if (root) {
-      for (const f of list.filter((f) => /\.png$/i.test(f))) {
+      for (const f of inputs.list.filter((f) => /\.png$/i.test(f))) {
         try {
           const { rgba } = decodePng(readFileSync(join(root, f)));
           if (!rgba.some((value, index) => index % 4 === 3 && value > 0))
             warnings.push(f + ": All pixels are transparent. Check whether this is intentional.");
         } catch (e) {
-          throw Error(f + " " + String(e), { cause: e });
+          if (e instanceof UnsupportedPng) skipped.push(f);
+          else throw Error(f + " " + String(e), { cause: e });
         }
       }
-      if (!list.includes("build.txt")) throw Error("Missing build.txt");
     }
     if (!tmlDir || !paths.tmlAssembly)
       return {
@@ -143,7 +144,7 @@ export async function validate(path: string, signal?: AbortSignal) {
     let itemBindings: ItemBinding[] = [];
     let requiredTextures: RequiredTexture[] = [];
     if (root) {
-      const diagnostics = await diagnose(root, list, tmlDir);
+      const diagnostics = await diagnose(root, inputs, tmlDir);
       itemBindings = diagnostics.itemBindings;
       requiredTextures = diagnostics.requiredTextures;
       warnings.push(...diagnostics.warnings);
@@ -151,7 +152,9 @@ export async function validate(path: string, signal?: AbortSignal) {
     }
     const loaderHash = sha(join(tmlDir, "tModLoader.dll"));
     const textureKeys = requiredTextures.length ? new Set<string>() : undefined;
-    const options = { tmlDir, root: join(dirname(record), id), signal, textureKeys };
+    mkdirSync(run);
+    started = true;
+    const options = { tmlDir, root: run, signal, textureKeys };
     const { artifact, version, log } =
       root && !presets.presetsHash
         ? await buildTml({ ...options, sourceDir: root })
@@ -201,6 +204,7 @@ export async function validate(path: string, signal?: AbortSignal) {
       version,
       log,
     });
+    passed = true;
     return {
       ok: true,
       ...packaged,
@@ -210,6 +214,7 @@ export async function validate(path: string, signal?: AbortSignal) {
         (packaged
           ? `\nPackaged players: ${packaged.players.length}\nPackaged worlds: ${packaged.worlds.length}`
           : "") +
+        (skipped.length ? "\nNOTE: Skipped the transparency check for " + skipped.join(", ") + "." : "") +
         warnings.map((w) => "\nWARN: " + w).join(""),
       errors: [],
       warnings,
@@ -227,6 +232,17 @@ export async function validate(path: string, signal?: AbortSignal) {
       errors: [message],
       warnings,
     };
+  } finally {
+    if (started && requirePlain(run)?.isDirectory()) {
+      for (const dir of ["loader", "src", "home", "temp", "vanilla", "workshop", "local", "roaming"])
+        rmSync(join(run, dir), { recursive: true, force: true, maxRetries: 2 });
+      const save = join(run, "save");
+      if (!passed) rmSync(save, { recursive: true, force: true });
+      else {
+        rmSync(join(save, "ModSources"), { recursive: true, force: true });
+        rmSync(join(save, "Mods", "enabled.json"), { force: true });
+      }
+    }
   }
 }
 export class StalePresets extends Error {

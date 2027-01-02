@@ -106,7 +106,6 @@ for (const fault of [
   "missing branch",
   "unknown branch",
   "pack",
-  "mixed",
   "validation",
 ]) {
   test("reject stale or incompatible " + fault, async (t) => {
@@ -137,10 +136,10 @@ for (const fault of [
                 : undefined,
         }),
       );
-    if (fault === "pack" || fault === "mixed") {
+    if (fault === "pack") {
       mkdirSync(join(s.mod, "pack"));
       writeFileSync(join(s.mod, "pack", "pack.json"), "{}");
-      if (fault === "pack") rmSync(join(s.mod, "src"), { recursive: true });
+      rmSync(join(s.mod, "src"), { recursive: true });
       assertFail(await s.validate());
     }
     if (fault === "validation") {
@@ -156,6 +155,14 @@ for (const fault of [
     assert.deepEqual(readFileSync(s.target), bytes);
   });
 }
+
+test("an unrelated pack does not invalidate a verified installation", async t => {
+  const s = registered(t);
+  mkdirSync(join(s.mod, "pack"));
+  writeFileSync(join(s.mod, "pack", "pack.json"), "{}");
+  assertPass(await s.install());
+  assert.deepEqual(readFileSync(s.target), readFileSync(s.file));
+});
 
 test("registered update rolls back a receipt failure and can be retried", async (t) => {
   const s = registered(t);

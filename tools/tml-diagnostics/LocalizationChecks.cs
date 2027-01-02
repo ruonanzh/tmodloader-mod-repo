@@ -118,6 +118,9 @@ internal sealed class LocalizationChecks
         if (method is not ("GetText" or "GetTextValue" or "GetTextValueWith" or "GetOrRegister" or "Exists" or "GetLocalization"))
             return;
         var receiver = expr.Expression.ToString();
+        if (method == "GetOrRegister" && receiver is "LanguageManager.Instance" or
+            "Terraria.Localization.LanguageManager.Instance" or "global::Terraria.Localization.LanguageManager.Instance")
+            receiver = "Language";
         if (method == "GetLocalization" ? receiver != "Mod" :
             receiver is not ("Language" or "Terraria.Localization.Language" or "global::Terraria.Localization.Language")) return;
         var arg = call.ArgumentList.Arguments.FirstOrDefault();
@@ -153,7 +156,7 @@ internal sealed class LocalizationChecks
         var keys = locales.Values.SelectMany(table => table.Keys).ToHashSet();
         foreach (var (key, at) in references)
             if (!keys.Contains(key) && !registered.Contains(key))
-                errors.Add($"{at} missing localization key {key}");
+                warnings.Add($"{at} Could not find localization key {key} in the project files.");
         if (errors.Count != 0) return;
         foreach (var (key, at) in displayNames)
             if (!keys.Contains(key)) warnings.Add($"{at} missing display name {key}");
