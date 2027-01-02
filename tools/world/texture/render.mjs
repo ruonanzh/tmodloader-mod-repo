@@ -3,6 +3,7 @@ import { drawSprites } from "../../../vendor/tmodmanager/sprites.mjs";
 import { MAX_IMAGE_PIXELS } from "../../../.pi/lib/art-png.ts";
 import { visitModLayer } from "../twld.mjs";
 import { loadSheets } from "./sheets.mjs";
+import { framedPainter } from "./framed.mjs";
 import { shade, lightPadding } from "./light.mjs";
 
 // tModManager uses Canvas drawImage. These crops use nearest-neighbor sampling
@@ -182,7 +183,10 @@ export function renderTexture(workspace, project, wld, twld, rect, maxEdge, full
       surface: header.worldSurface,
       rock: header.rockLayer,
     },
-    { types, vanilla: true, chunk: chunks(tiles, cellAt, types), sheet },
+    {
+      types, vanilla: true, chunk: chunks(tiles, cellAt, types), sheet,
+      drawFramed: framedPainter(ctx, rect, zoom, tiles, sheet),
+    },
   );
   drawDisplays(ctx, rect, zoom, wld, twld, names, sheet);
   if (!fullBright) shade(ctx, rect, zoom, tiles, cellAt, types, header.worldSurface);

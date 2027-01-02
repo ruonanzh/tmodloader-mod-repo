@@ -1,11 +1,17 @@
 ---
 name: world-edit
-description: Inspect or edit an existing Terraria world with JavaScript. Use for World Editor selections, terrain analysis, building, landscaping and changes to a selected world.
+description: Inspect or edit a selected world with JavaScript. Use for World Editor selections, terrain, buildings, wiring, minecart tracks and placement of vanilla or custom content.
 ---
 
 # World editing
 
 For a new world or a seed search, follow [world generation](../world-generation/SKILL.md).
+
+Use the [game tables](../../../docs/game-data/INDEX.md) for vanilla content.
+For new content, follow [tiles and furniture](../tile/SKILL.md),
+[items](../item/SKILL.md) and the relevant [art skill](../2d-art/SKILL.md).
+Use the mod's definitions and exported layouts to place the new content.
+Use the mod's C# code for custom behavior.
 
 ## View the world
 
@@ -40,8 +46,8 @@ Inspect a region around a selected location.
 
 ### Texture preview
 
-Inspect buildings, furniture, decorations and Mod content
-with game textures.
+Use texture mode to inspect tracks, furniture and content from the current mod.
+Custom drawing code can change the result in the game.
 
 View the spawn area.
 
@@ -116,10 +122,48 @@ from the evidence.
 
 Write your own JavaScript to analyze or change the world.
 Coordinates start at zero and increase right and down.
-An absent `blockId` means air. `blockId: 0` means Dirt.
+An absent `blockId` means air in the vanilla layer. `blockId: 0` means Dirt.
+A mod tile can occupy the same cell.
+
+Example: count blocks, walls and liquids in a World Editor selection.
+Use the manifest and rectangle from the player's message.
+
+```sh
+node tools/world/examples/inspect-area.mjs "your_mods/star/worlds/<id>/project.world.json" 100 50 2 2
+```
+
+For a natural enemy spawn area, check `housing` in the wall counts.
+A wall with `housing=true` usually prevents natural enemy spawns.
+For a custom wall with `housing=null`, check the mod's wall definition.
 
 `getTile` returns a copy. `setTile` replaces the whole cell.
 Keep the fields you want to preserve. See the [tile field reference](../../../tools/world/README.md#tile-fields).
+
+The following examples use `const tiles = world.wld.worldTiles.tiles`.
+Adapt the coordinates and existing layers to the selected area.
+
+Example: use a natural stone wall in a vanilla spawn area.
+
+```js
+tiles.setTile(x, y, { ...tiles.getTile(x, y), wallId: 215 });
+```
+
+Example: add a new wall from the current mod.
+
+```js
+world.modWalls.set(`${x},${y}`, { name: "MyMod/CrystalWall" });
+```
+
+Example: fill an empty cell with lava. Use the
+[world file values](../../../tools/world/README.md#tile-fields).
+
+```js
+tiles.setTile(x, y, {
+  ...tiles.getTile(x, y), liquidType: 2, liquidAmount: 255
+});
+```
+
+To drain the cell, set both liquid fields to zero.
 
 Liquids flow when the game loads the world.
 Some tiles, such as cobwebs and platforms, do not contain liquids.
@@ -143,9 +187,44 @@ node tools/world/export-objects.ts your_mods/<project>
 Read `your_mods/<project>/.preview/tile-objects.json`.
 Both tables use the same placement format.
 
-Choose the style and direction that match the design.
-Use `frames[row][column]` for each cell.
-Check the dimensions and supports when planning the layout.
+Choose the style, direction and supports for the object.
+Use `frames[row][column]` directly. It includes the style and direction offsets.
+
+Example: place a Heart Statue above a clear floor at row 250.
+Use style 37 from [statues.tsv](../../../docs/game-data/statues.tsv).
+
+```js
+import { readFileSync } from "node:fs";
+
+const objects = JSON.parse(readFileSync("docs/game-data/tile-objects.json", "utf8"));
+const statue = objects["Terraria/Statues"];
+const layout = statue.styles.find(s =>
+  s.style === 37 && s.direction === "PlaceLeft"
+);
+layout.frames.forEach((row, dy) => row.forEach(([frameX, frameY], dx) => {
+  const x = 2026 + dx, y = 250 - layout.height + dy;
+  tiles.setTile(x, y, { ...tiles.getTile(x, y), blockId: statue.id, frameX, frameY });
+}));
+```
+
+Example: place a new workbench from the current mod.
+Use the exported file beside this script in `.preview/`.
+Here `left` is the first column and `floorY` is the floor row.
+
+```js
+import { readFileSync } from "node:fs";
+
+const custom = JSON.parse(readFileSync(new URL("./tile-objects.json", import.meta.url), "utf8"));
+const name = "MyMod/TrailWorkbench";
+const bench = custom[name];
+const item = bench.items.find(i => i.name === "MyMod/TrailWorkbenchItem");
+const layout = bench.styles.find(s => s.style === item.style);
+layout.frames.forEach((row, dy) => row.forEach(([frameX, frameY], dx) => {
+  world.modTiles.set(`${left + dx},${floorY - layout.height + dy}`, { name, frameX, frameY });
+}));
+```
+
+Add any required [instance data](#mod-items-and-custom-entities).
 
 Adapt these examples to the player's request.
 
@@ -234,14 +313,97 @@ Choose display items with `deprecated=false` from
 Use full mod and content names. Import `tag` from `../../../tools/world/twld.mjs`
 to create typed records. Edit existing values directly.
 
-For a new inventory entry, use
-`tag({ slot: 0, mod: "MyMod", name: "StarBlade" }, { slot: "short" })`.
-Keep the container or display in `.wld`. Store the mod item in `.twld`
-at the same position. See [storage and displays](../../../tools/world/examples/store-mod-items.mjs).
+Example: put a new sword from the current mod in an existing vanilla chest.
+Here `storage` is the chest's `.twld` record at the same position.
+Slot 0 is empty in both files.
+
+```js
+storage.items.push(tag(
+  { slot: 0, mod: "MyMod", name: "StarBlade" },
+  { slot: "short" }
+));
+```
+
+Keep the vanilla chest or display in `.wld`.
+Use [storage and displays](../../../tools/world/examples/store-mod-items.mjs)
+to create a missing record or update an occupied slot.
 
 For a custom [tile entity](../tile/SKILL.md#use-a-custom-tile-in-a-preset-world),
 match the fields and types in its C# save code.
 See [interactive furniture](../../../tools/world/examples/place-interactive-furniture.mjs).
+
+## Mechanisms and wiring
+
+Use the [device tables](../../../docs/game-data/INDEX.md#mechanisms-and-wiring)
+for vanilla behavior. Check the device, the signal and the result.
+Wire colors connect separate circuits.
+
+Example: a switch controls a 1 Second Timer. The timer drives a
+right-facing Spear Trap. The switch is at (2000, 249).
+The floor supports the timer at (2004, 249).
+The two wire paths are clear. Both colors meet at the timer.
+
+```js
+const y = 249;
+tiles.setTile(2004, y, { ...tiles.getTile(2004, y), blockId: 144, frameX: 0, frameY: 0 });
+tiles.setTile(2008, y, { ...tiles.getTile(2008, y), blockId: 137, frameX: 72, frameY: 72 });
+for (let x = 2000; x <= 2008; x++) {
+  const tile = tiles.getTile(x, y);
+  if (x <= 2004) tile.wireRed = true;
+  if (x >= 2004) tile.wireBlue = true;
+  tiles.setTile(x, y, tile);
+}
+```
+
+The timer starts off after loading. It sends a signal every 60 ticks.
+The trap has a 90-tick cooldown. It can fire every 120 ticks in this circuit.
+
+Example: connect the end of a blue wire to a new crystal altar.
+Here `x, y` identify a cell of the altar in `world.modTiles`.
+
+```js
+tiles.setTile(x, y, { ...tiles.getTile(x, y), wireBlue: true });
+```
+
+The wire is in `.wld`. The altar is in `.twld`.
+Define its response in [ModTile.HitWire](../tile/SKILL.md#handle-placement-interaction-and-removal).
+For saved energy, see [interactive furniture](../../../tools/world/examples/place-interactive-furniture.mjs).
+
+For pumps, connect both devices to the same wire.
+Support both columns of the outlet near the top of the tank.
+Platforms let the liquid pass. A full outlet cannot receive more liquid.
+
+For a new feature such as automatic chest collection,
+implement the behavior in the mod. In this build, wiring a vanilla
+chest alone does not collect drops.
+
+### Minecart tracks
+
+Use [tracks.tsv](../../../docs/game-data/tracks.tsv) for route IDs.
+Match the connections to the neighboring tracks.
+
+Example: place a straight track with a right-facing booster and
+a pressure track. Connect the red wire to the intended device.
+
+```js
+[2, 30, 21, 1, 3].forEach((frameX, i) => {
+  const x = 2044 + i, y = 249;
+  const tile = tiles.getTile(x, y);
+  if (frameX === 21) tile.wireRed = true;
+  tiles.setTile(x, y, { ...tile, blockId: 314, frameX, frameY: -1 });
+});
+```
+
+Example: connect an existing horizontal route to an uphill branch
+that starts at the same tile.
+
+```js
+tiles.setTile(x, y, {
+  ...tiles.getTile(x, y), blockId: 314, frameX: 1, frameY: 6, wireRed: true
+});
+```
+
+A signal exchanges these two routes.
 
 ## Save and verify
 

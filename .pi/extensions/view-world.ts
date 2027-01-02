@@ -20,10 +20,10 @@ export default function register(pi: ExtensionAPI) {
     name: "view_world",
     label: "View world",
     description:
-      "Render a Terraria world as a PNG without starting the game. Use map mode for terrain and layout. Use texture mode for buildings, furniture, decorations and Mod content with game textures. Texture previews use approximate lighting and static sprites. Supply x and y to center the view.",
+      "Render a Terraria world as a PNG without starting the game. Use map mode for terrain and layout. Use texture mode for tracks, furniture and buildings. It can also show tiles, walls and display items from the current mod. Supply x and y together to center the view.",
     promptSnippet: "View a world map or an offline game texture preview",
     promptGuidelines: [
-      "Use view_world in map mode to inspect terrain and layout. Use texture mode to inspect the appearance of buildings, furniture and decorations.",
+      "Use view_world in map mode for terrain and layout. Use texture mode to check the appearance of vanilla and mod content.",
     ],
     parameters: Type.Object({
       world: Type.String({
@@ -88,8 +88,8 @@ export default function register(pi: ExtensionAPI) {
       lines.push(`Chat preview: ${chat.width} x ${chat.height} pixels.`);
       if (texture) {
         lines.push(args.fullBright
-          ? "NOTE: Offline preview at full brightness."
-          : "NOTE: Offline preview with approximate lighting and static sprites.");
+          ? "NOTE: Static preview at full brightness. Some overlays and particle effects may be missing."
+          : "NOTE: Static preview with approximate lighting. Some overlays and particle effects may be missing.");
         if (bounds.missing?.length)
           lines.push("NOTE: Some textures are unavailable.\n" + bounds.missing.join("\n"));
       }

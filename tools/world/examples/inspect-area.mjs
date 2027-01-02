@@ -1,3 +1,16 @@
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { visitModLayer } from "../twld.mjs";
+
+function names(table) {
+  const text = readFileSync(new URL(`../../../docs/game-data/${table}.tsv`, import.meta.url), "utf8");
+  return new Map(text.trimEnd().split(/\r?\n/).slice(1).map(line => {
+    const [id, name, , , housing] = line.split("\t");
+    return [Number(id), { name, housing: housing === "true" }];
+  }));
+}
+
+const wallNames = names("walls");
 const liquidNames = [null, "Water", "Lava", "Honey", "Shimmer"];
 
 export function inspectArea(world, {
@@ -12,6 +25,17 @@ export function inspectArea(world, {
       x + width > world.width || y + height > world.height || limit < 1)
     throw new RangeError("INVALID_AREA_QUERY: Use a rectangle within the world and a positive limit.");
 
+  // Keep only the mod cells inside the selection. The streams are column-major.
+  const modTiles = new Map(), modWalls = new Map();
+  if (world.twld) {
+    for (const [layer, cells] of [["tile", modTiles], ["wall", modWalls]]) {
+      visitModLayer(world.twld.tiles, layer, (index, entry) => {
+        const tx = Math.floor(index / world.height), ty = index % world.height;
+        if (tx >= x && tx < x + width && ty >= y && ty < y + height)
+          cells.set(index, entry.mod + "/" + entry.name);
+      }, world.width * world.height);
+    }
+  }
   const blocks = new Map();
   const walls = new Map();
   const liquids = new Map();
@@ -19,9 +43,12 @@ export function inspectArea(world, {
   for (let tileX = x; tileX < x + width; tileX++) {
     for (let tileY = y; tileY < y + height; tileY++) {
       const tile = world.getTile(tileX, tileY);
-      if (tile.blockId === undefined) emptyTiles++;
-      else blocks.set(tile.blockId, (blocks.get(tile.blockId) ?? 0) + 1);
-      if (tile.wallId) walls.set(tile.wallId, (walls.get(tile.wallId) ?? 0) + 1);
+      const index = tileX * world.height + tileY;
+      const block = modTiles.get(index) ?? tile.blockId;
+      const wall = modWalls.get(index) ?? tile.wallId;
+      if (block === undefined) emptyTiles++;
+      else blocks.set(block, (blocks.get(block) ?? 0) + 1);
+      if (wall) walls.set(wall, (walls.get(wall) ?? 0) + 1);
       if (tile.liquidAmount) {
         const type = tile.liquidType;
         const liquid = liquids.get(type) ?? { type, name: liquidNames[type] ?? null, cells: 0, amount: 0 };
@@ -31,29 +58,57 @@ export function inspectArea(world, {
       }
     }
   }
-  const nameById = new Map(Object.entries(world.tileIds).map(([name, id]) => [id, name]));
+  const tileNames = world.tileIds
+    ? new Map(Object.entries(world.tileIds).map(([name, id]) => [id, { name }]))
+    : names("tiles");
   return {
     coverage: world.coverage,
     bounds: { minX: x, maxX: x + width - 1, minY: y, maxY: y + height - 1 },
     emptyTiles,
     distinctBlockIds: blocks.size,
-    blocks: mostCommon(blocks, limit).map(([id, count]) => ({ id, name: nameById.get(id) ?? null, count })),
+    blocks: mostCommon(blocks, limit).map(([key, count]) => named(key, count, tileNames)),
     distinctWallIds: walls.size,
-    walls: mostCommon(walls, limit).map(([id, count]) => ({ id, count })),
+    walls: mostCommon(walls, limit).map(([key, count]) => ({
+      ...named(key, count, wallNames), housing: wallNames.get(key)?.housing ?? null,
+    })),
     liquids: Array.from(liquids.values()).sort((a, b) => a.type - b.type),
   };
 }
 
+function named(key, count, table) {
+  return typeof key === "string"
+    ? { id: null, name: key, count }
+    : { id: key, name: table.get(key)?.name ?? null, count };
+}
+
 function mostCommon(counts, limit) {
-  return Array.from(counts.entries()).sort(([aId, aCount], [bId, bCount]) => bCount - aCount || aId - bId)
-    .slice(0, limit);
+  return [...counts].sort(([a, n], [b, m]) => {
+    if (n !== m) return m - n;
+    if (typeof a !== typeof b) return typeof a === "number" ? -1 : 1;
+    return a < b ? -1 : a > b ? 1 : 0;
+  }).slice(0, limit);
+}
+
+async function readAreaSource(path) {
+  if (basename(path) !== "project.world.json") {
+    const { loadWorld } = await import("../world.mjs");
+    return loadWorld(path);
+  }
+  const { open } = await import("../edit.mjs");
+  const { wld, twld } = await open(path);
+  const { header, worldTiles: { tiles } } = wld;
+  return {
+    width: tiles.width, height: tiles.height,
+    spawn: { x: header.spawnTileX, y: header.spawnTileY },
+    getTile: tiles.getTile.bind(tiles), twld,
+    coverage: { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false },
+  };
 }
 
 if (import.meta.main) {
   const [, , path, ...rectangle] = process.argv;
   if (!path || ![0, 4].includes(rectangle.length))
-    throw new Error("USAGE: node inspect-area.mjs <world> [x y width height]");
-  const { loadWorld } = await import("../world.mjs");
+    throw new Error("USAGE: node inspect-area.mjs <candidate-directory|world.wld|project.world.json> [x y width height]");
   const [x, y, width, height] = rectangle.map(Number);
-  console.log(JSON.stringify(inspectArea(await loadWorld(path), { x, y, width, height })));
+  console.log(JSON.stringify(inspectArea(await readAreaSource(path), { x, y, width, height })));
 }

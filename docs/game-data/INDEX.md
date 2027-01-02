@@ -3,7 +3,7 @@
 [Version and row counts](manifest.json) identify the Terraria and tModLoader builds used for this snapshot.
 The tables record the base content loaded by tModLoader with no player mods. A separately installed Terraria release can have different IDs and recipes.
 
-Each UTF-8 TSV file has a header and one record per line. The `key` column contains the internal name.
+Each UTF-8 TSV file has a header and one record per line. Where present, `key` is the internal name. A key can have several variants.
 The `en` and `zh` columns contain runtime names in English and Simplified Chinese where available.
 Missing names are blank. IDs include reserved entries. They do not establish that players can obtain an item.
 
@@ -27,7 +27,10 @@ Shared tile IDs use a general name. The World Editor uses Simplified Chinese lab
 | [Buffs](buffs.tsv) | BuffID, debuffs, pets and light pets |
 | [Tiles](tiles.tsv) | TileID, including crafting stations and terrain |
 | [Tile objects](tile-objects.json) | Furniture dimensions, directions, anchors and frame offsets by tile key and style |
-| [Walls](walls.tsv) | WallID and housing flag |
+| [Walls](walls.tsv) | WallID and housing flag from Main.wallHouse |
+| [Mechanisms](mechanisms.tsv) | Trap directions, timers, wire junctions and cooldowns |
+| [Statues](statues.tsv) | Statue effects, possible targets and cooldowns |
+| [Minecart tracks](tracks.tsv) | Route IDs, connections, ends and booster directions |
 | [Asset frames](asset-frames.tsv) | Representative rectangles and known vertical frame layouts in PNG pixels |
 | [Asset links](asset-links.tsv) | Shared names for mount layers, NPC variants, boss icons and additional equipment parts |
 | [Asset groups](asset-groups.tsv) | English and Simplified Chinese search labels for texture families and individual assets |
@@ -80,7 +83,7 @@ const [frameX, frameY] = chair.frames[0][0];
 | `width`, `height` | Object dimensions in tiles. |
 | `origin` | Placement point relative to the top-left cell. |
 | `direction` | Placement direction. |
-| `frames` | Texture coordinates for each cell, in pixels. |
+| `frames` | Saved frame coordinates for each cell. Terraria can use different texture coordinates when drawing. |
 | `anchorTop` | Required support above the object. |
 | `anchorBottom` | Required support below the object. |
 | `anchorLeft` | Required support on the left. |
@@ -115,6 +118,48 @@ at the top-left cell. It applies to all styles of the tile.
 A tile ID, an entity type and an entity instance ID are different values.
 Mod items and custom entities can also have data in `.twld`.
 
+## Mechanisms and wiring
+
+Use `createTile` and `placeStyle` in [items.tsv](items.tsv) to find a vanilla device.
+Use [tile-objects.json](tile-objects.json) for placement, supports and records.
+
+| Table | How to read it |
+|---|---|
+| [mechanisms.tsv](mechanisms.tsv) | Match `tileId`, `style` and `variant`. The frame values identify the first cell. A timer's interval and a device's cooldown are in ticks. |
+| [statues.tsv](statues.tsv) | Match the statue style. A vertical bar separates possible targets. Nearby items or NPCs can prevent a spawn. |
+| [tracks.tsv](tracks.tsv) | Match `frame` to the route. Left and right connect to the row above, the same row or the row below. `None` means no connection. |
+
+There are 60 ticks per second. Blank fields have no listed value.
+A Heart Statue uses style 37 and can produce a Heart every 600 ticks.
+The statue table covers spawn and teleport effects.
+Use the layout for Inlet Pump (142) or Outlet Pump (143) from `tile-objects.json`.
+Both occupy 2 × 2 tiles. A platform can support the pump and let liquid pass.
+
+Use [walls.tsv](walls.tsv) for vanilla housing flags.
+A false flag alone does not guarantee a spawn.
+
+Mods can add devices and change vanilla behavior.
+For a new device, check its code and the [mod export](../../tools/world/README.md#export-furniture-from-the-current-mod).
+Use the [Game Inspector](../../.pi/skills/game-inspector/SKILL.md) for missing game behavior.
+
+Example: find the wire hook for a new tile.
+
+`inspect_game_api`
+
+```json
+{"action":"search","target":"ModTile.HitWire"}
+```
+
+Example: check how a pump transfers liquid.
+
+`inspect_game_code`
+
+```json
+{"action":"body","target":"Terraria.Wiring","member":"XferWater"}
+```
+
+For natural spawns, check `NPC.SpawnNPC`. For track switches, check `Minecart.FlipSwitchTrack`.
+
 ## Reading recipes
 
 The recipe id is the registration index in this snapshot. The output column is the ItemID. Multiple recipes can produce the same item.
@@ -139,6 +184,9 @@ Players can use the tables included in the workspace without running the exporte
 Maintainers refresh the tables with Node.js 24 or later and the .NET runtime included with tModLoader.
 Use the configured Terraria installation or a Terraria directory next to tModLoader.
 The exporter builds a temporary observer, starts a dedicated server in an isolated copy and records the tables after recipe registration.
+Review the trap, timer and statue rules in `Wiring` when the loader changes.
+Export routes and static drawing data from the same tModLoader build.
+
 Review `scripts/map-legend.tsv` against the new build's map legend when upgrading. The dedicated server skips map atlas construction, so this file maps tile keys to language resources.
 Use `scripts/name-overrides.tsv` for ambiguous tiles, placement tools and exceptions. The exporter reports unresolved names before writing tables.
 After a change, rebuild the viewer with `node scripts/build-world-viewer.mjs <build-tools-prefix>` using esbuild 0.25.12.

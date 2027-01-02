@@ -47,6 +47,18 @@
       "rows": 346,
       "sha256": "6b22e966bea90344de2580f4b4a9bfc2ce1f3c5680e104238b19ae233b4c49b5"
     },
+    "mechanisms": {
+      "rows": 36,
+      "sha256": "b056f787751002553b2e0425eee3fd0aa05f4423bdcbb4a7251272e0287c392a"
+    },
+    "statues": {
+      "rows": 53,
+      "sha256": "0f2b7205349abb7d010d67abfa934f56752ce24ec351b6e270fd3443bd11e26c"
+    },
+    "tracks": {
+      "rows": 36,
+      "sha256": "807f1acb1e1c2fa05ae584349f755663c13b9ec8ae425a12e473c1591b3270ac"
+    },
     "recipe-groups": {
       "rows": 24,
       "sha256": "951a303236c6003e6520992834b0d6cbbf06414feb8a28edb0a900ebccef12df"
@@ -58,6 +70,10 @@
     "tile-objects": {
       "rows": 333,
       "sha256": "c703482dfed306d76da27887d03d0c9bb8bc954ef57b41af3661c203d3dc6f76"
+    },
+    "terrain-frames": {
+      "rows": 373,
+      "sha256": "d03a0c206001ad6953b34b101ab922e9aff31f2e31ad8dfc1c97584cfe503a5e"
     }
   }
 }

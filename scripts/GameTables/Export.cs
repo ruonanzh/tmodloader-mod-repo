@@ -106,8 +106,9 @@ public sealed class Export : ModSystem
             var walls = Enumerable.Range(1, WallID.Count - 1).Select(id => new {
                 id, key = WallID.Search.GetName(id), housing = Main.wallHouse[id]
             }).ToArray();
+            var tileObjects = TileObjects.Export(items.Select(i => ((int)i.createTile, (int)i.placeStyle)));
             var data = new { game = Main.versionNumber, hairCount = HairID.Count, items, npcs, recipes, groups, projectiles, buffs, tiles, walls,
-                tileObjects = TileObjects.Export(items.Select(i => ((int)i.createTile, (int)i.placeStyle))),
+                tileObjects, tracks = WorldFrames.Tracks(), terrainFrames = WorldFrames.Export(tileObjects),
                 en = Names("en-US"), zh = Names("zh-Hans") };
             File.WriteAllText(Path.Combine(root, "tables.json"), JsonSerializer.Serialize(data));
             Environment.Exit(0);

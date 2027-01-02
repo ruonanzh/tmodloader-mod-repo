@@ -1,4 +1,5 @@
 import { assetFrames } from "./asset-frames.mjs";
+import { mechanisms, statues } from "./mechanisms.mjs";
 import { terrainNames } from "./terrain-names.mjs";
 import { collect, renderObjects } from "../tools/world/export-objects.ts";
 import assert from "node:assert/strict";
@@ -20,11 +21,15 @@ export { collect };
 const destination = resolve(import.meta.dirname, "../docs/game-data");
 const digest = (content) => createHash("sha256").update(content).digest("hex");
 
-function tsv(rows) {
+function tsv(name, rows) {
   assert.ok(rows.length, "Empty table");
   const keys = Object.keys(rows[0]);
   assert.equal(
-    new Set(rows.map((row) => row.id ?? row.key)).size,
+    new Set(rows.map(row => {
+      if (name === "mechanisms") return [row.tileId, row.frameX, row.frameY].join(",");
+      if (name === "statues") return [row.tileId, row.style].join(",");
+      return row.frame ?? row.id ?? row.key;
+    })).size,
     rows.length,
     "Duplicate ID",
   );
@@ -94,6 +99,9 @@ export function renderTables(data) {
     "asset-frames": data.assetFrames,
     buffs: localized("buffs"),
     ...terrainNames(data, items),
+    mechanisms: mechanisms(items, data.tileObjects),
+    statues: statues(items, npcs),
+    tracks: data.tracks,
     "recipe-groups": groups.map((g) => ({
       id: g.id,
       key: g.key,
@@ -130,13 +138,19 @@ export function renderTables(data) {
   const files = new Map();
   const manifest = { game, loader, hairCount: data.hairCount, tables: {} };
   for (const [name, rows] of Object.entries(tables)) {
-    const text = tsv(rows);
+    const text = tsv(name, rows);
     files.set(name + ".tsv", text);
     manifest.tables[name] = { rows: rows.length, sha256: digest(text) };
   }
   const objects = renderObjects(data.tileObjects);
   files.set("tile-objects.json", objects);
   manifest.tables["tile-objects"] = { rows: Object.keys(data.tileObjects).length, sha256: digest(objects) };
+  const frames = JSON.stringify(data.terrainFrames) + "\n";
+  files.set("terrain-frames.json", frames);
+  manifest.tables["terrain-frames"] = {
+    rows: data.terrainFrames.tracks.length + Object.keys(data.terrainFrames.furniture).length,
+    sha256: digest(frames),
+  };
   files.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   return files;
 }

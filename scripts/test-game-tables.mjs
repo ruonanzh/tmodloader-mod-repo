@@ -36,14 +36,22 @@ test("published tables match the manifest and have unique IDs", () => {
     "walls",
     "projectiles",
     "asset-frames",
+    "mechanisms",
+    "statues",
+    "tracks",
   ])
     assert.ok(manifest.tables[name], name);
   for (const [name, meta] of Object.entries(manifest.tables)) {
-    if (name === "tile-objects") continue;
+    if (name === "tile-objects" || name === "terrain-frames") continue;
     const entries = rows(name);
     assert.ok(entries.length > 0);
     assert.equal(entries.length, meta.rows);
-    assert.equal(new Set(entries.map((r) => name === "asset-frames" ? r.key : r.id)).size, entries.length);
+    const keys = entries.map(r => {
+      if (name === "mechanisms") return [r.tileId, r.frameX, r.frameY].join(",");
+      if (name === "statues") return [r.tileId, r.style].join(",");
+      return r.frame ?? r.id ?? r.key;
+    });
+    assert.equal(new Set(keys).size, entries.length, name);
     assert.equal(
       createHash("sha256")
         .update(read(name + ".tsv"))
@@ -254,4 +262,67 @@ test("item tables preserve the runtime deprecation flag independently of food st
   const food = new Map(rows("foods").map(item => [item.key, item]));
   assert.equal(food.get("ApplePieSlice").deprecated, "true");
   assert.equal(food.get("ApplePie").deprecated, "false");
+});
+
+test("trap directions, timers and routing use saved frames and separate tick values", () => {
+  const devices = rows("mechanisms");
+  const traps = devices.filter(row => row.tileId === "137");
+  for (const item of rows("items").filter(row => row.createTile === "137")) {
+    const matching = traps.filter(row => row.key === item.key && row.style === item.placeStyle);
+    assert.deepEqual(matching.map(r => r.variant).sort(), ["Down", "Left", "Right", "Up"]);
+    assert.ok(matching.every(r => +r.frameY === +item.placeStyle * 18 && +r.cooldownTicks > 0));
+  }
+  const spear = traps.find(r => r.key === "SpearTrap" && r.variant === "Right");
+  const timer = devices.find(r => r.key === "Timer1Second");
+  assert.deepEqual([spear.frameX, spear.cooldownTicks, timer.intervalTicks], ["72", "90", "60"]);
+  assert.equal(timer.cooldownTicks, "");
+  assert.deepEqual(devices.filter(r => r.key === "WirePipe").map(r => +r.frameX).sort((a,b) => a-b), [0,18,36]);
+  const geysers = devices.filter(r => r.key === "GeyserTrap");
+  const layouts = JSON.parse(read("tile-objects.json"))["Terraria/GeyserTrap"].styles;
+  assert.deepEqual(geysers.map(r => +r.frameX), layouts.map(s => s.frames[0][0][0]));
+});
+
+test("wired statues resolve to item styles and possible spawn targets", () => {
+  const statues = rows("statues");
+  const items = rows("items"), npcs = rows("npcs");
+  for (const s of statues) {
+    const item = items.find(i => i.key === s.key);
+    assert.deepEqual([s.tileId, s.style], [item.createTile, item.placeStyle]);
+    if (!["SpawnNPC", "SpawnItem"].includes(s.effect)) continue;
+    const targets = s.effect === "SpawnNPC" ? npcs : items;
+    for (const key of s.target.split("|")) assert.ok(targets.some(r => r.key === key), s.key);
+  }
+  const heart = statues.find(r => r.key === "HeartStatue");
+  assert.deepEqual([heart.target, heart.cooldownTicks], ["Heart", "600"]);
+  assert.equal(statues.find(r => r.key === "KingStatue").effect, "TeleportNPC");
+  assert.equal(statues.find(r => r.key === "BirdStatue").target.split("|").length, 3);
+  assert.ok(!statues.some(r => r.key === "AngelStatue"));
+});
+
+test("track IDs identify routes, pressure plates, ends and boost directions", () => {
+  const tracks = new Map(rows("tracks").map(r => [+r.frame, r]));
+  assert.deepEqual([tracks.get(1).left, tracks.get(1).right], ["Middle", "Middle"]);
+  assert.deepEqual([tracks.get(6).left, tracks.get(6).right], ["Middle", "Top"]);
+  assert.equal(tracks.get(21).type, "Pressure");
+  assert.equal(tracks.get(24).end, "Bouncy");
+  assert.deepEqual([tracks.get(30).boost, tracks.get(31).boost], ["Right", "Left"]);
+  assert.ok(!tracks.has(36)); // Decoration, not a track.
+});
+
+test("static drawing data follows the loader's layouts and uses a single cage pose", () => {
+  const { tracks, furniture } = JSON.parse(read("terrain-frames.json"));
+  const meta = JSON.parse(read("manifest.json")).tables["terrain-frames"];
+  assert.equal(meta.rows, tracks.length + Object.keys(furniture).length);
+  assert.equal(meta.sha256, createHash("sha256").update(read("terrain-frames.json")).digest("hex"));
+  for (const { frame } of rows("tracks")) assert.ok(tracks[frame]);
+  for (const obj of Object.values(JSON.parse(read("tile-objects.json")))) {
+    if (!obj.frameImportant) continue;
+    const { index, offsets } = furniture[obj.id];
+    const cells = Buffer.from(index, "base64");
+    assert.equal(cells.length, obj.styles.reduce((n, s) => n + s.width * s.height, 0));
+    assert.ok(cells.every(i => offsets[i]?.length === 5));
+  }
+  for (const id of [275, 282, 288]) {
+    assert.ok(furniture[id].offsets.every(([,dy]) => dy === 0), id);
+  }
 });

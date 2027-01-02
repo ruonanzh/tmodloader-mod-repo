@@ -80,13 +80,24 @@ test("inspectArea distinguishes Dirt, empty cells, walls and liquid types", () =
   assert.deepEqual(output.bounds, { minX: 14, maxX: 15, minY: 12, maxY: 13 });
   assert.equal(output.emptyTiles, 3);
   assert.deepEqual(output.blocks, [{ id: 0, name: "Dirt", count: 1 }]);
-  assert.deepEqual(output.walls, [{ id: 2, count: 2 }]);
+  assert.deepEqual(output.walls, [{ id: 2, name: "DirtUnsafe", housing: false, count: 2 }]);
   assert.deepEqual(output.liquids, [
     { type: 1, name: "Water", cells: 1, amount: 255 },
     { type: 2, name: "Lava", cells: 1, amount: 64 },
   ]);
   assert.deepEqual(output.coverage, coverage);
   assert.throws(() => inspectArea(world, { x: 15, y: 13, width: 2, height: 2 }), RangeError);
+});
+
+test("area inspection distinguishes safe, natural and unknown walls", () => {
+  const world = fixture([
+    [0, 0, { wallId: 1 }], [1, 0, { wallId: 215 }], [2, 0, { wallId: 60000 }],
+  ]);
+  assert.deepEqual(inspectArea(world, { x: 0, y: 0, width: 3, height: 1 }).walls, [
+    { id: 1, name: "Stone", housing: true, count: 1 },
+    { id: 215, name: "RocksUnsafe4", housing: false, count: 1 },
+    { id: 60000, name: null, housing: null, count: 1 },
+  ]);
 });
 
 test("empty candidate queries stay empty and unknown names fail before scanning", () => {

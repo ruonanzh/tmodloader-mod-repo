@@ -73,7 +73,7 @@ node tools/world/examples/inspect-area.mjs "your_mods/river_world/.preview/candi
 | [find-tree.mjs](examples/find-tree.mjs) | Matches vertical runs of the given tile types through the surface layer. Defaults to `Trees` and `PalmTree`. Returns run bounds ordered by distance from spawn to the bottom tile. Use `LivingWood` to look for living-tree material. Adjacent runs can belong to the same tree or structure. |
 | [find-cave.mjs](examples/find-cave.mjs) | Checks every dry, empty rectangle of the requested size from the surface to the rock layer. Returns top-left rectangle coordinates ordered by center distance from spawn. Results can overlap or lie in open air. Use the map and local ground profile to investigate the cave and its entrance. |
 | [find-biome.mjs](examples/find-biome.mjs) | Samples the named tiles in horizontal bands from the surface to the rock layer. Ranks bands by the fraction of sampled cells that match, including empty cells in the denominator. The result measures tile evidence. Biome activation requires a gameplay check. |
-| [inspect-area.mjs](examples/inspect-area.mjs) | Counts the most common block and wall IDs plus empty cells and liquids in an exact rectangle. Pass its top-left coordinates and size, or omit both to inspect the spawn area. Liquid amounts range from 0 to 255 per cell. |
+| [inspect-area.mjs](examples/inspect-area.mjs) | Counts blocks, walls, empty foreground cells and liquids in a rectangle. Includes mod tiles and walls when given a project manifest. Defaults to the spawn area. |
 
 For a different condition, keep the analysis script in the bound project's `.preview/`.
 If you copy an example there, change its reader import to `../../../tools/world/world.mjs`. You can also import its query function as shown below.
@@ -98,8 +98,8 @@ The world header's surface height is a global layer boundary. Use `surfaceProfil
 Use `tileIds`, `itemIds` and `wallIds` to resolve vanilla names from the [game tables](../../docs/game-data/).
 Use `getTile(x, y)` with integer coordinates within the world. An absent `blockId` means an empty foreground cell. `blockId: 0` means Dirt.
 For wet cells, `liquidType` identifies water (1), lava (2), honey (3) or shimmer (4). `inspect-area` sums the saved amount for each type.
-The reader leaves both save files intact. It reads the vanilla data in `.wld`. Modded tiles and items stored in `.twld` are outside this coverage.
-An empty result describes the scanned vanilla data and the specified condition. Use a matching runtime capture if the condition depends on modded data.
+`loadWorld` reads vanilla `.wld` data. Candidate directories and `.wld` paths keep this coverage.
+For a selected world, pass its manifest to [inspect-area](#inspect-a-selection) to include mod tiles and walls.
 Avoid printing `raw` or full tile arrays. Return bounded coordinates, counts and distances.
 
 ## Select the confirmed candidate
@@ -122,6 +122,10 @@ texture mode. Texture exports scale down proportionally above 16,777,216 pixels.
 The World PNG link points to the saved file. For example, a 192 by 88 tile crop
 produces a 3072 by 1408 texture PNG and a 1024 by 469 chat preview.
 
+Texture mode draws tracks and furniture from the saved frames.
+It can use textures from the current mod for tiles, walls and display items.
+The preview does not run custom draw hooks. The map shows vanilla terrain.
+
 In pi-desktop, open `your_mods/<project>/worlds/<candidate-id>/project.world.json` from the workspace file tree or the link in chat. The World Editor opens a local, in-memory preview from a cache of the working world. Pan and zoom to explore the map, fit it to the view, center on spawn or inspect tile coordinates. Select a rectangle to send the agent a question about that area. The agent receives the question, the manifest path and the zero-based tile rectangle.
 
 The editor shows mod tiles and walls as colors. Inspect a cell for full names.
@@ -143,15 +147,27 @@ node tools/world/view-cache.mjs your_mods/river_world/worlds/3c73a2c1-2b3e-4150-
 
 ### Inspect a selection
 
-Open the manifest named in the player's message and resolve its `working.wld` path relative to the manifest directory. Use that `.wld` for inspection. For tile counts, pass the top left and size of the selection to `inspect-area.mjs`. Substitute the path and tile values from the current request.
+Pass the selected manifest and the rectangle from the message.
+Use the top-left tile coordinates, width and height.
 
 ```sh
-node tools/world/examples/inspect-area.mjs your_mods/river_world/world/working/world.wld 2000 100 32 16
+node tools/world/examples/inspect-area.mjs "your_mods/river_world/worlds/<id>/project.world.json" 2000 100 32 16
 ```
 
-For a chest question, load the save with `loadWorld` and filter `world.chests` by each chest's `position.x` and `position.y`. A match has `x <= position.x < x + width` and `y <= position.y < y + height`. If one chest matches, read its non-null `items` entries. Each entry has an `id`, `stack` and `prefix`. Use `world.itemIds` to resolve a vanilla item ID to a name and report its stack count. If several chests match, give their coordinates. Include the entire chest in the selection to cover its saved location.
+The manifest selects the working `.wld` and `.twld` pair.
+A mod tile or wall takes priority on its own layer.
+Each cell contributes once per layer. A mod block counts as occupied.
+The counts use full mod names when `id` is null.
+`distinctBlockIds` and `distinctWallIds` include these distinct names.
+For a mod wall, `housing: null` means unknown.
+The liquid totals come from `.wld`.
 
-Inspection leaves both save pairs intact. Use a matching runtime capture to verify modded details stored in `.twld`, or report them as unverified.
+Area counts do not include chest contents.
+Use `open(manifest)` and match the top-left coordinates in
+`world.wld.chests.chests` and `world.twld.chests`.
+Check each slot in both records. See [storage and displays](examples/store-mod-items.mjs).
+For saved values, read the files without calling `save`.
+Check gameplay separately.
 
 ## Export furniture from the current mod
 
@@ -244,9 +260,9 @@ whole cell. Keep the fields that should survive.
 |---|---|
 | `blockId`, `wallId` | Foreground tile and background wall IDs. Omit `blockId` for air. `blockId: 0` is Dirt. Omit `wallId` or use `0` for no wall. Use the [tile and wall tables](../../docs/game-data/INDEX.md) for vanilla IDs. |
 | `blockColor`, `wallColor` | Paint IDs for the block and wall. Omit or use `0` to clear paint on the layer. Keep paint only with a block or wall on that layer. |
-| `liquidType`, `liquidAmount` | Water (`1`), lava (`2`), honey (`3`), or shimmer (`4`), with an amount from `1` to `255`. Omit both fields to clear liquid. |
+| `liquidType`, `liquidAmount` | The world file uses water `1`, lava `2`, honey `3` and shimmer `4`. These values differ from runtime liquid IDs. Use `1`–`255` for the amount. Remove both fields or set both to `0` to drain a cell. |
 | `slope` | Saved block shape code from `0` to `5`. Omit or use `0` for a full block. Copy the code from a matching tile when reproducing a shape. |
-| `frameX`, `frameY` | Saved sprite frame offsets for a frame-important block. Omitted values default to `0`. For furniture or another multi-tile object, copy the matching style and each cell's frame from a verified example. |
+| `frameX`, `frameY` | For furniture, copy each cell from the selected layout. For Minecart Track (314), use route IDs from [tracks.tsv](../../docs/game-data/tracks.tsv). `frameX` is the main route. `frameY` is the alternate route or `-1` for none. |
 | `wireRed`, `wireBlue`, `wireGreen`, `wireYellow` | Boolean wire flags. |
 | `actuator`, `actuated` | Boolean flags for an actuator and an actuated block. |
 | `invisibleBlock`, `invisibleWall`, `fullBrightBlock`, `fullBrightWall` | Boolean coating flags for their respective layers. |

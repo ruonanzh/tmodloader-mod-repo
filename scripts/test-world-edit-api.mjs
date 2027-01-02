@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
@@ -267,6 +268,40 @@ test("an existing unframed mapping accepts frames after rebuilding the tile", as
   assert.equal(next.modWalls.size, 0);
   await api.save(next);
   assert.deepEqual(await readFile(stored), before);
+});
+
+test("inspect-area reads the selected pair without counting hidden layers twice", async t => {
+  const { directory, manifest, path } = await setup(t, "0a00000a000574696c65730000");
+  const world = await api.open(manifest, { tmlDir: directory });
+  validate = () => receipt;
+  world.modTiles.set("0,0", { name: "River/Seat", frameX: 0, frameY: 0 });
+  world.modTiles.set("1,1", { name: "Other/Seat" });
+  world.modTiles.set("2,0", { name: "Outside/Test" });
+  world.modWalls.set("0,1", { name: "River/Wall" });
+  world.wld.worldTiles.tiles.setTile(1, 0, { blockId: 1, wallId: 1 });
+  await api.save(world);
+  const dir = join(path, "working");
+  const pair = () => Promise.all([manifest, join(dir, "world.wld"), join(dir, "world.twld")].map(async p => hash(await readFile(p))));
+  const before = await pair();
+  const run = input => JSON.parse(execFileSync(process.execPath, [
+    "tools/world/examples/inspect-area.mjs", input, "0", "0", "2", "2",
+  ], { encoding: "utf8" }));
+  const vanilla = run(dir);
+  assert.deepEqual(run(join(dir, "world.wld")), vanilla);
+  assert.equal(vanilla.coverage.moddedTiles, false);
+  assert.equal(vanilla.emptyTiles, 2);
+  const mixed = run(manifest);
+  assert.deepEqual(mixed.coverage, { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false });
+  assert.equal(mixed.emptyTiles, 1);
+  assert.equal(mixed.distinctBlockIds, 3);
+  assert.deepEqual(mixed.blocks.map(b => b.name).sort(), ["Other/Seat", "River/Seat", "Stone"]);
+  assert.deepEqual(mixed.blocks.map(b => b.id), [1, null, null]);
+  assert.deepEqual(mixed.walls, [
+    { id: 1, name: "Stone", housing: true, count: 1 },
+    { id: null, name: "River/Wall", housing: null, count: 1 },
+  ]);
+  assert.deepEqual(mixed.liquids, vanilla.liquids);
+  assert.deepEqual(await pair(), before);
 });
 
 test("furniture warnings reach the script and do not prevent publication", async t => {
