@@ -30,7 +30,7 @@ export default function register(pi: ExtensionAPI) {
       "Inspect types, signatures, static relationships, IL and C# in tModLoader.dll",
     promptGuidelines: [
       "Before using inspect_game_api for impact analysis, reference counting, multiple queries or paginated investigation, read the game-inspector skill. Use codemode when available to process results and aggregate statistics in one traversal.",
-      "Use inspect_game_api search before using an unfamiliar API. Verify the signature and declaring type with members. For example, search for ModItem.ModifyTooltips.",
+      "Use inspect_game_api search with target to find an unfamiliar API. Use members if the signature or declaring type is unclear.",
       "For inspect_game_api search and members, check get, set, init and accessor visibility before assigning a property. Accessors alone do not establish the property's overall visibility.",
       "inspect_game_api defaults to tModLoader.dll. Use dll=engine for FNA and ReLogic, hooks for TerrariaHooks or all for all four assemblies. Use targetDll to name a definition outside the scan.",
       "Use inspect_game_api references to find callers and callees to check direct calls. Static references can miss reflection and dynamic dispatch. Use decompile to verify a known type or method without rebuilding the source dump.",

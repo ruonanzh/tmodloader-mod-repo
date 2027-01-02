@@ -84,7 +84,32 @@ Describe them as offline previews when sharing them with the player.
 ## Open the world
 
 Keep your JavaScript in the bound project's `.preview/` directory.
-Pass the selected world's manifest path to `open`. If several worlds match the request, ask which one to edit.
+
+Use `open` with `project.world.json` to inspect or edit a selected
+world. Call `save` only when you want to save changes.
+
+If several worlds match the request, ask which one to edit.
+
+Example — read the spawn point, world size and layer heights.
+
+```js
+import { open } from "../../../tools/world/edit.mjs";
+
+const world = await open(process.argv[2]);
+const { spawnTileX: x, spawnTileY: y, worldSurface, rockLayer } =
+  world.wld.header;
+const tiles = world.wld.worldTiles.tiles;
+
+console.log({
+  x, y, width: tiles.width, height: tiles.height,
+  worldSurface, rockLayer
+});
+```
+
+```sh
+node your_mods/star/.preview/inspect.mjs "your_mods/star/worlds/<id>/project.world.json"
+```
+
 Keep the existing ID when editing a preset. Use a new ID and a distinct display name when creating another preset.
 If the player sends a World Editor selection, use the supplied manifest and rectangle.
 
@@ -334,8 +359,11 @@ See [interactive furniture](../../../tools/world/examples/place-interactive-furn
 
 ## Mechanisms and wiring
 
-Use the [device tables](../../../docs/game-data/INDEX.md#mechanisms-and-wiring)
-for vanilla behavior. Check the device, the signal and the result.
+Use vanilla devices when they meet the request.
+Check the [device tables](../../../docs/game-data/INDEX.md#mechanisms-and-wiring)
+for placement and timing.
+
+Use the mod's code for new devices or custom behavior.
 Wire colors connect separate circuits.
 
 Example: a switch controls a 1 Second Timer. The timer drives a
@@ -357,6 +385,21 @@ for (let x = 2000; x <= 2008; x++) {
 
 The timer starts off after loading. It sends a signal every 60 ticks.
 The trap has a 90-tick cooldown. It can fire every 120 ticks in this circuit.
+
+Example — change the timer to a 1/2 Second Timer.
+Use the frame and interval from `mechanisms.tsv`.
+
+```js
+tiles.setTile(2004, y, {
+  ...tiles.getTile(2004, y),
+  blockId: 144,
+  frameX: 54,
+  frameY: 0
+});
+```
+
+The timer now sends a signal every 30 ticks.
+The connected device can have its own cooldown.
 
 Example: connect the end of a blue wire to a new crystal altar.
 Here `x, y` identify a cell of the altar in `world.modTiles`.

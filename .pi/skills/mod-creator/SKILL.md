@@ -49,7 +49,7 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 
 1. Open the documentation entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
 2. For a research-only question, use the lookup steps below. Follow [Reply to the player](#reply-to-the-player) when you have the answer. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
-3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and the lookup steps below to resolve facts that affect the proposal.
+3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and resolve the questions that affect the proposal. Check implementation details during development.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
    For player images, follow
@@ -117,7 +117,12 @@ Use `targetDll` when the definition belongs to another assembly.
 The source cache covers only tModLoader.dll.
 Do not guess APIs or game behavior.
 
-For gameplay, use the [inventory and Void Bag example](../../../docs/tml.md) to trace a candidate hook from its XML entry to each caller. Compare the requested case with a case that should stay unchanged.
+For new content, check the API and behavior you need.
+
+When changing existing behavior, trace the relevant calls.
+Compare the requested case with a case that should stay unchanged.
+See the [inventory and Void Bag example](../../../docs/tml.md).
+
 For a Void Bag question, distinguish closing the storage window from toggling the item. Verify both item IDs and the stored item's eligibility.
 
 1. Use the recorded installation. If its path is missing, follow `setup-workspace`.

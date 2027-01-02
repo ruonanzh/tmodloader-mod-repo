@@ -59,6 +59,16 @@ If generation fails, read the reported error before retrying. Use the completed 
 ### Measure a custom condition
 
 Start with the survey, snapshot and PNGs. Use a tile query if those files lack the detail you need.
+
+Choose the reader for your input.
+
+| Input | Reader | Data |
+|---|---|---|
+| Candidate directory or `.wld` file | `loadWorld` from `world.mjs` | Vanilla world data |
+| `project.world.json` | `open` from `edit.mjs` | Working `.wld` and `.twld` data |
+
+Use `inspect-area.mjs` with either input to inspect a rectangle.
+
 Run an example from the repository root. Replace `CANDIDATE_ID` with the actual ID. Each command accepts either the candidate directory or a `.wld` file.
 
 ```sh
@@ -83,10 +93,12 @@ For example, save this code as `your_mods/river_world/.preview/compare-area.mjs`
 import { loadWorld } from "../../../tools/world/world.mjs";
 import { inspectArea } from "../../../tools/world/examples/inspect-area.mjs";
 
-for (const path of process.argv.slice(2)) {
-  const world = await loadWorld(path);
+for (const candidateDir of process.argv.slice(2)) {
+  const world = await loadWorld(candidateDir);
   const area = inspectArea(world, { width: 24, height: 24, limit: 3 });
-  console.log(JSON.stringify({ path, seed: world.seed, ...area }));
+  console.log(JSON.stringify({
+    path: candidateDir, seed: world.seed, ...area
+  }));
 }
 ```
 
@@ -94,12 +106,14 @@ Load each save once and read only the tiles needed for the check. In a candidate
 Use the map and survey to verify the location. Report which condition remains unverified if the available evidence is incomplete.
 The world header's surface height is a global layer boundary. Use `surfaceProfile[x]` for the survey's local ground estimate. A `null` value means the scan found no supported ground.
 
-`loadWorld(path)` exposes `width`, `height`, `spawn`, `surface`, `rockLayer`, `chests`, `signs`, `npcs` and `tileEntities`.
+`loadWorld(candidateDir)` exposes `width`, `height`, `spawn`, `surface`,
+`rockLayer`, `chests`, `signs`, `npcs` and `tileEntities`.
+
+For a selected world, see [Open the world](../../.pi/skills/world-edit/SKILL.md#open-the-world).
+
 Use `tileIds`, `itemIds` and `wallIds` to resolve vanilla names from the [game tables](../../docs/game-data/).
 Use `getTile(x, y)` with integer coordinates within the world. An absent `blockId` means an empty foreground cell. `blockId: 0` means Dirt.
 For wet cells, `liquidType` identifies water (1), lava (2), honey (3) or shimmer (4). `inspect-area` sums the saved amount for each type.
-`loadWorld` reads vanilla `.wld` data. Candidate directories and `.wld` paths keep this coverage.
-For a selected world, pass its manifest to [inspect-area](#inspect-a-selection) to include mod tiles and walls.
 Avoid printing `raw` or full tile arrays. Return bounded coordinates, counts and distances.
 
 ## Select the confirmed candidate

@@ -123,6 +123,10 @@ Mod items and custom entities can also have data in `.twld`.
 Use `createTile` and `placeStyle` in [items.tsv](items.tsv) to find a vanilla device.
 Use [tile-objects.json](tile-objects.json) for placement, supports and records.
 
+For repeated signals, check the timer intervals in
+[mechanisms.tsv](mechanisms.tsv).
+Check the connected device's cooldown separately.
+
 | Table | How to read it |
 |---|---|
 | [mechanisms.tsv](mechanisms.tsv) | Match `tileId`, `style` and `variant`. The frame values identify the first cell. A timer's interval and a device's cooldown are in ticks. |
@@ -150,12 +154,17 @@ Example: find the wire hook for a new tile.
 {"action":"search","target":"ModTile.HitWire"}
 ```
 
-Example: check how a pump transfers liquid.
+Example — check how much liquid a pump can transfer
+when the outlet is partly full.
 
-`inspect_game_code`
+`inspect_game_api`
 
 ```json
-{"action":"body","target":"Terraria.Wiring","member":"XferWater"}
+{
+  "action": "decompile",
+  "target": "Terraria.Wiring",
+  "member": "XferWater"
+}
 ```
 
 For natural spawns, check `NPC.SpawnNPC`. For track switches, check `Minecart.FlipSwitchTrack`.
