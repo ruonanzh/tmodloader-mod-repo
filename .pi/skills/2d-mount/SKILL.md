@@ -77,18 +77,8 @@ Skip this step if the sheet already has the gap.
 node tools/art-card/examples/mount-sheet.mjs your_mods/star/.preview/run_v1.png 7 your_mods/star/.preview/run_mount_v1.png
 ```
 
-For a mount that walks on the ground, measure the feet on the body layer.
-Include the frame gap when measuring the cell.
-Adjust `yOffset` by the distance from the feet to the ground in the riding preview.
-Check the rider separately.
-
-Example: check the Bunny mount without the rider.
-
-`preview_2d_asset`
-
-```json
-{"type":"on_ground","source":"your_mods/star/.preview/bunny_v1.png","frames":7}
-```
+For a walking mount, use the ground line in the riding preview.
+Adjust `yOffset` for the mount. Check the rider separately.
 
 ## Align the rider
 
@@ -120,11 +110,15 @@ Example: check the entire sheet with `preview_2d_asset`.
 Use the same frame numbers and rider offsets as in the mod.
 The two preview images show the first pose of the first action.
 
+Example: check the running Bunny and the rider against the same ground line.
+
 `preview_2d_asset`
 
 ```json
-{"type":"mount","source":{"back":"your_mods/star/.preview/bunny_v1.png"},"frames":7,"heightBoost":20,"playerYOffsets":[14,14,16,18,22,22,14],"actions":{"Run":[0,1,2,3,4,5,6]}}
+{"type":"mount","source":{"back":"your_mods/star/.preview/bunny_v1.png"},"frames":7,"onGround":true,"heightBoost":20,"playerYOffsets":[14,14,16,18,22,22,14],"actions":{"Run":[0,1,2,3,4,5,6]}}
 ```
+
+Example: preview the flying Bee.
 
 `preview_2d_asset`
 

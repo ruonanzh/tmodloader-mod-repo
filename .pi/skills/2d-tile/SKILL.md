@@ -146,6 +146,33 @@ Crop the first pair of chair sprites, including both directions.
 }
 ```
 
+Use the tile sheet as `source`. The tool assembles the furniture before the ground comparison.
+Use `itemId` to select a vanilla style. For a new tile that copies a vanilla layout, use `layoutKey`.
+
+Example: preview the recolored Wooden Chair.
+
+`preview_2d_asset`
+
+```json
+{"type":"furniture","source":"your_mods/home/.preview/chair_v1.png","itemId":34,"onGround":true}
+```
+
+Example: preview a new workbench with the vanilla Work Benches layout.
+
+`preview_2d_asset`
+
+```json
+{"type":"furniture","source":"your_mods/atlas/.preview/workbench_tile_v2.png","layoutKey":"Images/Tiles_18","onGround":true}
+```
+
+Example: select the Crystal Work Bench in a complete sheet.
+
+`preview_2d_asset`
+
+```json
+{"type":"furniture","source":"<recolored_Tiles_18_png>","itemId":3909,"onGround":true}
+```
+
 For a replacement, use a mask to recolor selected pixels
 or put the edited region back into the original sheet.
 
@@ -568,7 +595,7 @@ paste(result, screen, cut(on, screen));
 
 See [sprite sheets](../2d-sheet/SKILL.md) for PNG helpers and assembly.
 
-Example: use `preview_2d_asset` after editing the tile sheet.
+Example: preview the edited TV cabinet. Use the same tile size and states as in the generated sheet.
 
 `preview_2d_asset`
 
@@ -576,6 +603,7 @@ Example: use `preview_2d_asset` after editing the tile sheet.
 {
   "type": "furniture",
   "source": "your_mods/home/.preview/tv_v2.png",
+  "onGround": true,
   "tileSize": [5, 4],
   "states": [
     "TV off, cabinet closed",
@@ -586,15 +614,14 @@ Example: use `preview_2d_asset` after editing the tile sheet.
 }
 ```
 
-For floor furniture, compare the assembled sprite with the Guide.
-Use the complete sprite without tile gaps.
+The comparison shows the first state. Switch states in the Art Card.
 
-Example: check a workbench.
+Example: preview a custom wall painting.
 
 `preview_2d_asset`
 
 ```json
-{"type":"on_ground","source":"<assembled_workbench_png>"}
+{"type":"furniture","source":"your_mods/palace/.preview/portrait.png","tileSize":[5,3]}
 ```
 
 ## Use the artwork in game

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 type Frame = [number, number];
 type Pattern = { width: number; height: number; radix: number; index: string; variants: Frame[][] };
 type Terrain = {
+  furniture: Record<number, { offsets: number[][]; index: string }>;
   tiles: Record<number, number>;
   walls: Record<number, number>;
   soils: Record<number, number>;
@@ -16,6 +17,32 @@ const data: Terrain = JSON.parse(
   readFileSync(new URL("../../docs/game-data/terrain-frames.json", import.meta.url), "utf8"),
 );
 const patterns = data.patterns.map((p) => ({ ...p, index: Buffer.from(p.index, "base64") }));
+
+type Placement = { style: number; direction: string; width: number; height: number; frames: Frame[][] };
+let objects: Map<number, Placement[]> | undefined;
+
+// GetTileDrawData offsets follow the complete placement list, including alternates.
+// Decode in export order before selecting a style for an Art Card.
+export function furniturePlacements(id: number) {
+  const spec = data.furniture[id];
+  if (!spec) return [];
+  if (!objects) {
+    const db: Record<string, { id: number; styles: Placement[] }> = JSON.parse(
+      readFileSync(new URL("../../docs/game-data/tile-objects.json", import.meta.url), "utf8"),
+    );
+    objects = new Map(Object.values(db).map(o => [o.id, o.styles]));
+  }
+  const choices = Buffer.from(spec.index, "base64");
+  let i = 0;
+  return (objects.get(id) ?? []).map(style => ({
+    ...style,
+    cells: style.frames.flat().map(([x, y]) => {
+      const [dx, dy, w, h, top] = spec.offsets[choices[i++]];
+      return { x, y, rect: [x + dx, y + dy, w, h, top] };
+    }),
+  }));
+}
+
 const around = [
   [-1, -1],
   [0, -1],

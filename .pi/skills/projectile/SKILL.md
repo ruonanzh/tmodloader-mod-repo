@@ -103,7 +103,7 @@ for the actual sprite.
 ## Align a grounded projectile
 
 For a pet or minion that walks on the ground,
-check a standing frame with `on_ground`.
+check a standing frame in the [animation preview](../2d-sheet/SKILL.md#compare-a-frame-with-the-guide).
 
 Use the visible foot position to calculate the offset.
 For default drawing at scale 1 without rotation:

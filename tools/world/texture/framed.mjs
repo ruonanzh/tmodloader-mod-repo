@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import terrain from "../../../docs/game-data/terrain-frames.json" with { type: "json" };
-import objects from "../../../docs/game-data/tile-objects.json" with { type: "json" };
+import { furniturePlacements } from "../../../.pi/lib/terrain-frames.ts";
 
 const tracks = new Map();
 const rows = readFileSync(new URL("../../../docs/game-data/tracks.tsv", import.meta.url), "utf8");
@@ -9,20 +9,10 @@ for (const row of rows.trimEnd().split(/\r?\n/).slice(1)) {
   tracks.set(Number(id), { left, right, end });
 }
 
-const objectsById = new Map(Object.values(objects).map(o => [o.id, o]));
-
-// The two tables share the same style and cell order. The surface clips
-// partial cells at sheet edges, e.g. the last column of a Sandcastle.
 function furnitureRects(id) {
   const rects = new Map();
-  const { offsets, index } = terrain.furniture[id];
-  const choices = Buffer.from(index, "base64");
-  let i = 0;
-  for (const style of objectsById.get(id).styles)
-    for (const [x, y] of style.frames.flat()) {
-      const [dx, dy, w, h, top] = offsets[choices[i++]];
-      rects.set(x + "," + y, [x + dx, y + dy, w, h, top]);
-    }
+  for (const { cells } of furniturePlacements(id))
+    for (const { x, y, rect } of cells) rects.set(x + "," + y, rect);
   return rects;
 }
 

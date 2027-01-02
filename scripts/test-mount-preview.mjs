@@ -67,6 +67,41 @@ test("mount preview crops gaps, applies per-frame rider offsets and respects fro
   assert.equal(pixel(strip, width + x, 2 * height + y), 0xaa0001ff);
 });
 
+test("mount ground follows the unmounted feet without moving a low mount or changing the transparent PNGs", async () => {
+  const read = (name) => {
+    const im = newImage(40, 1120);
+    if (name === "Player_0_12")
+      im.rgba.writeUInt32BE(0xffffffff, 4 * (40 * 49 + 20));
+    return im;
+  };
+  const run = (onGround) =>
+    preview.mountPreview({ back: sheet(0xff0000ff) }, read, {
+      frames: 2,
+      yOffset: 38,
+      onGround,
+    });
+  const plain = await run();
+  const ground = await run(true);
+  const pair = decodePng(ground.comparison);
+  const original = decodePng(plain.comparison);
+  const zoom = original.height / decodePng(plain.bare).height;
+  const foot = original.width / 4;
+  const floor = 85 * zoom;
+  assert.equal(pixel(original, foot, floor - 1), 0x543931ff);
+  assert.equal(pixel(original, foot, floor), 0);
+  for (const x of [0, pair.width - 1]) {
+    assert.equal(pixel(pair, x, floor - 1), 0xa6bed2ff);
+    assert.equal(pixel(pair, x, floor), 0x809786ff);
+    assert.equal(pixel(pair, x, floor + 2 * zoom), 0x694b37ff);
+  }
+  const mountX = pair.width / 2 + foot;
+  assert.equal(pixel(original, mountX, 93 * zoom), 0xff0000ff);
+  assert.equal(pixel(pair, mountX, 93 * zoom), 0xff0000ff);
+  for (const key of ["equipment", "character", "bare", "strip", "zoom"])
+    assert.deepEqual(ground[key], plain[key]);
+  assert.deepEqual((await run(false)).comparison, plain.comparison);
+});
+
 test(
   "mount tool returns ordered images with their zoom levels and a playable card without replacing source files",
   { skip: process.env.TERRARIA_ASSET_LIVE !== "1" },
@@ -111,10 +146,11 @@ test(
         undefined,
         ctx,
       );
-    const reply = await run({
+    const ride = {
       actions: { Flight: [1, 0], Idle: [0] },
       playerYOffsets: 16,
-    });
+    };
+    const reply = await run(ride);
     assert.deepEqual(
       reply.content.map((c) => c.type),
       ["text", "image", "text", "image", "text"],
@@ -140,6 +176,17 @@ test(
     assert.match(html, /Unmounted/);
     assert.match(html, /BackExtra/);
     assert.match(html, /name="pause"/);
+    assert.doesNotMatch(html, /--floor-y/);
+    const ground = await run({ ...ride, onGround: true });
+    assert.match(ground.content[2].text, /ground line/);
+    const card = readFileSync(join(cwd, ground.details.card), "utf8");
+    assert.match(card, /--floor-y:calc\(50% \+ 38\.5px \* var\(--z\)\)/);
+    assert.deepEqual(ground.content[1], reply.content[1]);
+    assert.notEqual(ground.content[3].data, reply.content[3].data);
+    assert.deepEqual(
+      readFileSync(join(cwd, ground.details.character)),
+      readFileSync(join(cwd, reply.details.character)),
+    );
     assert.deepEqual([pair.width, pair.height], [672, 303]);
     assert.match(reply.details.character, /bee\.mounted\.png$/);
     const character = decodePng(

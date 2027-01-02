@@ -50,12 +50,14 @@ export type MountOptions = {
   xOffset?: number;
   yOffset?: number;
   actions?: object;
+  onGround?: boolean;
 };
 
 function describeMount(
   parts: { slot: string; path: string }[],
   action: string,
   zoom: [string, string],
+  groundY?: number,
 ) {
   return [
     [
@@ -73,6 +75,9 @@ function describeMount(
       `Image 2 (${zoom[1]}): The same character before and after mounting.`,
       "Left: Unmounted.",
       "Right: Riding your mount.",
+      ...(groundY === undefined
+        ? []
+        : ["The ground line stays at the unmounted character’s feet."]),
       "",
       "Check the rider position, size and layer order.",
       "Adjust the artwork or offsets if needed.",
@@ -178,6 +183,7 @@ export async function previewWearable(
     layerFrame: number;
     zoom: [string, string];
     sequences?: { label: string; frames: number[] }[];
+    groundY?: number;
   }>(
     { cwd: root, images, mount, appearance, frame },
     signal,
@@ -191,6 +197,7 @@ export async function previewWearable(
         wearable,
         Object.keys(mount.actions ?? {})[0] ?? "mount",
         result.zoom,
+        result.groundY,
       )
     : describeImages(root, wearable, images, result.zoom, result.layerFrame, frame);
   const preview = {
@@ -218,6 +225,7 @@ export async function previewWearable(
       strip,
       cells: result.cells,
       sequences: result.sequences,
+      groundY: result.groundY,
     },
   );
   const card = publishArtOutput(

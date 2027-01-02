@@ -6,7 +6,7 @@ import {
   vanillaContentDirs,
   vanillaImagePath,
 } from "../../.pi/lib/game-paths.ts";
-import { previewStrip } from "../../.pi/lib/art-context.ts";
+import { bottomMargin, previewStrip } from "../../.pi/lib/art-context.ts";
 import { overlay } from "../../.pi/lib/art-wear.ts";
 import { decodePng, encodePng } from "../../.pi/lib/art-png.ts";
 import { newImage, blitNearest, cropPixels } from "../../.pi/lib/static-art.ts";
@@ -184,9 +184,25 @@ export async function inspectionImages(
   return { ...characterPreview(pieces, bare, frames[index][0]), layerFrame: index };
 }
 
-function characterPreview(pieces, bare, character) {
+function characterPreview(pieces, bare, character, groundY) {
   const layers = previewStrip(pieces);
-  const pair = previewStrip([bare, character]);
+  let views = [bare, character];
+  if (groundY !== undefined) {
+    const size = [bare.width, bare.height];
+    const stage = newImage(...size);
+    const stride = bare.width * 4;
+    stage.rgba.fill(Buffer.from("a6bed2ff", "hex"), 0, groundY * stride);
+    stage.rgba.fill(
+      Buffer.from("809786ff", "hex"),
+      groundY * stride,
+      (groundY + 2) * stride,
+    );
+    stage.rgba.fill(Buffer.from("694b37ff", "hex"), (groundY + 2) * stride);
+    views = views.map((view) =>
+      overlay(size, [{ frame: 0 }, { frame: 1 }], [stage, view]),
+    );
+  }
+  const pair = previewStrip(views);
   return {
     equipment: layers.image,
     comparison: pair.image,
@@ -287,6 +303,7 @@ export async function mountPreview(parts, read, options) {
     xOffset = 1,
     yOffset = 4,
     actions = {},
+    onGround = false,
   } = options;
   const entries = Object.entries(parts);
   const { width: w, height } = entries[0][1];
@@ -329,6 +346,8 @@ export async function mountPreview(parts, read, options) {
   ];
   const at = (dy) => [cx - 29, bottom - 58 - dy];
   const bare = overlay(size, [{ offset: at(0) }], [base]);
+  const margin = onGround ? bottomMargin(bare) : undefined;
+  const groundY = margin === undefined ? undefined : bare.height - margin;
   const film = newImage(size[0] * frames, size[1] * 3);
   const cells = [];
   let inspection;
@@ -351,7 +370,7 @@ export async function mountPreview(parts, read, options) {
       ),
     );
     if (i === first) {
-      inspection = characterPreview(pieces, bare, mounted);
+      inspection = characterPreview(pieces, bare, mounted, groundY);
     }
   }
   return {
@@ -360,5 +379,6 @@ export async function mountPreview(parts, read, options) {
     cells,
     ...inspection,
     sequences,
+    groundY,
   };
 }

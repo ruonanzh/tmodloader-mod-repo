@@ -131,29 +131,13 @@ of the same character.
 
 ## Preview and deliver
 
-Example: check a zombie that walks on the ground.
-
-`preview_2d_asset`
-
-```json
-{"type":"on_ground","source":"your_mods/frost/.preview/zombie_v1.png","frames":3}
-```
-
-Example: check a large boss that walks on the ground.
-
-`preview_2d_asset`
-
-```json
-{"type":"on_ground","source":"your_mods/forest/.preview/boar_v1.png","frames":16}
-```
-
 Keep the game draw scale at 1.
 For default NPC drawing at scale 1, set `DrawOffsetY` to the
 standing frame's bottom margin in the final PNG minus 4 pixels.
 
 Use `preview_2d_asset` to check the finished animation.
 
-Example: preview a recolored zombie.
+Example: preview a recolored zombie that walks on the ground.
 
 `preview_2d_asset`
 
@@ -161,6 +145,7 @@ Example: preview a recolored zombie.
 {
   "type": "animation",
   "source": "your_mods/frost/.preview/zombie_v1.png",
+  "onGround": true,
   "frames": 3
 }
 ```
@@ -173,6 +158,7 @@ Example: preview a boss with walking and charging actions.
 {
   "type": "animation",
   "source": "your_mods/forest/.preview/boar_v1.png",
+  "onGround": true,
   "frames": 16,
   "actions": {
     "Walk": [0,1,2,3,4,5,6,7],

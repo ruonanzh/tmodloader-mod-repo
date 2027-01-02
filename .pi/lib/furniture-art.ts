@@ -1,5 +1,11 @@
-import { furniturePreview } from "./art-context.ts";
-import { basename, dirname, extname, join } from "node:path";
+import { bottomMargin, furniturePreview, previewGrid } from "./art-context.ts";
+import { readFileSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { extractedKey } from "./asset-frames.ts";
+import { previewImage } from "./art-image.ts";
+import { overlay } from "./art-wear.ts";
+import { guideScene, loadItemStage } from "./item-stage.ts";
+import { furniturePlacements } from "./terrain-frames.ts";
 import { Type } from "typebox";
 import { renderArtCard } from "../../tools/art-card/render.ts";
 import { decodePng, encodePng, type PngImage } from "./art-png.ts";
@@ -12,6 +18,7 @@ import {
   publishArtwork,
   withTilePreview,
   publishArtOutput,
+  readArtReference,
   readChecked,
   readRequired,
 } from "./art-tool-files.ts";
@@ -56,6 +63,11 @@ export function furnitureLayout(p: Options) {
   return { width, height, columns, rows, states };
 }
 type Layout = ReturnType<typeof furnitureLayout>;
+
+export function stateLayout(columns: number, rows: number) {
+  return `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`;
+}
+
 // Aim for one megapixel. Round up the short side in 64 px steps.
 // Limit only the Ark canvas ratio, never the footprint in the game.
 export function furnitureCanvas({
@@ -128,36 +140,30 @@ function transfer(
     }
 }
 
-function card(
-  name: string,
-  png: Buffer,
-  layout: Layout,
-  icon?: Buffer,
-  original?: Buffer,
-) {
-  const sheet = decodePng(png);
+function unpack(sheet: PngImage, layout: Layout) {
   const { width, height, columns, rows, states } = layout;
   if (
     sheet.width < width * columns * 18 - 2 ||
     sheet.height < height * rows * 18 - 2
   )
     throw Error("INVALID_LAYOUT");
-  const frames = states.map((_, i) => {
+  return states.map((_, i) => {
     const frame = newImage(width * 16, height * 16);
     transfer(sheet, frame, layout, i, false);
     return frame;
   });
-  const views = frames.map((frame, i) => ({
-    label: states[i],
-    png: encodePng(frame),
-  }));
-  const html = renderArtCard(name, original, png, 4, undefined, undefined, {
-    width,
-    height,
-    icon,
-    views,
+}
+
+function card(name: string, png: Buffer, layout: Layout, frames: PngImage[],
+  icon?: Buffer, original?: Buffer, scenes?: PngImage[]) {
+  return renderArtCard(name, original, png, 4, undefined, undefined, {
+    width: layout.width, height: layout.height, icon,
+    views: frames.map((frame, i) => ({
+      label: layout.states[i],
+      png: encodePng(frame),
+      scene: scenes && encodePng(scenes[i]),
+    })),
   });
-  return { html, artPreview: furniturePreview(frames, states) };
 }
 export async function generateFurniture(
   root: string,
@@ -211,10 +217,11 @@ export async function generateFurniture(
   });
   const tile = encodePng(sheet),
     item = encodePng(icon);
-  const { html, artPreview } = card(
+  const html = card(
     out ? basename(out, extname(out)) : "Furniture",
     tile,
     layout,
+    frames,
     item,
     raw,
   );
@@ -222,7 +229,7 @@ export async function generateFurniture(
   return withTilePreview(root, {
     ok: true,
     furniture: layout,
-    artPreview,
+    artPreview: furniturePreview(frames, states),
     ...publishArtwork(root, mod, out, tile, html, item),
   });
 }
@@ -263,23 +270,107 @@ export function finishFurniture(
   );
 }
 
-export function previewFurniture(
+function itemLayout(itemId: number) {
+  const file = new URL("../../docs/game-data/items.tsv", import.meta.url);
+  const [header, ...rows] = readFileSync(file, "utf8").split(/\r?\n/);
+  const row = rows.find(line => line.startsWith(itemId + "\t"))?.split("\t");
+  if (!row) return;
+  const columns = header.split("\t");
+  return { key: "Images/Tiles_" + row[columns.indexOf("createTile")], style: Number(row[columns.indexOf("placeStyle")]) };
+}
+
+// Place cells on the world grid, retaining overhangs such as workbench legs.
+function assembled(sheet: PngImage, key: string, style: number) {
+  const tile = /^Images\/Tiles_(\d+)$/.exec(key);
+  if (!tile) return;
+  const pose = furniturePlacements(Number(tile[1])).find(p => p.style === style);
+  if (!pose) return;
+  const parts = pose.cells.map(({ rect: [x, y, w, h, top] }, i) => ({
+    x, y, w, h,
+    left: i % pose.width * 16 - Math.floor((w - 16) / 2),
+    top: Math.floor(i / pose.width) * 16 + top,
+  }));
+  // A single style cropped from a long sheet has a new source origin.
+  const full = parts.every(p => p.x + p.w <= sheet.width && p.y + p.h <= sheet.height);
+  const x0 = full ? 0 : Math.min(...parts.map(p => p.x));
+  const y0 = full ? 0 : Math.min(...parts.map(p => p.y));
+  if (parts.some(p => p.x - x0 < 0 || p.y - y0 < 0 ||
+      p.x - x0 + p.w > sheet.width || p.y - y0 + p.h > sheet.height)) return;
+  const left = Math.min(0, ...parts.map(p => p.left));
+  const top = Math.min(0, ...parts.map(p => p.top));
+  const width = Math.max(pose.width * 16, ...parts.map(p => p.left + p.w)) - left;
+  const height = Math.max(pose.height * 16, ...parts.map(p => p.top + p.h)) - top;
+  const frame = overlay([width, height], parts.map(p => ({
+    source: key, crop: [p.x - x0, p.y - y0, p.w, p.h], offset: [p.left - left, p.top - top],
+  })), [], () => sheet);
+  const layout = furnitureLayout({ tileSize: [pose.width, pose.height] });
+  const facing = pose.direction === "None" ? "" : " · " + pose.direction;
+  return { layout, frames: [frame], label: `Layout: ${key} · style ${style}${facing}` };
+}
+
+export async function previewFurniture(
   root: string,
   mod: string,
-  p: Options & { source: string },
+  p: Options & { source: string; layoutKey?: string; itemId?: number; onGround?: boolean },
+  signal?: AbortSignal,
 ) {
-  const path = modFile(root, mod, p.source, ".png");
+  const png = readArtReference(root, mod, p.source);
+  const path = resolve(root, p.source.replaceAll("\\", "/"));
   const name = basename(path, extname(path));
+  const sheet = decodePng(png);
+  const original = extractedKey(root, path);
+  const item = p.itemId === undefined ? undefined : itemLayout(p.itemId);
+  const key = p.layoutKey ?? item?.key ?? original;
+  let result;
+  if (p.tileSize) {
+    const layout = furnitureLayout(p);
+    result = { layout, frames: unpack(sheet, layout), label: stateLayout(layout.columns, layout.rows) };
+  } else if (key && (p.itemId === undefined || item)) {
+    result = assembled(sheet, key, item?.style ?? 0);
+  }
+  if (!result) {
+    const image = await previewImage(root, () => mod, p.source, png, sheet, {}, signal);
+    return {
+      ...image, ok: true, path: portablePath(root, path), width: sheet.width, height: sheet.height,
+      notes: [...image.notes, "NOTE: Furniture layout unavailable. Showing the complete sheet."],
+    };
+  }
+  const { layout: furniture, frames, label } = result;
   const sibling = join(dirname(path), name + ".item.png");
-  const icon = readChecked(root, sibling);
-  const furniture = furnitureLayout(p);
-  const png = readRequired(root, path);
-  const { html, artPreview } = card(name, png, furniture, icon);
+  const icon = original ? undefined : readChecked(root, sibling);
+  const stage = p.onGround ? await loadItemStage(root, mod, signal, "guide") : undefined;
+  const scenes = stage?.guide ? frames.map(frame => guideScene(stage, frame)!) : undefined;
+  const html = card(name, png, furniture, frames, icon, undefined, scenes);
+  const grid = previewGrid(frames);
+  const multiple = frames.length > 1;
+  const margin = bottomMargin(frames[0]);
+  const caption = [
+    label,
+    `Footprint: ${furniture.width} × ${furniture.height} tiles`,
+    `Assembled size: ${frames[0].width} × ${frames[0].height} px`,
+    margin === undefined ? "" : `Bottom transparent margin${multiple ? " (state 1)" : ""}: ${margin} px`,
+    grid.reduction,
+    `Image 1: ${multiple ? "All states" : "Assembled furniture"} at ${grid.zoom} zoom.${grid.order}`,
+    ...furniture.states.map((s, i) => multiple ? (i + 1) + ". " + s : s),
+  ].filter(Boolean).join("\n");
+  const artPreview = [{ image: grid.image, caption }];
+  const notes = original ? [] : gridNotes(p.source, png);
+  if (scenes) {
+    const comparison = previewGrid([scenes[0]]);
+    artPreview.push({
+      image: comparison.image,
+      caption: `Image 2: Ground comparison at ${comparison.zoom} zoom.\n` +
+        `Left: the vanilla Guide NPC. Right: ${multiple ? "state 1" : "the assembled furniture"}.\n` +
+        "The ground is a size reference. This preview does not apply your mod’s drawing code.",
+    });
+  } else if (p.onGround) notes.push("NOTE: The Guide comparison is unavailable.");
+  signal?.throwIfAborted();
   return withTilePreview(root, {
     ok: true,
-    notes: gridNotes(p.source, png),
+    notes,
     artPreview,
     furniture,
+    assembled: true,
     path: portablePath(root, path),
     item: icon ? portablePath(root, sibling) : undefined,
     card: publishArtOutput(

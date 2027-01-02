@@ -117,15 +117,14 @@ For layered previews, composite from back to front. Check timing, dyes, alignmen
 
 ## Compare a frame with the Guide
 
-Use `preview_2d_asset` to inspect one frame without
-creating an Art Card.
+With `animation`, use `frame` only for a single pose. This creates no Art Card or APNG.
 
 Example: check frame 3 of an eight-frame walk cycle.
 
 `preview_2d_asset`
 
 ```json
-{"type":"on_ground","source":"<sprite_sheet_png>","frames":8,"frame":3}
+{"type":"animation","source":"<sprite_sheet_png>","frames":8,"frame":3,"onGround":true}
 ```
 
 The comparison keeps the original facing direction.
@@ -162,12 +161,12 @@ Example: play a four-frame flight cycle.
 `preview_2d_asset`
 
 ```json
-{"type":"animation","source":"your_mods/star/.preview/bat_v1.png","frames":4,"duration":0.4}
+{"type":"animation","source":"your_mods/star/.preview/bat_v1.png","frames":4,"duration":0.4,"onGround":false}
 ```
 
 The first preview shows all frames in sheet order.
 
-When game textures are available, the second preview
+With `onGround` and game textures, the second preview
 shows the Guide and frame 0 at the same pixel scale.
 Compare their visible size and facing direction.
 

@@ -42,6 +42,14 @@ Example: inspect an attached PNG before a project is bound.
 }
 ```
 
+Example: compare one character PNG with the Guide before a project is bound.
+
+`preview_2d_asset`
+
+```json
+{"type":"animation","source":"<player_attachment_path>","frame":0,"onGround":true}
+```
+
 After binding the project, use `preview_2d_asset` to inspect
 and save the original PNG.
 
@@ -186,8 +194,8 @@ Use `generate_2d_asset` for requested AI artwork, offline finishing and video re
 Use `process_2d_asset` for recoloring, pixel grid repair, optional outlines, item animation and video frame selection.
 Use `preview_2d_asset` with `type: "image"` to check a PNG or a complete sprite sheet.
 For exact drawing coordinates, see [individual frames and the pixel grid](../2d-drawing/SKILL.md#inspect-one-frame).
-Use `type: "on_ground"` to compare visible size and facing with the Guide.
-Use `type: "animation"` to play an existing sprite sheet.
+Use `animation` to play a character sheet. Add `frame` to inspect one pose without a card.
+Use `onGround` for a ground comparison with `animation`, `furniture` or `mount`.
 Use the matching art type for an Art Card.
 
 Reuse the Art Card returned by an art tool when it already
@@ -196,10 +204,9 @@ shows the selected artwork.
 | Type | Artwork | Generate | Process | Preview |
 |---|---|:---:|:---:|:---:|
 | `image` | General artwork | Yes | Yes | Yes |
-| `on_ground` | Ground comparison | No | No | Yes |
 | `item` | Static item icons | Yes | Yes | Yes |
 | `animated_item` | Animated item icons | Yes | Yes | Yes |
-| `animation` | Existing character animations | No | No | Yes |
+| `animation` | Character poses and animations | No | No | Yes |
 | `food` | Food sheets | Yes | Yes | Yes |
 | `furniture` | Furniture | Yes | Yes | Yes |
 | `block` | Terrain blocks | Yes | Yes | Yes |

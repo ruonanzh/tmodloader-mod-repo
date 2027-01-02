@@ -19,7 +19,7 @@ import { finishPng, previewImage } from "./art-image.ts";
 import { guideScene, loadItemStage } from "./item-stage.ts";
 import { cropPixels, gridNotes, subjectBounds } from "./static-art.ts";
 import { finishAnimatedItem, processAnimatedItem } from "./animated-item.ts";
-import { finishFurniture, previewFurniture } from "./furniture-art.ts";
+import { finishFurniture, previewFurniture, stateLayout } from "./furniture-art.ts";
 import { finishBlock, previewBlock } from "./block-art.ts";
 import { processVideo } from "./video-animation.ts";
 import { finishFirstFrame } from "./first-frame.ts";
@@ -60,6 +60,7 @@ async function groundPreview(
   sheet: PngImage,
   frames = 1,
   frame = 0,
+  onGround = true,
   signal?: AbortSignal,
 ) {
   const width = sheet.width, height = sheet.height / frames;
@@ -83,8 +84,8 @@ async function groundPreview(
   const bounds = subjectBounds([cell], 0);
   const [, top, visibleWidth, visibleHeight] = bounds;
   const bottomMargin = height - top - visibleHeight;
-  const stage = await loadItemStage(root, () => findBoundMod(ctx, root, {}), signal, "guide");
-  const scene = stage?.guide ? guideScene(stage, cropPixels(cell, bounds)) : undefined;
+  const stage = onGround && await loadItemStage(root, () => findBoundMod(ctx, root, {}), signal, "guide");
+  const scene = stage && stage.guide ? guideScene(stage, cropPixels(cell, bounds)) : undefined;
   const { image, zoom } = previewGrid([scene ?? cell]);
   info.push(
     `Visible size: ${visibleWidth} × ${visibleHeight} px`,
@@ -100,7 +101,8 @@ async function groundPreview(
       "This preview does not apply your mod's drawing code.",
     );
   } else {
-    info.push("NOTE: The Guide comparison is unavailable.", `Showing the selected frame at ${zoom}.`);
+    if (onGround) info.push("NOTE: The Guide comparison is unavailable.");
+    info.push(`Showing the selected frame at ${zoom}.`);
   }
   return { ...result, visibleWidth, visibleHeight, bottomMargin, imagePreview: image };
 }
@@ -123,6 +125,7 @@ export async function previewArtwork(
     source: string | WornTextures;
     key?: string;
     layoutKey?: string;
+    itemId?: number;
     grid?: boolean;
     compareKey?: string;
     appearance?: Appearance;
@@ -139,14 +142,14 @@ export async function previewArtwork(
   if (out !== undefined && type !== "image") throw Error("INVALID_ACTION");
   // The workspace and extracted PNG can use different aliases of the same Mac directory.
   const source =
-    (type === "image" || type === "on_ground" || type === "animation" ||
+    (type === "image" || type === "on_ground" || type === "animation" || type === "furniture" ||
       type === "block" || type === "grass" || type === "wall") &&
     typeof input.source === "string" &&
     isAbsolute(input.source) &&
     input.source.startsWith(resolve(ctx.cwd) + sep)
       ? portablePath(resolve(ctx.cwd), input.source)
       : input.source;
-  if (type === "image" || type === "on_ground") {
+  if (type === "image" || type === "on_ground" || (type === "animation" && input.frame !== undefined)) {
     if (typeof source !== "string" || !source) throw Error("INVALID_PATH");
     const root = realpathSync.native(ctx.cwd);
     const target = out === undefined
@@ -157,8 +160,8 @@ export async function previewArtwork(
       ? readRequired(isAbsolute(source) ? dirname(source) : root, resolve(root, source))
       : readArtReference(root, () => findBoundMod(ctx, root, {}), source);
     const image = decodePng(bytes);
-    if (type === "on_ground")
-      return groundPreview(ctx, root, image, input.frames, input.frame, signal);
+    if (type !== "image")
+      return groundPreview(ctx, root, image, input.frames, input.frame, input.onGround, signal);
     const { width, height } = image;
     const path = isAbsolute(source) ? source : portablePath(root, resolve(root, source));
     const preview = await previewImage(root, () => findBoundMod(ctx, root, {}), path, bytes, image, input, signal);
@@ -212,7 +215,7 @@ export async function previewArtwork(
     const margins = animationMargins(cells);
     const grid = previewGrid(cells);
     const name = basename(source, extname(source));
-    const stage = await loadItemStage(root, mod, signal, "guide");
+    const stage = input.onGround === false ? undefined : await loadItemStage(root, mod, signal, "guide");
     signal?.throwIfAborted();
     const html = renderArtCard(
       name,
@@ -225,6 +228,7 @@ export async function previewArtwork(
         width,
         height,
         frameCount: frames,
+        onGround: input.onGround,
         bottomMargin: margins.range,
         baseline: margins.baseline,
         stage,
@@ -309,7 +313,7 @@ export async function previewArtwork(
   if (type === "block" || type === "grass" || type === "wall")
     return previewBlock(root, mod, source, type, input.layoutKey, signal);
   if (type === "furniture")
-    return previewFurniture(root, mod, { ...input, source });
+    return previewFurniture(root, mod, { ...input, source }, signal);
   if (type !== "item" && type !== "food") throw Error("INVALID_PREVIEW");
   if (
     Object.entries(input).some(
@@ -947,14 +951,14 @@ export async function artReply(
           "Texture repeat: 4 × 4 tiles",
           `Sheet layout: 4 × 4 pages, 288 × ${details.pageHeight ?? 270} pixels per page.`,
         );
-      } else {
+      } else if (!details.assembled) {
         const { width, height, columns, rows } = details.furniture as Record<
           string,
           number
         >;
         info.push(
           `Tile size: ${width} × ${height}`,
-          `State layout: ${columns} column${columns === 1 ? "" : "s"} × ${rows} row${rows === 1 ? "" : "s"}`,
+          stateLayout(columns, rows),
           "Tile layout: 16 × 16 pixels per cell, 2 pixels between cells.",
         );
       }

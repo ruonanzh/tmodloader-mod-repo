@@ -39,7 +39,7 @@ ${item.clipped ? '<p class="notice">Some pixels fall outside the preview. Check 
 type Furniture = {
   width: number;
   height: number;
-  views: { label: string; png: Buffer }[];
+  views: { label: string; png: Buffer; scene?: Buffer }[];
   icon?: Buffer;
 };
 
@@ -48,8 +48,7 @@ function furnitureViews(
   original: Buffer | undefined,
   asset: Buffer,
 ) {
-  const w = width * 16,
-    h = height * 16;
+  const { width: w, height: h } = readPngSize(views[0].png);
   const selectors =
     views.length === 1
       ? ""
@@ -61,9 +60,11 @@ function furnitureViews(
           .join("");
   const panels = views
     .map(
-      ({ label, png }) => `<div class="sprite">
+      ({ label, png, scene }) => `<div class="sprite">
     <p>${escape(label)}</p>
-    <div class="scene">${img(png, w * 4, h * 4, label)}</div>
+    <div class="scene">${scene
+      ? img(scene, readPngSize(scene).width * 4, readPngSize(scene).height * 4, label)
+      : img(png, w * 4, h * 4, label)}</div>
     <div class="actual">${img(png, w, h, label)} <small>1×</small></div>
   </div>`,
     )
@@ -94,6 +95,7 @@ function furnitureViews(
 .sprite{display:${selectors ? "none" : "block"}}.sprite p{color:var(--accent)}
 .scene{background:linear-gradient(#273d5a,#526985);padding:14px 0 0;border-radius:8px;overflow:auto}
 .scene:after{content:"";display:block;height:20px;border-top:4px solid #bc9056;background:repeating-linear-gradient(90deg,#714630 0 58px,#503426 58px 62px)}
+${views[0].scene ? ".scene{background:transparent;padding:0}.scene:after{display:none}" : ""}
 .art-card .sources img{max-height:340px;object-fit:contain}
 @container(max-width:630px){.art-card .furniture{grid-template-columns:1fr}}
 ${rules}
@@ -230,6 +232,7 @@ type SheetMotion = MotionStage & {
   width: number;
   height: number;
   frameCount: number;
+  onGround?: boolean;
   duration?: number;
   sequences: { label: string; frames: number[] }[];
   guide?: Buffer;
@@ -261,6 +264,8 @@ function motionViews(m: Motion | SheetMotion, sheet: Buffer) {
     ? `--world:url(data:image/png;base64,${encodePng(stage.world).toString("base64")});--sky:#${stage.world.rgba.toString("hex", 0, 3)};`
     : "";
   const scene = (scale: number, companion?: Buffer) => {
+    if ("frameCount" in m && m.onGround === false)
+      return `<div style="margin:auto">${sprite(scale)}</div>`;
     const size = companion && readPngSize(companion);
     const offset = baseline * scale;
     const floor = Math.max(offset, Math.min(34, 12 * scale));
@@ -354,7 +359,8 @@ ${rules}
 .sheet-motion:has([name=pose][value=pause]:checked){animation-play-state:paused}
 .motion.sheet-motion .motion-sprite{animation:none;background-position:0 calc(var(--cell) * ${100 / Math.max(1, n - 1)}%)}
 ${indices.map((i) => `.motion.sheet-motion:has([name=pose][value="${i}"]:checked){animation:none;--cell:${i}}`).join("\n")}
-.sheet-motion .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet-motion .pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,${w * zoom + 34}px),1fr))}
+.sheet-motion .screen{max-height:none}
 .sheet-motion .pair section:last-child .motion-sprite{transform:scaleX(-1)}
 .sheet-motion details{overflow:auto}
 .sheet-motion summary{cursor:pointer;color:var(--accent)}
@@ -388,6 +394,7 @@ ${controls}</section></div>
 
 type Wearable = {
   sequences?: { label: string; frames: number[] }[];
+  groundY?: number;
   worn: { slot: string; name: string; png: Buffer }[];
   strip: Buffer;
   cells: Record<string, number[]>[];
@@ -408,7 +415,7 @@ export function wearableActions(worn: Wearable["worn"]) {
   return actions;
 }
 
-function wearableViews(bare: Buffer, { worn, strip, cells, sequences }: Wearable) {
+function wearableViews(bare: Buffer, { worn, strip, cells, sequences, groundY }: Wearable) {
   const mount = !!sequences;
   const { width, height } = readPngSize(bare);
   const options = (name: string, labels: string[], selected: number) =>
@@ -466,7 +473,8 @@ ${selector(label)}{animation:${name} ${frames.length * ms}ms steps(1,end) infini
 .wear .lineup{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .wear figure{margin:0;flex:1 1 calc(${width}px * var(--z));min-width:0;text-align:center}
 .wear figcaption{padding:7px;background:var(--panel);border-radius:8px 8px 0 0}
-.wear figure div{display:grid;justify-content:safe center;align-items:center;min-height:160px;overflow:auto;background:#a6bed2;border-radius:0 0 8px 8px}
+.wear figure div{display:grid;justify-content:safe center;align-items:center;min-height:160px;overflow:auto;background:#a6bed2;border-radius:0 0 8px 8px}${groundY === undefined ? "" : `
+.wear figure div{--floor-y:calc(50% + ${groundY - height / 2}px * var(--z));--edge-y:calc(var(--floor-y) + 2px * var(--z));background:linear-gradient(to bottom,#a6bed2 0 var(--floor-y),#809786 var(--floor-y) var(--edge-y),#694b37 var(--edge-y) 100%)}`}
 ${motion}
 ${cells.map((_, i) => `${selector(i)}{${pose(i)}}`).join("\n")}
 .art-card .wear:has(input[type=checkbox][name=pause]:checked){animation-play-state:paused}

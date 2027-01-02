@@ -7,16 +7,15 @@ export default function register(pi: ExtensionAPI) {
     name: "preview_2d_asset",
     label: "Preview Terraria artwork",
     description:
-      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Use out to save the complete original PNG in the bound project.\n\nUse on_ground to compare a PNG or one sprite sheet frame with the vanilla Guide NPC at the same pixel scale. It returns one inline image, the visible size and the bottom transparent margin. It creates no Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play an existing vertical sprite sheet. The first image shows all frames. The second compares frame 0 with the vanilla Guide NPC at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For animation and animated_item, the APNG preview shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse block, grass or wall to preview connected terrain. Use layoutKey when the PNG follows a vanilla texture layout. Generated terrain sheets use their own layout. Furniture, block, grass and wall previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
+      "Use image to inspect a PNG, a complete sprite sheet or one frame. Long sheets with a known layout can wrap into rows. Use grid to locate pixels. Use compareKey for a comparison at the same scale. The two PNGs can have different dimensions. Image returns one inline preview with a target short side of 256 pixels and a maximum edge of 2000 pixels. The grid check uses the input pixels before scaling. Use out to save the complete original PNG in the bound project.\n\nUse onGround for a ground comparison in animation, furniture or mount previews. Use animation with frame to inspect one pose or a single PNG without creating an Art Card.\n\nCreate an Art Card for items, food, furniture, blocks, grass, walls, animations, equipment and mounts. Use find_game_asset to inspect original game textures.\n\nUse animation to play a vertical sprite sheet. The first image shows all frames. With onGround, the second image compares frame 0 with the Guide at the same pixel scale when game textures are available. Use animated_item for animated inventory icons. For both types, the APNG shows the first action with multiple frames. The Art Card keeps all actions.\n\nUse furniture for an assembled sprite. Use itemId for a vanilla style, layoutKey for a vanilla layout, or tileSize and optional states for a custom layout. Use block, grass or wall for connected terrain. Furniture and terrain previews also save a separate preview PNG.\n\nUse wearable to preview equipment, hairstyles and player body parts. Use mount to preview riding. Both return two images with their zoom levels. Mount saves a character PNG. Wearable saves an Art Card, a character PNG and an APNG preview. With wearable and frame, return only the two inline images.\n\nThe first image shows the individual layers. The second compares the character before and after the changes.",
     promptSnippet:
       "Check and save original PNGs, compare sprites with the Guide, play sprite sheets, preview character appearance and mounts, and create Art Cards offline.",
     promptGuidelines: [
-      "Use preview_2d_asset with image to inspect a PNG or sprite sheet. Use out to keep a copy of a player attachment. Use on_ground to check visible size, facing and bottom margins. Use the matching art type to create an Art Card.",
+      "Use preview_2d_asset with image to inspect a PNG or sprite sheet. Use out to keep a copy of a player attachment. Use the matching art type for an Art Card. Set onGround to true to compare the sprite with the ground.",
     ],
     parameters: Type.Object({
       type: Type.Union([
         Type.Literal("image"),
-        Type.Literal("on_ground"),
         Type.Literal("item"),
         Type.Literal("animated_item"),
         Type.Literal("animation"),
@@ -37,7 +36,19 @@ export default function register(pi: ExtensionAPI) {
       layoutKey: Type.Optional(
         Type.String({
           description:
-            "Optional. For block, grass and wall only. Use the framing rules of this vanilla texture. For example, Images/Tiles_38 or Images/Wall_179.",
+            "Optional. For furniture, block, grass and wall. Use the layout of a vanilla texture such as Images/Tiles_18. For furniture, the style defaults to 0 unless itemId selects a style.",
+        }),
+      ),
+      itemId: Type.Optional(
+        Type.Integer({
+          description:
+            "Optional. For furniture only. Use a vanilla item ID to select its tile and style. If you also supply layoutKey, use that layout with the selected style.",
+        }),
+      ),
+      onGround: Type.Optional(
+        Type.Boolean({
+          description:
+            "Optional. Defaults to true for animation and false for furniture and mount. Show the Guide beside the selected frame or assembled furniture. For mount, show the same ground line before and after mounting.",
         }),
       ),
       compareKey: Type.Optional(
@@ -80,7 +91,7 @@ export default function register(pi: ExtensionAPI) {
         ],
         {
           description:
-            "A project PNG. For image and on_ground, you can also supply an absolute path to a local PNG or chat attachment. For wearable, supply PNG paths by equipment slot. Use hair and hairAlt for normal and under-hat hairstyles. Use player to replace base player textures by their original texture names. For mounts, supply PNG paths by layer. Image, on_ground, animation, wearable, mount, block, grass and wall previews also accept extracted game textures.",
+            "A project PNG. For image or animation with frame, you can also supply an absolute path to a local PNG or chat attachment. For wearable, supply PNG paths by equipment slot. Use hair and hairAlt for normal and under-hat hairstyles. Use player to replace base player textures by their original texture names. For mounts, supply PNG paths by layer. Image, animation, wearable, mount, furniture, block, grass and wall previews also accept extracted game textures.",
         },
       ),
       appearance: Type.Optional(
@@ -138,12 +149,12 @@ export default function register(pi: ExtensionAPI) {
           minItems: 2,
           maxItems: 2,
           description:
-            "Required for furniture. Width and height in world tiles.",
+            "Optional. For furniture only. Required for a custom grid. Supply the width and height of one state in world tiles.",
         }),
       ),
       states: Type.Optional(
         Type.Array(Type.String(), {
-          description: "Furniture state descriptions in display order.",
+          description: "Optional. For furniture with tileSize only. List the states in display order. Defaults to one state.",
         }),
       ),
       frames: Type.Optional(
@@ -151,14 +162,14 @@ export default function register(pi: ExtensionAPI) {
           minimum: 1,
           maximum: 64,
           description:
-            "Total frame count in the sprite sheet. For image, supply the row count of a custom vertical sheet with equal cells. This count takes priority over key. Required for animation and uncached animated items. For on_ground, the default is 1. For mounts, include the frame gaps in the sheet height.",
+            "Optional. Total frame count. Required for a full animation and uncached animated items. With animation and frame, defaults to 1 for a single PNG. For image, the row count of a custom vertical sheet takes priority over key. For mounts, include the frame gaps in the sheet height.",
         }),
       ),
       frame: Type.Optional(
         Type.Integer({
           minimum: 0,
           description:
-            "Optional. For image, on_ground and wearable only. Use a zero-based frame index for image or on_ground. Defaults to the complete PNG for image and frame 0 for on_ground. For wearable, use a player pose number (0–19). Without frame, the two images show pose 0.",
+            "Optional. For image, animation and wearable only. Use a zero-based frame index for image or animation. With animation, return only the selected frame comparison or image. For wearable, select a player pose (0–19) and return only the two inline images. Without frame, show the full image or animation, or use pose 0 for wearable.",
         }),
       ),
       grid: Type.Optional(
@@ -207,7 +218,7 @@ export default function register(pi: ExtensionAPI) {
               minItems: 1,
             }),
             description:
-              "Animation or mount actions in display order. Use zero-based frame numbers. Repeat a number to hold a pose.",
+              "Optional. For a full animation or mount. List actions in display order. Use zero-based frame numbers. Repeat a number to hold a pose. Defaults to sheet order.",
           },
         ),
       ),
@@ -215,7 +226,7 @@ export default function register(pi: ExtensionAPI) {
         Type.Number({
           exclusiveMinimum: 0,
           description:
-            "Optional. For animation and animated_item only. Seconds per loop. Animation defaults to 10 FPS. Required for uncached animated items.",
+            "Optional. For a full animation or animated_item only. Seconds per loop. Animation defaults to 10 FPS. Required for uncached animated items.",
         }),
       ),
     }),

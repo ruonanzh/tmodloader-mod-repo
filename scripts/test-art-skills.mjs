@@ -71,7 +71,9 @@ test('Art overview uses examples to find and compare vanilla references', () => 
   const images = calls.filter(p => p.type === 'image' && !p.action)
   assert.ok(images.some(p => p.source === '<player_attachment_path>' && !p.out))
   assert.ok(images.some(p => p.source === '<player_attachment_path>' && p.out?.startsWith('your_mods/')))
-  assert.ok(calls.every(p => images.includes(p) || p.action === 'search' || (p.action === 'preview' && p.keys)))
+  const poses = calls.filter(p => p.type === 'animation' && !p.action)
+  assert.ok(poses.some(p => p.source === '<player_attachment_path>' && p.frame === 0 && p.onGround && !p.out))
+  assert.ok(calls.every(p => images.includes(p) || poses.includes(p) || p.action === 'search' || (p.action === 'preview' && p.keys)))
   for (const name of [...pages.map(n => '2d-' + n), 'mod-creator', 'mod-page']) {
     assert.ok(text.includes('](../' + name + '/SKILL.md)'), name)
   }
@@ -302,12 +304,14 @@ test('each art JSON example names its tool directly above the block', () => {
   }
 })
 
-test('ground references use on_ground without requesting files or cards', () => {
-  for (const name of ['sheet', 'npc', 'town-npc', 'mount', 'projectile', 'tile']) {
-    const calls = examples(read('2d-' + name)).filter(p => p.type === 'on_ground')
+test('ground comparisons use the layout of the previewed artwork', () => {
+  for (const name of ['art', 'sheet', 'npc', 'town-npc', 'mount', 'projectile', 'tile']) {
+    const calls = examples(read('2d-' + name)).filter(p => p.onGround)
     assert.ok(calls.length, name)
     for (const p of calls) {
       assert.ok(p.source && !p.out && !p.action)
+      assert.equal(p.type, name === 'tile' ? 'furniture' : name === 'mount' ? 'mount' : 'animation')
+      if (p.type === 'furniture') assert.ok(!p.frames && (p.itemId || p.layoutKey || p.tileSize))
       assert.ok((p.frame ?? 0) >= 0 && (p.frame ?? 0) < (p.frames ?? 1))
     }
   }

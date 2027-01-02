@@ -292,32 +292,6 @@ use a standing frame.
 
 Keep the game draw scale at 1.
 
-Example: compare the Puppy with the Guide.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "on_ground",
-  "source": "your_mods/star/.preview/puppy_v1.png",
-  "frames": 11,
-  "frame": 0
-}
-```
-
-Example: check a ground minion.
-
-`preview_2d_asset`
-
-```json
-{
-  "type": "on_ground",
-  "source": "your_mods/star/.preview/pygmy_v1.png",
-  "frames": 18,
-  "frame": 0
-}
-```
-
 Use the final PNG. Subtract `Bottom transparent margin` from
 the frame height to locate the bottom edge of the visible sprite.
 Check that this edge is at the feet.
@@ -337,6 +311,7 @@ Example: preview the Puppy.
 {
   "type": "animation",
   "source": "your_mods/star/.preview/puppy_v1.png",
+  "onGround": true,
   "frames": 11,
   "actions": {
     "Stand": [0],
@@ -354,6 +329,7 @@ Example: preview the Pygmy.
 {
   "type": "animation",
   "source": "your_mods/star/.preview/pygmy_v1.png",
+  "onGround": true,
   "frames": 18,
   "actions": {
     "Stand": [0],
@@ -371,6 +347,7 @@ Example: compare the Frost Hydra's aiming and firing poses.
 {
   "type": "animation",
   "source": "your_mods/star/.preview/hydra_v1.png",
+  "onGround": false,
   "frames": 10,
   "actions": {
     "Aim": [0,2,4,6,8],

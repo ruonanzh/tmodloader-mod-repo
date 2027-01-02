@@ -1238,16 +1238,9 @@ test("furniture requires tileSize for an uncached PNG and can refresh a card wit
     },
   });
   rmSync(join(cwd, details.item));
-  await assert.rejects(
-    tool.execute(
-      "preview",
-      { type, source: details.path },
-      undefined,
-      undefined,
-      ctx,
-    ),
-    /INVALID_TILE_SIZE.*tileSize/,
-  );
+  const unrecognized = await tool.execute("preview", { type, source: details.path }, undefined, undefined, ctx);
+  assert.match(unrecognized.content[0].text, /Furniture layout unavailable.*complete sheet/s);
+  assert.equal(unrecognized.details.card, undefined);
   const preview = await tool.execute(
     "preview",
     { type, source: details.path, tileSize },
@@ -2968,6 +2961,69 @@ function installGuideStage(cwd, png) {
   `);
 }
 
+test("furniture uses vanilla draw heights and selects the requested style on full and cropped sheets", async t => {
+  const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
+  installGuideStage(cwd, png);
+  const source = file("bench.png");
+  const sheet = decodePng(png(1584, 20));
+  for (let y = 0; y < 18; y++)
+    for (let x = 0; x < 36; x++)
+      sheet.rgba.writeUInt32BE(y >= 16 ? 0xfa1234ff : 0xabcdefff, 4 * (y * 1584 + 31 * 36 + x));
+  writeFileSync(join(cwd, source), encodePng(sheet));
+  const req = { type: "furniture", source, itemId: 3909, onGround: true };
+  const full = await inspect(req);
+  assert.deepEqual(full.content.map(c => c.type), ["text", "image", "text", "image", "text"]);
+  assert.match(full.content[0].text, /Tiles_18.*style 31.*2 × 1 tiles.*32 × 18 px.*margin: 0 px.*15×/s);
+  const preview = decodePng(bytes(full.details.preview));
+  assert.equal(preview.rgba.readUInt32BE(0), 0xabcdefff);
+  assert.equal(preview.rgba.readUInt32BE(preview.rgba.length - 4), 0xfa1234ff);
+  assert.ok(bytes(full.details.preview).equals(Buffer.from(full.content[1].data, "base64")));
+  const card = bytes(full.details.card).toString();
+  assert.match(card, /width="32" height="18"/);
+  const cut = Buffer.concat(Array.from({ length: 18 }, (_, y) => {
+    const i = (y * 1584 + 31 * 36) * 4;
+    return sheet.rgba.subarray(i, i + 36 * 4);
+  }));
+  writeFileSync(join(cwd, source), encodePng({ width: 36, height: 18, rgba: cut }));
+  const crop = await inspect(req);
+  assert.ok(crop.content[1].data === full.content[1].data);
+  const copy = await inspect({ type: "furniture", source, layoutKey: "Images/Tiles_18" });
+  assert.ok(copy.content[1].data === full.content[1].data);
+  assert.equal(copy.content.length, 3);
+});
+
+test("extracted chairs keep the extra bottom rows and unknown furniture shows the complete sheet", async t => {
+  const { cwd, inspect, png, bytes } = await fixture(t, "preview");
+  mkdirSync(join(cwd, ".preview/terraria-assets-v1"), { recursive: true });
+  const source = ".preview/terraria-assets-v1/Tiles_15_12345678.png";
+  writeFileSync(join(cwd, source), png(36, 40));
+  const r = await inspect({ type: "furniture", source: join(cwd, source), onGround: true });
+  assert.match(r.content[0].text, /PlaceLeft.*16 × 34 px/s);
+  assert.match(r.content.at(-1).text, /Guide comparison is unavailable/);
+  assert.match(r.details.card, /^your_mods\/Star\/.preview\//);
+  assert.equal(decodePng(bytes(r.details.preview)).height, 34 * 16);
+  const fallback = await inspect({ type: "furniture", source, layoutKey: "Images/Tiles_99999" });
+  assert.match(fallback.content[0].text, /Furniture layout unavailable/);
+  assert.equal(fallback.details.card, undefined);
+});
+
+test("custom furniture shares the assembled states between card and previews, keeping the standalone PNG clean", async t => {
+  const { cwd, inspect, file, png, bytes } = await fixture(t, "preview");
+  installGuideStage(cwd, png);
+  const source = file("cabinet.png");
+  const sheet = decodePng(png(72, 18));
+  sheet.rgba.fill(0, 72 * 14 * 4);
+  writeFileSync(join(cwd, source), encodePng(sheet));
+  const req = { type: "furniture", source, tileSize: [2, 1], states: ["Off", "On"] };
+  const plain = await inspect(req);
+  const r = await inspect({ ...req, onGround: true });
+  assert.match(r.content[0].text, /2 columns × 1 row\n.*margin \(state 1\): 2 px.*1\. Off.*2\. On/s);
+  assert.match(r.content[2].text, /Right: state 1/);
+  assert.deepEqual(bytes(r.details.preview), bytes(plain.details.preview));
+  assert.equal((bytes(r.details.card).toString().match(/name="state"/g) ?? []).length, 2);
+  assert.notEqual(bytes(r.details.card).toString(), bytes(plain.details.card).toString());
+});
+
 test("animation ground comparison keeps frame zero unmirrored and skips an empty first frame", async t => {
   const { cwd, file, inspect, png, bytes } = await fixture(t, "preview");
   installGuideStage(cwd, png);
@@ -2985,8 +3041,14 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
   assert.deepEqual(r.content.map(c => c.type), ["text", "image", "text", "image", "text"]);
   assert.match(r.content[0].text, /Frame 0: 12 px.*Image 1: All frames/s);
   assert.match(r.content[2].text, /Image 2: Ground comparison at 3× zoom.*frame 0 without mirroring/s);
-  const ground = await inspect({ type: "on_ground", source, frames: 2 });
+  const ground = await inspect({ type: "animation", source, frames: 2, frame: 0, onGround: true });
   assert.ok(ground.content[1].data === r.content[3].data, "Ground previews differ");
+  assert.equal(ground.details.card, undefined);
+  const air = await inspect({ ...request, onGround: false });
+  assert.deepEqual(air.content.map(c => c.type), ["text", "image", "text"]);
+  assert.ok(air.content[1].data === r.content[1].data);
+  assert.doesNotMatch(bytes(air.details.card).toString(), /class="ground"/);
+  assert.deepEqual(bytes(air.details.animationPreview), bytes(r.details.animationPreview));
   const im = decodePng(Buffer.from(r.content[3].data, "base64"));
   const red = im.rgba.indexOf(Buffer.from([255,0,0,255]));
   assert.ok(red >= 0);
@@ -3001,7 +3063,7 @@ test("animation ground comparison keeps frame zero unmirrored and skips an empty
   assert.doesNotMatch(blank.content[0].text, /Image 1:/);
 });
 
-test("on_ground selects the requested frame, preserves facing and reads attachments without binding", async t => {
+test("animation with frame preserves facing and reads attachments without binding", async t => {
   const { cwd, ctx, inspect, png } = await fixture(t, "preview");
   installGuideStage(cwd, png);
   ctx.sessionManager.getEntries = () => [];
@@ -3015,7 +3077,7 @@ test("on_ground selects the requested frame, preserves facing and reads attachme
   const original = encodePng({ width: 16, height: 32, rgba });
   writeFileSync(source, original);
   const before = readdirSync(cwd, { recursive: true });
-  const req = { type: "on_ground", source, frames: 2 };
+  const req = { type: "animation", source, frames: 2, frame: 0 };
   const result = await inspect({ ...req, frame: 1 });
   assert.deepEqual(result.content.map(c => c.type), ["text", "image"]);
   assert.match(result.content[0].text, /Frame index: 1.*Frame count: 2.*Frame size: 16 × 16 px.*Visible size: 2 × 2 px.*Bottom transparent margin: 7 px.*at 3× zoom/s);
@@ -3028,13 +3090,19 @@ test("on_ground selects the requested frame, preserves facing and reads attachme
   const blank = await inspect(req);
   assert.match(blank.content[0].text, /Frame index: 0.*no visible pixels/s);
   assert.doesNotMatch(blank.content[0].text, /Visible size|Bottom transparent/);
+  const plain = await inspect({ ...req, frame: 1, onGround: false });
+  assert.doesNotMatch(plain.content[0].text, /Guide|Art Card/);
+  assert.equal(plain.details.bottomMargin, 7);
+  const single = await inspect({ type: "animation", source, frame: 0, onGround: true });
+  assert.equal(single.details.height, 32);
+  assert.equal(single.details.bottomMargin, 7);
   assert.deepEqual(readFileSync(source), original);
   assert.deepEqual(readdirSync(cwd, { recursive: true }), before);
 });
 
-test("on_ground works on a single PNG without game assets and rejects invalid selections", async t => {
+test("animation frame works on a single PNG without game assets and rejects invalid selections", async t => {
   const { cwd, file, inspect, png } = await fixture(t, "preview");
-  const source = file("single.png"), req = {type: "on_ground", source};
+  const source = file("single.png"), req = {type: "animation", frame: 0, source};
   writeFileSync(join(cwd, source), png(3200, 40));
   const before = readdirSync(cwd, { recursive: true });
   const result = await inspect(req);
