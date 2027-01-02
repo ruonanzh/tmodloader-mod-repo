@@ -8,6 +8,7 @@ import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import * as api from "../tools/world/edit.mjs";
+import * as area from "../tools/world/examples/inspect-area.mjs";
 import { tmodBytes } from "./fixtures/tmod.mjs";
 import { fixtureWorld, height, width, seed } from "./fixtures/world.mjs";
 
@@ -294,6 +295,11 @@ test("inspect-area reads candidate and selected pairs without counting hidden la
   assert.equal(vanilla.emptyTiles, 2);
   const mixed = inspectArea(manifest);
   assert.deepEqual(inspectArea(dir), mixed);
+  for (const input of [dir, manifest, join(dir, "world.wld")]) {
+    const source = await area.readAreaSource(input);
+    const result = area.inspectArea(source, { x: 0, y: 0, width: 2, height: 2 });
+    assert.deepEqual(result, input.endsWith(".wld") ? vanilla : mixed);
+  }
   assert.deepEqual(mixed.coverage, { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false });
   assert.equal(mixed.emptyTiles, 1);
   assert.equal(mixed.distinctBlockIds, 3);

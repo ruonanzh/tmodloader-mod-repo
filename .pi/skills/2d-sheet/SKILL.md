@@ -211,6 +211,7 @@ Example: preview both actions from the combined sheet.
   "type": "animation",
   "source": "your_mods/assassin/.preview/assassin_actions_v1.png",
   "frames": 14,
+  "duration": 0.8,
   "actions": {
     "Walk": [0, 1, 2, 3, 4, 5, 6, 7],
     "Attack": [8, 9, 10, 11, 12, 13]

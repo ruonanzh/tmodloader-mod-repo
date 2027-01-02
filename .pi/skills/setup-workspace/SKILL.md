@@ -1,11 +1,15 @@
 ---
 name: setup-workspace
-description: "Always read and follow this skill before starting any task in the tModLoader workspace, including answering simple questions. Complete the required workspace checks before investigating game data, reading examples or creating a project. Reuse successful checks only as allowed by this skill."
+description: Check the game paths and runtime required for the current tModLoader task.
 ---
 
 # Get the workspace ready
 
-**Goal**. Verify the prerequisites for the requested task.
+Check only the prerequisites for the current task.
+
+You can read workspace documentation, game tables and project
+files offline. You can also inspect local PNGs, recolor them
+and read existing world data without a game installation.
 
 ## 1. Required input
 
@@ -14,14 +18,18 @@ Terraria supplies the original Content directory. tModLoader supplies the gamepl
 | Item | Default |
 |---|---|
 | Game directory | Run `try_set_game_dir` with no arguments. It searches Steam libraries for Terraria (105600) and tModLoader (1281930). |
-| Mod build | Use `target=tml` for path and runtime checks. |
+| Game textures | Check paths with `target=tml`. |
+| Mod builds, world generation and preset creation | Use `target=tml` for path and runtime checks. |
 | Code inspection | Use `target=code` for both checks. This requires the installed `tModLoader.dll`. |
 
 ## 2. Steps
 
-Run each step separately. Wait for its result before starting the next step. This also applies inside `codemode`. Never run discovery, path checks, and runtime checks in parallel. Wait for setup to pass before looking up game data or calling `create_mod_folder`.
+Run the required checks in order, including in `codemode`.
+Wait for each result before starting the next check.
 
-Reuse successful checks only for the same workspace and target in the current session. Reuse requires unchanged paths, game build and prerequisites. Repeat the affected checks after a change or a failed lookup.
+For game textures, complete steps 1 to 3.
+
+Reuse successful checks only for the same workspace and target in the current session. Reuse requires unchanged paths, game build and prerequisites. Repeat the affected checks after a path, build or prerequisite change.
 
 1. Reuse recorded paths only when all required directories are present. Otherwise, run `try_set_game_dir` before asking the player.
 2. Run `check_game_paths` with the selected target. Check the reported directories, versions and fallback warnings.

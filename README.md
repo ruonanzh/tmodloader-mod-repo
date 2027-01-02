@@ -9,7 +9,7 @@ Installation targets the stable branch's `tModLoader/Mods/` directory. Enable th
 ## Check the workspace
 
 Players can inspect game code, read assets and build standard mods without installing a .NET SDK.
-Run `try_set_game_dir` first. Run `check_game_paths` and then `check_runtime` with the same target.
+Follow [workspace setup](.pi/skills/setup-workspace/SKILL.md) for the checks required by the current task.
 
 | Target | What to check |
 |---|---|

@@ -64,6 +64,13 @@ test("the animation examples share each character's approved frame and canvas", 
     assassin.map((p) => p.out),
   );
   assert.ok(combined && !calls.some((p) => p.out === combined), combined);
+  const preview = [...skill("2d-sheet").matchAll(/```json\s+([\s\S]*?)```/g)]
+    .map(m => JSON.parse(m[1])).find(p => p.source === combined);
+  assert.ok(preview);
+  assert.deepEqual(
+    Object.values(preview.actions).map(frames => [frames.length, preview.duration]),
+    assassin.map(p => [p.frames.length, p.duration]),
+  );
   const firsts = new Map();
   for (const job of calls.filter(
     (p) => p.type === "video" && p.action === "generate",

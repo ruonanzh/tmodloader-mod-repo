@@ -7,7 +7,7 @@ description: "Always read this skill for every task in the tModLoader workspace,
 
 ## Before starting any task
 
-1. Follow [setup-workspace](../setup-workspace/SKILL.md) before starting any work, including answering questions and investigating game mechanics. Reuse successful checks only as allowed by setup-workspace.
+1. Follow [setup-workspace](../setup-workspace/SKILL.md) for the current task.
 2. Read [how-to-speak](../how-to-speak/SKILL.md) before your first reply to the player. Follow it throughout the session.
 3. Read the [documentation index](../../../docs/INDEX.md) and consult all skills relevant to the player's request.
 
@@ -49,7 +49,7 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 
 1. Open the documentation entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
 2. For a research-only question, use the lookup steps below. Follow [Reply to the player](#reply-to-the-player) when you have the answer. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
-3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and resolve the questions that affect the proposal. Check implementation details during development.
+3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. Use the closest reference and resolve the questions that affect the proposal. If a required check fails, explain what is missing. Check implementation details during development.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
    For player images, follow
@@ -125,15 +125,14 @@ See the [inventory and Void Bag example](../../../docs/tml.md).
 
 For a Void Bag question, distinguish closing the storage window from toggling the item. Verify both item IDs and the stored item's eligibility.
 
-1. Use the recorded installation. If its path is missing, follow `setup-workspace`.
-2. Use the [documentation index](../../../docs/INDEX.md) to choose a table or wiki entry.
+1. Use the [documentation index](../../../docs/INDEX.md) to choose a table or wiki entry.
    - For IDs, stats and recipes, search the [game tables](../../../docs/game-data/INDEX.md) by name, key or ID. Read the header and matching rows.
    - For example, search `recipes.tsv` for `SwiftnessPotion`. Check the output column to distinguish recipes that produce it from recipes that use it.
    - For hooks, examples and in-game checks, read the matching row in the [tModLoader task map](../../../reference/tmodloader-wiki/INDEX.md).
    - For textures, use `find_game_asset`. For mod-created content, read the bound source.
    - If the build differs or the tables leave a question open, check the installed game with the tools below.
-3. Prefer `inspect_game_api` for targeted questions. Check signatures and property accessors. Use `references` or `callees` to trace relationships. Use `decompile` to read a known type or method.
-4. Use `inspect_game_code` for cross-file searches or when a current source dump is already available. Stop when the evidence answers the player's question. Record the build and relevant paths.
+2. Prefer `inspect_game_api` for targeted questions. Check signatures and property accessors. Use `references` or `callees` to trace relationships. Use `decompile` to read a known type or method.
+3. Use `inspect_game_code` for cross-file searches or when a current source dump is already available. Stop when the evidence answers the player's question. Record the build and relevant paths.
 
 Prefer similar vanilla textures as references when available. Check the tModLoader drawing code if the frame layout is unclear.
 

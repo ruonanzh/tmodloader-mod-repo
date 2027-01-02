@@ -163,8 +163,11 @@ test("setup checks paths before the selected runtime and rechecks after guidance
     text,
     /try_set_game_dir[\s\S]*set_game_dir[\s\S]*check_game_paths[\s\S]*check_runtime[\s\S]*install_runtime[\s\S]*check_runtime/,
   );
-  assert.match(text, /wait for its result/i);
-  assert.match(text, /Repeat the affected checks after a change or a failed lookup/i);
+  assert.match(text, /wait for each result before starting the next check/i);
+  assert.match(text, /game tables and project\s+files offline/i);
+  assert.match(text, /For game textures, complete steps 1 to 3/i);
+  assert.match(text, /path, build or prerequisite change/i);
+  assert.doesNotMatch(skill("mod-creator"), /Use the recorded installation\. If its path is missing/i);
   assert.match(text, /target=tml[\s\S]*target=code/);
   assert.match(text, /does not download an SDK/);
   assert.doesNotMatch(text, /Use a working \.NET SDK/);

@@ -67,7 +67,9 @@ Choose the reader for your input.
 | Candidate directory or `.wld` file | `loadWorld` from `world.mjs` | Vanilla world data |
 | `project.world.json` | `open` from `edit.mjs` | Working `.wld` and `.twld` data |
 
-Use `inspect-area.mjs` with either input to inspect a rectangle.
+Use `inspect-area.mjs` to inspect a rectangle.
+In scripts, use `readAreaSource` to include mod tiles and walls
+from `world.twld` when available.
 
 Run an example from the repository root. Replace `CANDIDATE_ID` with the actual ID. Each command accepts either the candidate directory or a `.wld` file.
 
@@ -90,11 +92,13 @@ If you copy an example there, change its reader import to `../../../tools/world/
 For example, save this code as `your_mods/river_world/.preview/compare-area.mjs`. Pass candidate directories to compare the same rectangle relative to each spawn.
 
 ```js
-import { loadWorld } from "../../../tools/world/world.mjs";
-import { inspectArea } from "../../../tools/world/examples/inspect-area.mjs";
+import {
+  readAreaSource,
+  inspectArea
+} from "../../../tools/world/examples/inspect-area.mjs";
 
 for (const candidateDir of process.argv.slice(2)) {
-  const world = await loadWorld(candidateDir);
+  const world = await readAreaSource(candidateDir);
   const area = inspectArea(world, { width: 24, height: 24, limit: 3 });
   console.log(JSON.stringify({
     path: candidateDir, seed: world.seed, ...area

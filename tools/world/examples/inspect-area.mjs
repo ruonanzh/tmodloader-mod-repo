@@ -89,7 +89,7 @@ function mostCommon(counts, limit) {
   }).slice(0, limit);
 }
 
-async function readAreaSource(path) {
+export async function readAreaSource(path) {
   const coverage = { vanilla: true, moddedTiles: true, moddedWalls: true, moddedItems: false };
   if (basename(path) !== "project.world.json") {
     const { loadWorld } = await import("../world.mjs");
