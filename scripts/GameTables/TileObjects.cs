@@ -98,6 +98,9 @@ internal static class TileObjects
         }
         return new {
             style, alternate, random, width = data.Width, height = data.Height,
+            coordinateWidth = data.CoordinateWidth,
+            coordinateHeights = data.CoordinateHeights,
+            coordinatePadding = data.CoordinatePadding,
             origin = new[] { data.Origin.X, data.Origin.Y }, direction = data.Direction.ToString(), frames,
             anchorTop = Anchor(data.AnchorTop), anchorBottom = Anchor(data.AnchorBottom),
             anchorLeft = Anchor(data.AnchorLeft), anchorRight = Anchor(data.AnchorRight),

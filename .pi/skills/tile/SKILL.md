@@ -32,14 +32,26 @@ For sprite changes and layout, follow [tile and furniture art](../2d-tile/SKILL.
 Set shared properties in `SetStaticDefaults()`.
 For a solid terrain block, check `Main.tileSolid`, framing or merge behavior, dust and mining requirements.
 For furniture, set `Main.tileFrameImportant[Type]` and register the footprint, placement origin, anchors and sprite frames with `TileObjectData`.
-Copy a template or a similar vanilla tile.
-Check that the inherited placement rules and sprite
-layout match the new furniture.
+When the sprite uses a vanilla layout, copy the matching
+vanilla TileObjectData.
+
+For a custom layout, choose a suitable template and adjust
+the coordinate width, row heights and padding.
+
+Furniture with the same footprint can have different
+sprite layouts.
 
 Check the styles, alternates and random variants
 against the available textures.
 
 Set the required fields before `TileObjectData.addTile(Type)`.
+
+```csharp
+// Example: a new altar that uses the Tiles_26 layout.
+TileObjectData.newTile.CopyFrom(
+    TileObjectData.GetTileData(TileID.DemonAltar, 0)
+);
+```
 
 This workbench uses vanilla sprites and qualifies as a vanilla workbench for nearby recipes.
 The placing item uses style zero.

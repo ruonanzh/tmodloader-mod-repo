@@ -171,9 +171,15 @@ test("placement records describe each cell and distinguish furniture directions"
     assert.equal(String(obj.frameImportant), tiles[obj.id].frameImportant);
     for (const s of obj.styles) {
       assert.equal(s.frames.length, s.height, key);
-      for (const row of s.frames) {
+      assert.equal(s.coordinateHeights.length, s.height, key);
+      const [x, y] = s.frames[0][0];
+      let top = y;
+      for (const [i, row] of s.frames.entries()) {
         assert.equal(row.length, s.width, key);
         assert.ok(row.every(pair => pair.length === 2 && pair.every(Number.isInteger)), key);
+        for (const [j, frame] of row.entries())
+          assert.deepEqual(frame, [x + j * (s.coordinateWidth + s.coordinatePadding), top], key);
+        top += s.coordinateHeights[i] + s.coordinatePadding;
       }
     }
   }
@@ -188,6 +194,11 @@ test("placement records describe each cell and distinguish furniture directions"
     }
   }
   assert.deepEqual(objects["Terraria/WorkBenches"].styles[0].frames, [[[0, 0], [18, 0]]]);
+  assert.deepEqual(objects["Terraria/WorkBenches"].styles[0].coordinateHeights, [18]);
+  const altar = objects["Terraria/DemonAltar"].styles[0];
+  assert.equal(altar.coordinateWidth, 16);
+  assert.deepEqual(altar.coordinateHeights, [16, 18]);
+  assert.equal(altar.coordinatePadding, 2);
   assert.equal(objects["Terraria/ClosedDoor"].styles[0].anchorTop.width, 1);
   for (const i of items.filter(i => Number(i.createTile) >= 0)) {
     assert.ok(Number.isInteger(Number(i.placeStyle)), i.key);

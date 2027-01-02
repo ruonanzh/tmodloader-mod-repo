@@ -39,7 +39,7 @@ public sealed class Seat : ModTile {
         var data = TileObjectData.newTile;
         data.CopyFrom(TileObjectData.Style2x2);
         data.Width = ${width};
-        data.CoordinateHeights = new[] { 16, 18 };
+        data.CoordinateHeights = new[] { 16, ${width === 2 ? 18 : 16} };
         data.StyleHorizontal = true;
         data.StyleMultiplier = 2;
         data.StyleWrapLimit = 0;
@@ -82,6 +82,9 @@ ${width === 2 ? 'public sealed class Brick : ModTile { public override string Te
   for (const s of seat.styles) {
     assert.equal(s.width, width);
     assert.equal(s.height, 2);
+    assert.equal(s.coordinateWidth, 16);
+    assert.deepEqual(s.coordinateHeights, [16, width === 2 ? 18 : 16]);
+    assert.equal(s.coordinatePadding, 2);
     assert.equal(s.direction, s.alternate ? "PlaceRight" : "PlaceLeft");
     for (let y = 0; y < 2; y++)
       for (let x = 0; x < width; x++)

@@ -118,6 +118,9 @@ const [frameX, frameY] = chair.frames[0][0];
 | `alternate` | Alternative placement configuration for a style. |
 | `random` | Random offset added to the placement style. |
 | `width`, `height` | Object dimensions in tiles. |
+| `coordinateWidth` | Width of each cell in pixels. |
+| `coordinateHeights` | Height of each row in pixels, from top to bottom. |
+| `coordinatePadding` | Gap between cells in pixels. |
 | `origin` | Placement point relative to the top-left cell. |
 | `direction` | Placement direction. |
 | `frames` | Saved frame coordinates for each cell. Terraria can use different texture coordinates when drawing. |
