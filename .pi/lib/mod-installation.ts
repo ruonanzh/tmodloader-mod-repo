@@ -12,7 +12,8 @@ import {
   copyFileSync,
   readdirSync,
 } from "node:fs";
-import { presetDisplayName } from "./presets.ts";
+import { presetDisplayName, presetModName } from "./presets.ts";
+import { modSource } from "./mod-project.ts";
 import { readPaths, saveRoot } from "./game-paths.ts";
 import {
   requirePlain,
@@ -156,6 +157,21 @@ function destination(
     : child(root, available(root, name) + ".tmod");
   return { old, target, shared };
 }
+
+export function newModNameConflict(mod: string): NameConflict | undefined {
+  try {
+    if (readRecord(mod, join(mod, ".pi-mod.json"))) return;
+    const { tmlRoot, tmlBranch, tmlWorkshopDir } = readPaths(dirname(dirname(mod)));
+    if (tmlBranch !== "stable" || !tmlRoot || !isAbsolute(tmlRoot)) return;
+    const source = modSource(mod);
+    const name = source ? basename(source) : presetModName(mod);
+    destination(tmlRoot, name, undefined, tmlWorkshopDir);
+  } catch (error) {
+    // An unavailable installation must not invalidate a successful build.
+    if (error instanceof NameConflict) return error;
+  }
+}
+
 function enabledState(root: string, name: string): boolean | null {
   const file = join(root, "enabled.json");
   try {

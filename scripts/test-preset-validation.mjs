@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -66,7 +67,7 @@ const { default: register } = await import("../.pi/extensions/mod-lint.ts");
 const { verified } = await import("../.pi/lib/mod-artifacts.ts");
 hook.deregister();
 
-function setup(t) {
+function setup(t, installPaths = {}) {
   const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "validate-presets-")));
   t.after(() => {
     onBuild = undefined;
@@ -83,7 +84,7 @@ function setup(t) {
   writeFileSync(tmlAssembly, "fixture loader");
   writeFileSync(
     join(cwd, ".gamer-agent.local.json"),
-    JSON.stringify({ tmlDir: cwd, tmlAssembly }),
+    JSON.stringify({ tmlDir: cwd, tmlAssembly, ...installPaths }),
   );
   let tool;
   register({ registerTool(value) { tool = value; } });
@@ -118,6 +119,54 @@ function pair(mod, kind, id) {
 }
 
 const stale = { message: "Player or world presets have changed since the last build." };
+
+function setupInstallPaths(t) {
+  const dir = mkdtempSync(join(tmpdir(), "validate-names-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const tmlRoot = join(dir, "Mods");
+  const tmlWorkshopDir = join(dir, "workshop");
+  return { tmlRoot, tmlWorkshopDir, ...setup(t, { tmlRoot, tmlWorkshopDir, tmlBranch: "stable" }) };
+}
+
+test("validation suggests an available internal name without installing or rejecting the build", async t => {
+  const { mod, source, validate, installArtifact, tmlRoot, tmlWorkshopDir } = setupInstallPaths(t);
+  source();
+  const receipt = join(mod, ".pi-mod.json");
+  const installed = join(tmlRoot, "OtherFile.tmod");
+  const subscribed = join(tmlWorkshopDir, "123", "2026.10", "Library.tmod");
+  mkdirSync(tmlRoot);
+  mkdirSync(dirname(subscribed), { recursive: true });
+  writeFileSync(join(tmlRoot, "CoastMod.tmod"), tmodBytes("Other"));
+  assert.deepEqual((await validate()).warnings, []);
+
+  writeFileSync(installed, tmodBytes("CoastMod"));
+  writeFileSync(subscribed, tmodBytes("CoastMod_pimod"));
+  const result = await validate();
+  assert.ok(result.ok);
+  assert.match(result.text, /^PASS: .*\nWARN: Internal name CoastMod is already in use\.\nSuggested internal name: CoastMod_pimod1$/);
+  assert.equal(result.warnings.length, 1);
+  assert.equal((await installArtifact()).name, "CoastMod");
+  assert.equal(existsSync(receipt), false);
+  assert.deepEqual(readFileSync(installed), tmodBytes("CoastMod"));
+
+  writeFileSync(receipt, JSON.stringify({
+    kind: "tml", project: "Coast", name: "CoastMod", installedDir: "CoastMod_pimod1.tmod",
+  }));
+  assert.deepEqual((await validate()).warnings, []);
+});
+
+test("validation checks the preset-only internal name against Workshop before local installation", async t => {
+  const { mod, validate, tmlRoot, tmlWorkshopDir } = setupInstallPaths(t);
+  pair(mod, "world", "island");
+  mkdirSync(join(tmlWorkshopDir, "456"), { recursive: true });
+  writeFileSync(join(tmlWorkshopDir, "456", "Other.tmod"), tmodBytes("Presets_Coast"));
+  const result = await validate();
+  assert.ok(result.ok);
+  assert.match(result.text, /WARN: Internal name Presets_Coast is already in use\.\nSuggested internal name: Presets_Coast_pimod/);
+  assert.equal(existsSync(tmlRoot), false);
+  writeFileSync(join(mod, "preset-name.txt"), "Presets_Coast_pimod");
+  assert.deepEqual((await validate()).warnings, []);
+});
 
 test("validate_mod builds a preset-only player project and reports its IDs", async (t) => {
   const { mod, validate, installArtifact } = setup(t);

@@ -38,7 +38,11 @@ The next installation updates `StarSword_pimod1.tmod`.
 tModLoader identifies a mod by its internal name.
 Changing the filename alone cannot resolve an internal name conflict.
 
-For a new mod, use the internal name suggested by `install_mod`.
+For a new mod, use the internal name suggested by
+`validate_mod` or `install_mod`.
+
+Resolve conflicts before creating worlds or characters
+that use the mod's content.
 
 Example: change `StarSword` to `StarSword_pimod`.
 
@@ -48,9 +52,10 @@ Example: change `StarSword` to `StarSword_pimod`.
   at the project root.
 
 Keep the workspace directory and display name unchanged.
+Update references to the old internal name in existing presets.
 
-Run `validate_mod` and retry `install_mod`.
-The player's installation request covers this retry.
+Run `validate_mod` again.
+Retry `install_mod` only if the player already requested installation.
 
 For an existing mod, preserve its internal name and report the conflict.
 
