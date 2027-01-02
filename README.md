@@ -5,7 +5,6 @@ Terraria supplies the base assets. The installed tModLoader supplies the gamepla
 Use the [recipe example](reference/example_mod/clay_recipe/src/EarthToClay/) and the [knowledge index](docs/INDEX.md).
 Each project contains one source directory under `src/` and builds one `.tmod`.
 Installation targets the stable branch's `tModLoader/Mods/` directory. Enable the mod in tModLoader.
-Use the separate Terraria workspace for vanilla resource packs.
 
 ## Check the workspace
 

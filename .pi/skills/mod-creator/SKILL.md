@@ -49,7 +49,7 @@ For new or changed items, follow [Item art](../2d-item/SKILL.md) even when you r
 
 1. Open the documentation entry matching the request. Prefer game code, original resources, and current behavior when they differ from the guide.
 2. For a research-only question, use the lookup steps below. Follow [Reply to the player](#reply-to-the-player) when you have the answer. For a reported failure, distinguish the documented case from the player's run. State which cause remains unconfirmed and what evidence would distinguish it.
-3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a vanilla resource pack, recommend the Terraria workspace and stop before creating a project. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and resolve the questions that affect the proposal. Check implementation details during development.
+3. For a request to make or change a mod, identify the target, the change, and the result the player can observe. For a tModLoader mod, follow `setup-workspace` with `tml`. If setup is blocked, explain what is missing and stop. Once setup passes, use the closest reference and resolve the questions that affect the proposal. Check implementation details during development.
 4. Reuse the bound project. If no project is bound, call `create_mod_folder` once. Wait for the call to succeed. For a new design or a change to agreed behavior, values or wording, follow `mod-page`. Write that proposal under `.preview/`.
 
    For player images, follow

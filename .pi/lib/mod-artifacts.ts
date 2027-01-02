@@ -54,7 +54,7 @@ export function treeHash(dir: string, list = files(dir)) {
 function input(mod: string) {
   if (requirePlain(join(mod, "pack")))
     throw Error(
-      "Expected one tModLoader project under src/<name>/. Use the Terraria workspace for resource packs.",
+      "Expected one tModLoader project under src/<name>/.",
     );
   const root = modSource(mod);
   if (!root)

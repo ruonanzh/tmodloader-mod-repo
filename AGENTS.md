@@ -11,6 +11,5 @@ Answer questions without creating a project.
 
 Write only inside the bound project under your_mods/. Keep proposals and tests in .preview/.
 A code mod project contains one tModLoader C# mod under src/<InternalName>/. Projects can contain [player presets](.pi/skills/player-preset/SKILL.md) and [worlds](.pi/skills/world-generation/SKILL.md) with or without C# source.
-For a vanilla resource pack, direct the player to the Terraria workspace. Do not switch workspaces or move projects.
 Use the matching example in [reference](reference/example_mod/).
 Use `install_mod` to install or update a mod. Preserve player saves and other mods.

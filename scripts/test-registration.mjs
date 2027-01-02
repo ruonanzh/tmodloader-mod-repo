@@ -189,7 +189,6 @@ test("creation separates questions, proposals, implementation and game evidence"
   assert.match(text, /run `validate_mod` again/i);
   assert.match(text, /save and load paths/i);
   assert.doesNotMatch(text, /recipe 7|recipes\.json|run\.ts \S+ world/);
-  assert.match(text, /vanilla resource pack.*Terraria workspace.*stop before creating a project/i);
   assert.match(text, /approved headless tests[\s\S]*\.\.\/headless-test\/SKILL\.md/i);
   assert.match(text, /do not ask for test approval[\s\S]*do not read that skill/i);
   assert.doesNotMatch(text, /reference\/effect-tests|tools\/headless-test/);
