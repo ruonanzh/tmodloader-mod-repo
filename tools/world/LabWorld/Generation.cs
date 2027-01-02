@@ -92,7 +92,12 @@ public sealed class GenerationSystem : ModSystem
             CleanSaveHeader();
             var snapshot = JsonSerializer.SerializeToNode(WorldSnapshot.Capture(request.Run)).AsObject();
             snapshot["seedText"] = Main.ActiveWorldFileData.SeedText;
-            if (request.Target != null) snapshot["targetVersion"] = Loader.GetMod(request.Target).Version.ToString();
+            if (request.Target != null)
+            {
+                var target = Loader.GetMod(request.Target);
+                snapshot["targetVersion"] = target.Version.ToString();
+                if (TerrainRegistry.Capture(target) is { } terrain) snapshot["terrain"] = terrain;
+            }
             snapshot["tmlVersion"] = BuildInfo.tMLVersion.ToString();
             snapshot["gameVersion"] = Main.versionNumber.TrimStart('v');
             Survey.Capture(request.Capture);

@@ -36,6 +36,7 @@ type Report = {
   height: number;
   tmlVersion: string;
   targetVersion?: string;
+  terrain?: unknown;
   warnings?: string[];
 };
 

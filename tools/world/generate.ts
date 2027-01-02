@@ -48,6 +48,7 @@ type SnapshotMetadata = {
   gameVersion: string;
   tmlVersion: string;
   target?: { name: string; version: string; artifactHash: string };
+  terrain?: unknown;
   worldHashes?: { wld: string; twld: string };
 };
 
@@ -197,6 +198,7 @@ async function select(root: string, id: string) {
       difficulty: difficulties[mode], evil: flags.crimson ? "crimson" : "corruption",
       gameVersion, tmlVersion,
       target: target && { name: target.name, version: target.version, artifactHash: target.artifactHash },
+      terrain: target && snapshot.terrain,
       original, working,
       hashes: { wld: expected.wld, twld: expected.twld },
     };

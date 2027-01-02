@@ -8,6 +8,7 @@ import { gzipSync } from "node:zlib";
 import register from "../.pi/extensions/view-world.ts";
 import { decodePng, encodePng } from "../.pi/lib/art-png.ts";
 import { readWld, writeWld } from "../tools/world/codec.mjs";
+import { tag, writeModLayer } from "../tools/world/twld.mjs";
 import { renderTexture } from "../tools/world/texture/render.mjs";
 import { viewWorld } from "../tools/world/view.ts";
 import { fixtureWorld, height, seed, width } from "./fixtures/world.mjs";
@@ -298,6 +299,130 @@ function drawFixture(t, id, texture, cells) {
   const { image } = renderTexture(root, root, world, {}, { x: 0, y: 1, width: 10, height: 3 }, 1600, true);
   return (x, y) => [...image.rgba.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 3)];
 }
+
+// Each pixel identifies its source frame, so these checks do not need the game files.
+function terrainFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "world-terrain-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const vanilla = join(root, "Content", "Images");
+  mkdirSync(vanilla, { recursive: true });
+  writeFileSync(join(root, ".gamer-agent.local.json"), JSON.stringify({ gameDir: root }));
+  const tile = (x, y) => [Math.floor(x / 18), Math.floor(y / 18), 72, 255];
+  const wall = (x, y) => [Math.floor(x / 36), Math.floor(y / 36), 39,
+    x % 36 >= 8 && x % 36 < 24 && y % 36 >= 8 && y % 36 < 24 ? 255 : 0];
+  function sprite(name, w, h, paint = tile) {
+    if (/^(Tiles|Wall)_/.test(name)) {
+      writeFileSync(join(vanilla, name + ".xnb"), textureXnb(w, h, paint));
+      return;
+    }
+    const folder = join(root, "src", "Studio", paint === wall ? "Walls" : "Tiles");
+    mkdirSync(folder, { recursive: true });
+    const rgba = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      rgba.set(paint(x, y), 4 * (y * w + x));
+    writeFileSync(join(folder, name + ".png"), encodePng({ width:w, height:h, rgba }));
+  }
+  function draw(cells, terrain, x = 63, y = 64, size = 1, scale = 16) {
+    const tiles = { width:130, height:130, index:(x,y) => x*130+y, getTile:(x,y) => ({...cells[x+","+y]}) };
+    const side = tag({});
+    for (const layer of ["tile","wall"]) {
+      const entries = new Map();
+      for (const [pos, cell] of Object.entries(cells))
+        if (cell[layer]) entries.set(pos, {name:"Studio/"+cell[layer]});
+      writeModLayer(side, layer, entries, tiles.width, tiles.height);
+    }
+    const wld = { header:{worldSurface:100}, worldTiles:{tiles}, tileEntities:{entities:[]} };
+    const { image, missing } = renderTexture(root, root, wld, {tiles:side},
+      {x,y,width:size,height:size}, size*scale, true, terrain);
+    assert.deepEqual(missing, []);
+    return (dx=0,dy=0) => {
+      const i = ((dy*scale + (scale>>1))*image.width + dx*scale + (scale>>1))*4;
+      return [...image.rgba.subarray(i,i+4)];
+    };
+  }
+  return { draw, sprite, wall };
+}
+
+test("terrain reads diagonal neighbors across chunk and crop edges and keeps mod identities", t => {
+  const {draw,sprite} = terrainFixture(t);
+  sprite("Tiles_385",324,90);
+  sprite("A",324,90);
+  sprite("B",324,90);
+  const corner = block => ({ "63,64":block, "63,63":block, "64,64":block });
+  const terrain = {tiles:{"Studio/A":{eightWay:true},"Studio/B":{eightWay:true}}};
+  assert.deepEqual(draw(corner({blockId:385}))(),[13,2,72,255]);
+  const cells = corner({tile:"A"});
+  assert.deepEqual(draw(cells,terrain)(),[13,2,72,255]);
+  assert.deepEqual(draw(cells,terrain,62,63,3)(1,1),[13,2,72,255]);
+  cells["64,63"] = {tile:"A"};
+  assert.deepEqual(draw(cells,terrain)(),[4,4,72,255]);
+  cells["64,64"] = {tile:"B"};
+  assert.deepEqual(draw(cells,terrain)(),[8,3,72,255]);
+  assert.deepEqual(draw(corner({tile:"A"}))(),[4,4,72,255]); // older manifest
+});
+
+test("custom grass and its vanilla soil form both sides of the join", t => {
+  const {draw,sprite} = terrainFixture(t);
+  sprite("Tiles_0",288,270);
+  sprite("Turf",288,396);
+  const cells = {};
+  for(let x=62;x<=64;x++){
+    cells[x+",64"] = {tile:"Turf"};
+    cells[x+",65"] = cells[x+",66"] = {blockId:0};
+  }
+  const picture = draw(cells,{tiles:{"Studio/Turf":{soil:0}}},62,64,3);
+  assert.equal(picture(1,0)[1],0);
+  assert.equal(picture(1,1)[1],1);
+});
+
+test("continuous material pages follow the world position and require a matching sheet", t => {
+  const {draw,sprite} = terrainFixture(t);
+  for(const h of [270,396]){
+    sprite("Repeat",1152,h*4,(x,y)=>[x/288|0,y/h|0,89,255]);
+    const cells = {};
+    for(let x=62;x<66;x++)for(let y=62;y<66;y++)cells[x+","+y]={tile:"Repeat"};
+    const def = {solid:true,paged:true,...(h===396?{soil:0}:{})};
+    const terrain={tiles:{"Studio/Repeat":def}};
+    const picture = draw(cells,terrain,62,62,4);
+    for(let x=0;x<4;x++)for(let y=0;y<4;y++)
+      assert.deepEqual(picture(x,y),[(62+x)%4,(62+y)%4,89,255]);
+    assert.deepEqual(draw(cells,terrain,63,63)(),picture(1,1));
+    def.paged=false;
+    assert.deepEqual(draw(cells,terrain,63,63)(),[0,0,89,255]);
+  }
+  sprite("Repeat",288,270);
+  assert.equal(draw({"63,63":{tile:"Repeat"}},{tiles:{"Studio/Repeat":{paged:true,solid:true}}},63,63)()[2],72);
+});
+
+test("at subpixel zoom the sampled cells still use all their neighbors", t => {
+  const {draw, sprite} = terrainFixture(t);
+  sprite("Tiles_385", 324, 90);
+  // Only the first of the two columns gets a screen pixel. The other still connects.
+  const corner = { "63,64":{blockId:385}, "63,63":{blockId:385}, "64,64":{blockId:385} };
+  assert.deepEqual(draw(corner, undefined, 63, 64, 2, 0.5)(), [13, 2, 72, 255]);
+});
+
+test("wall framing uses actual coordinates, connecting different materials and modes", t => {
+  const {draw,sprite,wall} = terrainFixture(t);
+  sprite("Wall_5",468,180,wall);
+  sprite("Panel",468,252,wall);
+  const patch = {};
+  for(let x=63;x<=65;x++)for(let y=63;y<=65;y++)patch[x+","+y]={wallId:5};
+  assert.deepEqual(draw(patch,undefined,64,64)(),[8,1,39,255]);
+  patch["64,64"] = {wall:"Panel"};
+  const at = (largeFrames,zoom=16)=>draw(patch,{walls:{"Studio/Panel":{largeFrames}}},64,64,1,zoom)();
+  assert.deepEqual(at(1),[7,5,39,255]);
+  assert.deepEqual(at(2),[6,1,39,255]);
+  assert.deepEqual(at(1,13),at(1));
+});
+
+test("the last partial chunk has no out-of-range neighbors", t => {
+  const {draw,sprite} = terrainFixture(t);
+  sprite("Tiles_1",288,270);
+  const edge = {};
+  for(let x=127;x<130;x++)for(let y=127;y<130;y++)edge[x+","+y]={blockId:1};
+  assert.equal(draw(edge,undefined,128,128,2)(1,1)[2],72);
+});
 
 test("tracks draw the back route first, then the front, including decorations across crop edges", t => {
   const texture = textureXnb(144, 144, (x, y) =>

@@ -51,11 +51,13 @@ export function frameChoices(
   x: number,
   y: number,
   at: (x: number, y: number) => Cell | undefined,
+  layouts?: readonly (number | undefined)[],
 ) {
-  const p = framePattern(kind, id);
+  // The sheet layout can be shared. Equality and connectivity use actual tile IDs.
+  const p = framePattern(kind, layouts?.[id] ?? id);
   if (!p) return;
   const wall = kind === "walls";
-  const soil = data.soils[id] ?? id;
+  const soil = data.soils[layouts?.[id] ?? id] ?? id;
   let code = 0,
     multiplier = 1;
   for (const [dx, dy] of wall ? sides : around) {
@@ -70,7 +72,8 @@ export function frameChoices(
       const other = cell.actuated || cell.invisibleBlock ? undefined : cell.blockId;
       if (p.radix === 2) digit = Number(other === id);
       else if (other === soil) digit = 1;
-      else digit = other !== undefined && data.soils[other] === soil && (id === soil || other === id) ? 2 : 0;
+      else digit = other !== undefined && (id === soil || other === id) &&
+        data.soils[layouts?.[other] ?? other] === soil ? 2 : 0;
     }
     code += digit * multiplier;
     multiplier *= p.radix;

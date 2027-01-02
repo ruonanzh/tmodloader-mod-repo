@@ -20,6 +20,7 @@ export function readEditProject(manifestPath: string): {
     workingHashes?: PairHashes;
     lastEditorChangeId?: string;
     tmlVersion?: string;
+    terrain?: unknown;
     target?: { name: string; version: string; artifactHash: string };
   };
   working: string;

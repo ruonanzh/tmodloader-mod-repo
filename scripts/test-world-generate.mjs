@@ -84,6 +84,23 @@ test("generate publishes distinct complete worlds without requiring mod source",
   }
 });
 
+test("selection keeps mod terrain from the snapshot out of the command output", async t => {
+  const { cwd, root } = fixture(t);
+  const candidate = join(root, ".preview/candidates", candidateId);
+  mkdirSync(candidate, { recursive: true });
+  const terrain = {
+    tiles: { "Example/Grass": { solid: true, soil: 0, paged: true } },
+    walls: { "Example/Plain": {}, "Example/Mosaic": { largeFrames: 2 } },
+  };
+  writeFixtureWorld(candidate, { target, worldHashes, terrain });
+  writeFileSync(join(candidate, "map.png"), "map fixture");
+  const output = [];
+  await runWorldCommand([projectPath, "--select", candidateId], cwd, { print: line => output.push(line) });
+  const manifest = JSON.parse(readFileSync(join(root, "worlds", candidateId, "project.world.json")));
+  assert.deepEqual(manifest.terrain, terrain);
+  assert.doesNotMatch(output.join(" "), /Example\/Grass/);
+});
+
 test("select works without tModLoader and preserves exact source and working copies", (t) => {
   const { cwd, root } = fixture(t);
   const candidate = join(root, ".preview/candidates", candidateId);

@@ -103,6 +103,7 @@ function drawSprites(ctx, view, screen, grid, source) {
   const cols = x1 - x0 + 1;
   ctx.imageSmoothingEnabled = false;
   const at = (x, y) => {
+    if (x < 0 || y < 0 || x >= grid.worldWidth || y >= grid.worldHeight) return null;
     const chunk = source.chunk(Math.floor(x / cw), Math.floor(y / ch));
     return chunk ? [chunk, y % ch * chunk.width + x % cw] : null;
   };

@@ -18,3 +18,4 @@ and lighting live in tools/world/texture. No game textures are distributed here.
 
 After a rebuild, keep the local `source.drawFramed` hook in the tile pass
 before the negative frame check. A track can have a valid second ID of -1.
+Keep the world bounds check in `at(x, y)`. Edge chunks can be smaller than the chunk stride.

@@ -106,6 +106,7 @@ export async function createGenerator(tmlDir: string, root: string, target?: Tar
       await mkdir(sourceDir, { recursive: true });
       for (const name of ["build.txt", "Generation.cs", "Survey.cs"])
         await copyFile(join(import.meta.dirname, "LabWorld", name), join(sourceDir, name));
+      await copyFile(join(import.meta.dirname, "LabEdit", "TerrainRegistry.cs"), join(sourceDir, "TerrainRegistry.cs"));
       await copyFile(
         join(import.meta.dirname, "..", "headless-test", "LabTick", "WorldSnapshot.cs"),
         join(sourceDir, "WorldSnapshot.cs"),

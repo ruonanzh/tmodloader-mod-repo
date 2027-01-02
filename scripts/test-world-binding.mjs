@@ -119,6 +119,20 @@ test("binds a vanilla world on successful verification and preserves generation 
   });
 });
 
+test("save refreshes optional terrain without exposing it or keeping stale layouts", async t => {
+  const { compile, read, input } = await setup(t, true);
+  const first = { tiles: { "Coast/Crystal": { solid: true, eightWay: true } }, walls: {} };
+  const next = { tiles: {}, walls: { "Coast/Plain": {} } };
+  for (const [version, terrain] of [["1.2", first], ["1.3", next], ["1.4", undefined]]) {
+    await compile(version);
+    const report = receipt(version);
+    if (terrain) report.verification.terrain = terrain;
+    const result = await saveWorldEdits(await input(), async () => report);
+    assert.deepEqual(read().manifest.terrain, terrain);
+    assert.ok(!("terrain" in result.verification));
+  }
+});
+
 test("reloads a bound world with the current verified same-name build", async t => {
   const { compile, read, input, sidecar, source, world } = await setup(t, true);
   const first = await compile("1.2");

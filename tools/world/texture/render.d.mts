@@ -6,4 +6,5 @@ export function renderTexture(
   rect: { x: number; y: number; width: number; height: number },
   maxEdge: number,
   fullBright?: boolean,
+  terrain?: unknown,
 ): { image: import("../../../.pi/lib/art-png.ts").PngImage; missing: string[] };

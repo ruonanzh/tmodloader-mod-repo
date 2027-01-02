@@ -191,7 +191,7 @@ export async function saveWorldEdits(input, run) {
     const next = join(stage, "working");
     const hashes = await stageWorld(wld, twld, next, input.signal);
     const execute = run ?? (await import("./edit-native.ts")).validateWorldPair;
-    const { verification, timings } = await execute({
+    const { verification: { terrain, ...verification }, timings } = await execute({
       stage: native, working: next, target, tmlDir, signal: input.signal,
     });
     assert.ok(verification.width === manifest.width && verification.height === manifest.height,
@@ -199,7 +199,7 @@ export async function saveWorldEdits(input, run) {
     assert.deepEqual(await pairHashes(next, input.signal), hashes, "Staged world changed during native verification");
     const preview = requirePlain(join(next, "world.wld")).size <= maxWorldBytes;
     if (preview) await createViewCache(stage);
-    const metadata = { ...manifest, workingHashes: hashes };
+    const metadata = { ...manifest, workingHashes: hashes, terrain: target && terrain };
     if (verification.tmlVersion) metadata.tmlVersion = verification.tmlVersion;
     if (target) metadata.target = {
       name: target.name, version: verification.targetVersion, artifactHash: target.artifactHash,

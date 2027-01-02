@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Terraria;
 using Terraria.DataStructures;
@@ -24,7 +25,8 @@ internal sealed record ValidationRequest(
 
 internal sealed record ValidationReport(
     string Run, int Width, int Height, string TmlVersion, List<string> Warnings,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string TargetVersion);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string TargetVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject Terrain);
 
 public sealed class EditSystem : ModSystem
 {
@@ -102,9 +104,10 @@ public sealed class EditSystem : ModSystem
             {
                 warnings.Add("Incomplete furniture check: " + error.Message);
             }
-            string targetVersion = request.Target == null ? null : Loader.GetMod(request.Target).Version.ToString();
+            var target = request.Target == null ? null : Loader.GetMod(request.Target);
             var report = new ValidationReport(request.Run, Main.maxTilesX, Main.maxTilesY,
-                BuildInfo.tMLVersion.ToString(), warnings, targetVersion);
+                BuildInfo.tMLVersion.ToString(), warnings, target?.Version.ToString(),
+                target == null ? null : TerrainRegistry.Capture(target));
             using (var output = new FileStream(request.Report, FileMode.CreateNew))
                 JsonSerializer.Serialize(output, report, Json);
             Environment.Exit(0);

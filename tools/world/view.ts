@@ -71,7 +71,7 @@ async function renderWorld(root: string, args: WorldViewArgs, textureEdge: numbe
 
   if (texture) {
     const { renderTexture } = await import("./texture/render.mjs");
-    const image = renderTexture(context.workspace, context.root, wld, twld, rect, textureEdge, args.fullBright);
+    const image = renderTexture(context.workspace, context.root, wld, twld, rect, textureEdge, args.fullBright, context.manifest.terrain);
     return { ...rect, ...image };
   }
 
